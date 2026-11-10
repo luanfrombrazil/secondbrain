@@ -14,6 +14,7 @@ import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.Scene;
@@ -68,13 +69,19 @@ final class MainView extends BorderPane implements GraphEditor {
     private final BorderPane noteArea = new BorderPane();
     private final Label status = new Label();
     private final TextField newTrackName = new TextField();
+    private static final String SHOW_INNER_CARDS = "explorerShowsInnerCards";
+
+    private final java.util.Set<Card> openPath = new java.util.HashSet<>();
+    private boolean showInnerCards;
     private LevelEditor editor;
     private CardEditorPane cardEditor;
     private NoteEditorPane noteEditor;
 
     MainView(Vault vault) throws IOException {
         this.vault = vault;
-        GraphSettingsWindow.apply(vault.readSettings(), layouts, parameters);
+        Map<String, Object> saved = vault.readSettings();
+        GraphSettingsWindow.apply(saved, layouts, parameters);
+        showInnerCards = Boolean.TRUE.equals(saved.get(SHOW_INNER_CARDS));
         graphView.setEditor(this);
         overlay.setPickOnBounds(false);
 
@@ -112,7 +119,8 @@ final class MainView extends BorderPane implements GraphEditor {
         backdrop.setOnAction(e -> graphView.setBackdrop(backdrop.getValue()));
 
         Button settings = new Button("Configurações");
-        settings.setOnAction(e -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters, this::onLayoutSetting, this::onViewSetting));
+        settings.setOnAction(e -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters, this::onLayoutSetting, this::onViewSetting,
+                explorerOption()));
 
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
@@ -236,6 +244,7 @@ final class MainView extends BorderPane implements GraphEditor {
             graphView.refresh(data.graph(), data.cards(), List.of());
         }
         rebuildPath();
+        rebuildExplorer();
     }
 
     private void rebuildPath() {
@@ -253,7 +262,26 @@ final class MainView extends BorderPane implements GraphEditor {
         }
     }
 
+    private CheckBox explorerOption() {
+        CheckBox option = new CheckBox("Mostrar as notas internas no explorador");
+        option.setSelected(showInnerCards);
+        option.setOnAction(e -> {
+            showInnerCards = option.isSelected();
+            rebuildExplorer();
+            saveSettings();
+        });
+        return option;
+    }
+
+    /**
+     * A card's inner notes are listed only when the user asks for it in the settings, or while
+     * that card's inner graph is open, so a card does not look like a mere folder.
+     */
     private void rebuildExplorer() {
+        openPath.clear();
+        if (editor != null && editor.parent() != null) {
+            collectPath(editor.track().cards(), editor.parent());
+        }
         TreeItem<Entry> root = new TreeItem<>();
         for (Track track : vault.tracks()) {
             TreeItem<Entry> item = new TreeItem<>(new Entry(track, null, null));
@@ -268,9 +296,21 @@ final class MainView extends BorderPane implements GraphEditor {
         for (Card card : new ArrayList<>(cards)) {
             TreeItem<Entry> item = new TreeItem<>(new Entry(track, card, parent));
             item.setExpanded(true);
-            addCards(item, track, card, card.innerCards());
+            if (showInnerCards || openPath.contains(card)) {
+                addCards(item, track, card, card.innerCards());
+            }
             into.getChildren().add(item);
         }
+    }
+
+    private boolean collectPath(List<Card> level, Card target) {
+        for (Card card : level) {
+            if (card == target || collectPath(card.innerCards(), target)) {
+                openPath.add(card);
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -455,7 +495,11 @@ final class MainView extends BorderPane implements GraphEditor {
     }
 
     private void saveSettings() {
-        attempt(() -> vault.saveSettings(GraphSettingsWindow.collect(layouts, parameters)));
+        attempt(() -> {
+            Map<String, Object> settings = GraphSettingsWindow.collect(layouts, parameters);
+            settings.put(SHOW_INNER_CARDS, showInnerCards);
+            vault.saveSettings(settings);
+        });
     }
 
     private interface Action {

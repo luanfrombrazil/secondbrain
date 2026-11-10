@@ -60,9 +60,12 @@ final class GraphSettingsWindow {
 
     /** @param onLayoutChange receives the layout whose setting changed; onViewChange takes the others */
     static void show(Window owner, List<Layout> layouts, ViewParameters view,
-                     java.util.function.Consumer<Layout> onLayoutChange, Runnable onViewChange) {
+                     java.util.function.Consumer<Layout> onLayoutChange, Runnable onViewChange,
+                     javafx.scene.Node explorerOption) {
         VBox box = new VBox(4);
         box.setStyle("-fx-padding: 14;");
+        title(box, "Explorador");
+        box.getChildren().add(explorerOption);
         for (Layout layout : layouts) {
             if (!layout.tunables().isEmpty()) {
                 title(box, layout.name());
