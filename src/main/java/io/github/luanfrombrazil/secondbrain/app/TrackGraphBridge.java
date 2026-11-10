@@ -26,10 +26,15 @@ import java.util.function.Function;
 final class TrackGraphBridge {
 
     private static final Color NO_STATE = Color.web("#6b7280");
+    private static final Color FILE_COLOR = Color.web("#8f7fd1");
     private static final Color ERROR = Color.web("#e0524d");
     private static final double FULL_WEIGHT = 8;
 
     record View(Graph graph, Map<String, CardData> cards) {
+    }
+
+    /** A file placed on its own in the graph. */
+    record PlacedFile(String id, String name, double[] point, boolean exists) {
     }
 
     private TrackGraphBridge() {
@@ -39,13 +44,27 @@ final class TrackGraphBridge {
      * @param noteText reads a card's note, to find its automatic links; null when the file is missing
      */
     static View build(Track track, List<Card> level, Function<Card, String> noteText) {
+        return build(track, level, noteText, List.of());
+    }
+
+    /**
+     * @param files the files placed on their own in this graph, with a flag telling whether each still exists
+     */
+    static View build(Track track, List<Card> level, Function<Card, String> noteText, List<PlacedFile> files) {
         Map<String, String> byName = linkNames(level);
         Set<String> ids = new HashSet<>();
         level.forEach(card -> ids.add(card.id()));
+        files.forEach(file -> ids.add(file.id()));
         List<Node> nodes = new ArrayList<>();
         List<Edge> connections = new ArrayList<>();
         List<Edge> links = new ArrayList<>();
         Map<String, CardData> cards = new LinkedHashMap<>();
+        for (PlacedFile file : files) {
+            double[] point = file.point();
+            nodes.add(new Node(file.id(), null, point == null ? null : new Point(point[0], point[1])));
+            cards.put(file.id(), new CardData(file.id(), file.name(), FILE_COLOR, 0, 0.3, List.of(), 0,
+                    false, false, !file.exists(), true));
+        }
         for (Card card : level) {
             double[] fixed = card.fixedPoint();
             nodes.add(new Node(card.id(), null, fixed == null ? null : new Point(fixed[0], fixed[1])));
@@ -81,7 +100,7 @@ final class TrackGraphBridge {
         return new CardData(card.id(), card.title(), color(track, card), progress(track, card, tasks.size(), done),
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
                 tasks, done, !card.innerCards().isEmpty(), card.property(ProgressProperty.class).isPresent(),
-                inError(track, card, noteText));
+                inError(track, card, noteText), false);
     }
 
     /** A deleted state option or a note that vanished from the disk (D-61). */

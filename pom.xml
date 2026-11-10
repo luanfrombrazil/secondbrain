@@ -70,6 +70,9 @@
                     <mainClass>io.github.luanfrombrazil.secondbrain/${app.main}</mainClass>
                     <options>
                         <option>--enable-native-access=javafx.graphics</option>
+                        <!-- PDFBox libera a memória dos arquivos por reflexão -->
+                        <option>--add-opens=java.base/java.nio=ALL-UNNAMED</option>
+                        <option>--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED</option>
                     </options>
                 </configuration>
             </plugin>

@@ -124,7 +124,8 @@ public final class GraphView extends Region {
             boolean done = false;
             if (editor != null && e.getDragboard().hasFiles()) {
                 String card = renderer.cardAt(this, camera, e.getX(), e.getY());
-                editor.filesDropped(card, e.getDragboard().getFiles().stream().map(java.io.File::toPath).toList());
+                editor.filesDropped(card, e.getDragboard().getFiles().stream().map(java.io.File::toPath).toList(),
+                        camera.worldX(e.getX()), camera.worldY(e.getY()));
                 done = true;
             }
             e.setDropCompleted(done);
@@ -206,7 +207,7 @@ public final class GraphView extends Region {
         Point point = new Point(worldX, worldY);
         graph = graph.withNode(new Node(id, null, point));
         cards.put(id, new CardData(id, "Card solto " + looseCount, GraphRenderer.COLOR_AVAILABLE,
-                0, 0.4, List.of(), 0, false, true, false));
+                0, 0.4, List.of(), 0, false, true, false, false));
         visuals.put(id, new Visual(point));
         selected = id;
         recompute();

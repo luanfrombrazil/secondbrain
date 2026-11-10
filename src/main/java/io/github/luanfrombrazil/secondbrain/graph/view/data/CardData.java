@@ -9,9 +9,10 @@ import java.util.List;
  *
  * @param weight from 0 to 1; sets the size of the dot
  *
+* @param isFile  a file placed in the graph, drawn as a file instead of a card
  * @param inError the system's error state (D-61): drawn faint red with a dashed border
  */
 public record CardData(String id, String title, Color stateColor, double progress, double weight,
                      List<String> tasks, int tasksDone, boolean hasInnerGraph, boolean showsProgress,
-                       boolean inError) {
+                       boolean inError, boolean isFile) {
 }

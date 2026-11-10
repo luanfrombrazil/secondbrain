@@ -208,10 +208,33 @@ public final class Vault implements AutoCloseable {
      * @param move true to move it into the card's folder (created if needed), false to keep only its path
      */
     public FileElement addFile(Card card, Path file, boolean move) throws IOException {
+        return store(file, move, root.resolve(withoutExtension(card.notePath())), null, null, null);
+    }
+
+    /**
+     * Places a file on its own in a graph, where it was dropped.
+     *
+     * @param parent the card whose inner graph is open, or null for the track's root
+     */
+    public FileElement placeFile(Track track, Card parent, Path file, boolean move, double[] point) throws IOException {
+        Path folder = parent == null ? root.resolve(track.folder()) : root.resolve(withoutExtension(parent.notePath()));
+        return store(file, move, folder, track.id(), parent == null ? null : parent.id(), point);
+    }
+
+    /** The files placed on their own in this graph. */
+    public List<FileElement> placedFiles(Track track, Card parent) {
+        String parentId = parent == null ? null : parent.id();
+        return elements.values().stream()
+                .filter(e -> track.id().equals(e.trackId()) && java.util.Objects.equals(parentId, e.parentId()))
+                .sorted(java.util.Comparator.comparing(FileElement::name))
+                .toList();
+    }
+
+    private FileElement store(Path file, boolean move, Path folder, String trackId, String parentId, double[] point)
+            throws IOException {
         String name = file.getFileName().toString();
         String path;
         if (move) {
-            Path folder = root.resolve(withoutExtension(card.notePath()));
             Files.createDirectories(folder);
             Path target = folder.resolve(name);
             for (int i = 2; Files.exists(target); i++) {
@@ -224,16 +247,36 @@ public final class Vault implements AutoCloseable {
         } else {
             path = file.toAbsolutePath().toString();
         }
-        FileElement element = new FileElement(UUID.randomUUID().toString(), name, path, move);
+        FileElement element = new FileElement(UUID.randomUUID().toString(), name, path, move, trackId, parentId, point);
+        saveElement(element);
+        return element;
+    }
+
+    /** Writes a file's record; also brings back one that was forgotten. */
+    public void saveElement(FileElement element) throws IOException {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("version", VERSION);
         data.put("id", element.id());
         data.put("name", element.name());
         data.put("path", element.path());
         data.put("moved", element.moved());
+        if (element.placed()) {
+            data.put("track", element.trackId());
+            if (element.parentId() != null) {
+                data.put("parent", element.parentId());
+            }
+            if (element.point() != null) {
+                data.put("point", List.of(element.point()[0], element.point()[1]));
+            }
+        }
         YamlFiles.write(elementFile(element.id()), data);
         elements.put(element.id(), element);
-        return element;
+    }
+
+    /** Stops showing a file; the file itself stays where it is. */
+    public void forgetFile(FileElement element) throws IOException {
+        Files.deleteIfExists(elementFile(element.id()));
+        elements.remove(element.id());
     }
 
     /** Forgets a file; a moved one goes back to where it came from. */
@@ -327,8 +370,11 @@ public final class Vault implements AutoCloseable {
     private void load() throws IOException {
         for (Path file : yamlFiles("elements")) {
             Map<String, Object> data = YamlFiles.read(file);
+            List<?> point = (List<?>) data.get("point");
             FileElement element = new FileElement((String) data.get("id"), (String) data.get("name"),
-                    (String) data.get("path"), Boolean.TRUE.equals(data.get("moved")));
+                    (String) data.get("path"), Boolean.TRUE.equals(data.get("moved")),
+                    (String) data.get("track"), (String) data.get("parent"),
+                    point == null ? null : new double[]{((Number) point.get(0)).doubleValue(), ((Number) point.get(1)).doubleValue()});
             elements.put(element.id(), element);
         }
         Map<String, Track> byId = new HashMap<>();

@@ -206,6 +206,34 @@ class LevelEditorTest {
     }
 
     @Test
+    void aFileDroppedOnSpaceStaysThereCanBeLinkedAndForgotten() throws IOException {
+        Card card = editor.createCard("Cálculo II", null);
+        Path pdf = Files.writeString(root.resolve("prova.pdf"), "pdf");
+        editor.placeFiles(java.util.List.of(pdf), false, 120, -40);
+        var placed = vault.placedFiles(editor.track(), null);
+        assertEquals(1, placed.size());
+        assertEquals(120, placed.getFirst().point()[0]);
+
+        editor.link(card, placed.getFirst().id());
+        assertTrue(card.links().contains(placed.getFirst().id()));
+        assertTrue(card.dependencies().isEmpty());
+
+        vault.close();
+        vault = Vault.open(root);
+        editor = new LevelEditor(vault, vault.tracks().getFirst());
+        Card reloaded = vault.tracks().getFirst().cards().getFirst();
+        assertEquals(1, vault.placedFiles(editor.track(), null).size());
+
+        editor.forgetFile(placed.getFirst().id());
+        assertTrue(vault.placedFiles(editor.track(), null).isEmpty());
+        assertTrue(reloaded.links().isEmpty());
+        assertTrue(Files.exists(pdf));
+        editor.undo();
+        assertEquals(1, vault.placedFiles(editor.track(), null).size());
+        assertEquals(1, reloaded.links().size());
+    }
+
+    @Test
     void aNewEditClearsWhatCouldBeRedone() throws IOException {
         editor.createCard("A", null);
         editor.undo();

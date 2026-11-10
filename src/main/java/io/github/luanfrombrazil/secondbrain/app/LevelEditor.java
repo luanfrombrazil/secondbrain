@@ -51,6 +51,8 @@ public final class LevelEditor {
     private record Edit(Step apply, Step revert, Map<Card, StateValue> statesBefore, Card chosenByUser) {
     }
 
+    private static final double PLACED_FILE_STEP = 40;
+
     private final Vault vault;
     private final Track track;
     private final Deque<Edit> undoStack = new ArrayDeque<>();
@@ -118,6 +120,70 @@ public final class LevelEditor {
                         card.links().remove(added.get(i).id());
                         vault.removeFile(added.get(i), files.get(i));
                     }
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
+    }
+
+    /** Files dropped on empty space: each one placed there on its own, slightly apart. */
+    public void placeFiles(List<java.nio.file.Path> files, boolean move, double x, double y) throws IOException {
+        Card owner = parent;
+        List<io.github.luanfrombrazil.secondbrain.vault.FileElement> added = new ArrayList<>();
+        perform(new Edit(
+                () -> {
+                    added.clear();
+                    for (int i = 0; i < files.size(); i++) {
+                        added.add(vault.placeFile(track, owner, files.get(i), move,
+                                new double[]{x + i * PLACED_FILE_STEP, y + i * PLACED_FILE_STEP}));
+                    }
+                },
+                () -> {
+                    for (int i = 0; i < added.size(); i++) {
+                        vault.removeFile(added.get(i), files.get(i));
+                    }
+                },
+                snapshot(), null));
+    }
+
+    /** Takes a placed file out of the graph and out of the cards linked to it. The file stays on disk. */
+    public void forgetFile(String elementId) throws IOException {
+        var element = vault.elements().get(elementId);
+        if (element == null) {
+            return;
+        }
+        List<Card> linking = new ArrayList<>();
+        forEachCard(track.cards(), card -> {
+            if (card.links().contains(elementId)) {
+                linking.add(card);
+            }
+        });
+        perform(new Edit(
+                () -> {
+                    vault.forgetFile(element);
+                    linking.forEach(card -> card.links().remove(elementId));
+                    vault.saveCards(track, linking);
+                },
+                () -> {
+                    vault.saveElement(element);
+                    linking.forEach(card -> card.links().add(elementId));
+                    vault.saveCards(track, linking);
+                },
+                snapshot(), null));
+    }
+
+    /** Links a card to a file or to another card: only a link, never a dependency. */
+    public void link(Card card, String otherId) throws IOException {
+        if (card.links().contains(otherId)) {
+            return;
+        }
+        List<Card> touched = List.of(card);
+        perform(new Edit(
+                () -> {
+                    card.links().add(otherId);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    card.links().remove(otherId);
                     vault.saveCards(track, touched);
                 },
                 snapshot(), null));

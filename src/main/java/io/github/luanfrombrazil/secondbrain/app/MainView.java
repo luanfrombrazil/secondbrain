@@ -99,6 +99,7 @@ final class MainView extends BorderPane implements GraphEditor {
 
     private final java.util.Set<Card> openPath = new java.util.HashSet<>();
     private boolean showInnerCards;
+    private Card explorerLevel;
     private LevelEditor editor;
     private final VaultWatcher watcher;
     private final java.util.Set<java.nio.file.Path> externalChanges = new java.util.HashSet<>();
@@ -275,7 +276,7 @@ final class MainView extends BorderPane implements GraphEditor {
 
     /** @param fresh true when the level changed, so the camera frames it */
     private void showLevel(boolean fresh) {
-        TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level(), this::readNote);
+        TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level(), this::readNote, placedFiles());
         if (fresh) {
             graphView.show(data.graph(), data.cards(), fileNotes());
         } else {
@@ -283,7 +284,16 @@ final class MainView extends BorderPane implements GraphEditor {
         }
         graphView.setGhosts(ghosts());
         rebuildPath();
-        rebuildExplorer();
+        // Later, and only if needed: this may run while the explorer is changing its selection.
+        javafx.application.Platform.runLater(this::rebuildExplorerIfLevelChanged);
+    }
+
+    /** The explorer only changes with the level when inner notes are hidden. */
+    private void rebuildExplorerIfLevelChanged() {
+        Card shown = editor == null ? null : editor.parent();
+        if (shown != explorerLevel) {
+            rebuildExplorer();
+        }
     }
 
     private void rebuildPath() {
@@ -326,6 +336,7 @@ final class MainView extends BorderPane implements GraphEditor {
      * that card's inner graph is open, so a card does not look like a mere folder.
      */
     private void rebuildExplorer() {
+        explorerLevel = editor == null ? null : editor.parent();
         openPath.clear();
         if (editor != null && editor.parent() != null) {
             collectPath(editor.track().cards(), editor.parent());
@@ -396,12 +407,31 @@ final class MainView extends BorderPane implements GraphEditor {
     }
 
     @Override
+    /** Between two cards, a dependency; with a file on either side, only a link. */
     public void connect(String sourceId, String targetId) {
         attempt(() -> {
-            if (editor.connect(sourceId, targetId)) {
+            Card source = cardIn(sourceId);
+            Card target = cardIn(targetId);
+            if (source != null && target != null) {
+                if (editor.connect(sourceId, targetId)) {
+                    afterEdit();
+                }
+            } else if (source != null || target != null) {
+                editor.link(source != null ? source : target, source != null ? targetId : sourceId);
                 afterEdit();
             }
         });
+    }
+
+    private Card cardIn(String id) {
+        return editor.level().stream().filter(c -> c.id().equals(id)).findFirst().orElse(null);
+    }
+
+    private List<TrackGraphBridge.PlacedFile> placedFiles() {
+        return vault.placedFiles(editor.track(), editor.parent()).stream()
+                .map(f -> new TrackGraphBridge.PlacedFile(f.id(), f.name(), f.point(),
+                        java.nio.file.Files.exists(vault.location(f))))
+                .toList();
     }
 
     /** One click: the note peeks at the right of the graph, unless an editor is open there. */
@@ -422,6 +452,10 @@ final class MainView extends BorderPane implements GraphEditor {
     /** Double click: opens the card's editor. */
     @Override
     public void openCard(String id) {
+        if (vault.elements().containsKey(id)) {
+            elementClicked(id);
+            return;
+        }
         editor.level().stream().filter(c -> c.id().equals(id)).findFirst().ifPresent(card -> {
             cardEditor = new CardEditorPane(editor, card, new CardEditorPane.Host() {
                 @Override
@@ -498,7 +532,7 @@ final class MainView extends BorderPane implements GraphEditor {
         for (Card card : editor.level()) {
             for (String link : card.links()) {
                 var element = vault.elements().get(link);
-                if (element != null) {
+                if (element != null && !element.placed()) {
                     String name = java.nio.file.Files.exists(vault.location(element)) ? element.name() : "\u26a0 " + element.name();
                     notes.add(new io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote(
                             name, List.of(card.id()), element.id()));
@@ -529,13 +563,9 @@ final class MainView extends BorderPane implements GraphEditor {
     }
 
     @Override
-    public void filesDropped(String cardId, List<java.nio.file.Path> files) {
+    public void filesDropped(String cardId, List<java.nio.file.Path> files, double worldX, double worldY) {
         Card card = cardId == null ? null
                 : editor.level().stream().filter(c -> c.id().equals(cardId)).findFirst().orElse(null);
-        if (card == null) {
-            status.setText("Solte o arquivo em cima de um card.");
-            return;
-        }
         FileDrop choice = fileDrop == FileDrop.ASK ? askFileDrop() : fileDrop;
         if (choice == null) {
             return;
@@ -546,7 +576,11 @@ final class MainView extends BorderPane implements GraphEditor {
                 status.setText("Nenhum arquivo para adicionar.");
                 return;
             }
-            editor.addFiles(card, contents, choice == FileDrop.MOVE);
+            if (card == null) {
+                editor.placeFiles(contents, choice == FileDrop.MOVE, worldX, worldY);
+            } else {
+                editor.addFiles(card, contents, choice == FileDrop.MOVE);
+            }
             afterEdit();
         });
     }
@@ -702,7 +736,10 @@ final class MainView extends BorderPane implements GraphEditor {
             event.consume();
         } else if (event.getCode() == KeyCode.DELETE && graphView.selectedCard() != null) {
             attempt(() -> {
-                if (editor.deleteCard(graphView.selectedCard())) {
+                if (vault.elements().containsKey(graphView.selectedCard())) {
+                    editor.forgetFile(graphView.selectedCard());
+                    afterEdit();
+                } else if (editor.deleteCard(graphView.selectedCard())) {
                     afterEdit();
                 } else {
                     status.setText("Ainda não dá para excluir um card com grafo interno.");

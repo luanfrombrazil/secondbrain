@@ -511,6 +511,35 @@ public final class GraphRenderer {
         return 3 + 9 * card.weight();
     }
 
+    /** A file placed in the graph: a smaller page with its name and a folded corner. */
+    private void drawFile(GraphicsContext g, Camera c, CardData card, double cx, double cy, boolean selected) {
+        double e = c.scale();
+        double w = Node.WIDTH * 0.6 * e;
+        double h = Node.HEIGHT * 0.8 * e;
+        double x = cx - w / 2;
+        double y = cy - h / 2;
+        double fold = Math.max(4, 14 * e);
+        g.setFill(COLOR_CARD);
+        g.fillPolygon(new double[]{x, x + w - fold, x + w, x + w, x},
+                new double[]{y, y, y + fold, y + h, y + h}, 5);
+        g.setStroke(selected ? COLOR_SELECTION : card.stateColor());
+        g.setLineWidth(selected ? 2 : 1.2);
+        g.strokePolygon(new double[]{x, x + w - fold, x + w, x + w, x},
+                new double[]{y, y, y + fold, y + h, y + h}, 5);
+        g.strokeLine(x + w - fold, y, x + w - fold, y + fold);
+        g.strokeLine(x + w - fold, y + fold, x + w, y + fold);
+        if (card.inError()) {
+            g.setStroke(COLOR_BLOCKED);
+            g.setLineDashes(6, 5);
+            g.strokeRect(x - 3, y - 3, w + 6, h + 6);
+            g.setLineDashes((double[]) null);
+        }
+        if (e > 0.3) {
+            text(g, (card.inError() ? "\u26a0 " : "") + card.title(), x + 10 * e, y + h / 2, w - 20 * e,
+                    13 * e, false, COLOR_TEXT, VPos.CENTER);
+        }
+    }
+
     private void drawCard(GraphView t, GraphicsContext g, Camera c, CardData card,
                               GraphView.Visual v, ZoomLevel renderLevel) {
         double cx = c.screenX(v.x);
@@ -525,6 +554,10 @@ public final class GraphRenderer {
                 g.setLineWidth(1.5);
                 g.strokeOval(cx - r - 2, cy - r - 2, 2 * r + 4, 2 * r + 4);
             }
+            return;
+        }
+        if (card.isFile()) {
+            drawFile(g, c, card, cx, cy, selected);
             return;
         }
 
