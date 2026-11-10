@@ -3,6 +3,7 @@ module io.github.luanfrombrazil.secondbrain {
     requires org.snakeyaml.engine.v2;
     requires java.desktop;
     requires java.prefs;
+    requires java.logging;
     requires org.fxmisc.richtext;
     requires org.fxmisc.flowless;
     requires org.apache.pdfbox;

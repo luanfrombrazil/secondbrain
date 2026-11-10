@@ -33,6 +33,18 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class PdfView extends BorderPane {
 
     private static final float DPI = 130;
+
+    /**
+     * PDFBox warns, once and harmlessly, when it cannot free file memory early. The warning
+     * depends on how the program is started (Maven, an IDE, the installer), so it is muted here.
+     * The logger is kept in a field because Java forgets loggers nobody holds.
+     */
+    private static final java.util.logging.Logger PDFBOX_MEMORY_WARNING =
+            java.util.logging.Logger.getLogger("org.apache.pdfbox.io.IOUtils");
+
+    static {
+        PDFBOX_MEMORY_WARNING.setLevel(java.util.logging.Level.OFF);
+    }
     private static final double MIN_ZOOM = 0.25;
     private static final double MAX_ZOOM = 3;
     private static final double ZOOM_STEP = 1.15;
