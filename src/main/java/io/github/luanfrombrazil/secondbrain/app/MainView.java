@@ -153,12 +153,23 @@ final class MainView extends BorderPane implements GraphEditor {
 
     private VBox explorerPanel() {
         explorer.setShowRoot(false);
-        explorer.setCellFactory(tree -> new TreeCell<>() {
-            @Override
-            protected void updateItem(Entry entry, boolean empty) {
-                super.updateItem(entry, empty);
-                setText(empty || entry == null ? null : entry.label());
-            }
+        explorer.setCellFactory(tree -> {
+            TreeCell<Entry> cell = new TreeCell<>() {
+                @Override
+                protected void updateItem(Entry entry, boolean empty) {
+                    super.updateItem(entry, empty);
+                    setText(empty || entry == null ? null : entry.label());
+                }
+            };
+            // Writing is the center of the app: a double click on a card opens its note directly.
+            cell.setOnMouseClicked(e -> {
+                Entry entry = cell.getItem();
+                if (e.getClickCount() == 2 && entry != null && entry.card() != null) {
+                    reveal(entry);
+                    openNoteEditor(entry.card());
+                }
+            });
+            return cell;
         });
         explorer.getSelectionModel().selectedItemProperty().addListener((o, a, item) -> {
             if (item != null && item.getValue() != null) {
