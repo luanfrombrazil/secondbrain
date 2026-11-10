@@ -255,8 +255,36 @@ public final class LevelEditor {
         return true;
     }
 
+    /** The title renames the note too, and the links to it in the other notes are rewritten (D-49). */
     public void setTitle(Card card, String title) throws IOException {
-        editCard(card, c -> c.setTitle(title), false);
+        String oldTitle = card.title();
+        String oldBase = Vault.baseName(card);
+        String oldPath = card.notePath().replaceFirst("\\.tex$", "");
+        String newBase = vault.freeNoteName(card, title);
+        List<java.nio.file.Path> rewritten = new ArrayList<>();
+        perform(new Edit(
+                () -> {
+                    card.setTitle(title);
+                    vault.renameNote(track, card, newBase);
+                    String newPath = card.notePath().replaceFirst("\\.tex$", "");
+                    rewritten.clear();
+                    rewritten.addAll(vault.replaceLinks(track, linkRenames(oldPath, newPath, oldBase, newBase), null));
+                },
+                () -> {
+                    String newPath = card.notePath().replaceFirst("\\.tex$", "");
+                    card.setTitle(oldTitle);
+                    vault.renameNote(track, card, oldBase);
+                    vault.replaceLinks(track, linkRenames(newPath, oldPath, newBase, oldBase), rewritten);
+                },
+                snapshot(), null));
+    }
+
+    /** The full path first, so a link written with it is not touched by the short name. */
+    private static Map<String, String> linkRenames(String fromPath, String toPath, String fromBase, String toBase) {
+        Map<String, String> renames = new java.util.LinkedHashMap<>();
+        renames.put(fromPath, toPath);
+        renames.put(fromBase, toBase);
+        return renames;
     }
 
     public void setType(Card card, String typeId) throws IOException {

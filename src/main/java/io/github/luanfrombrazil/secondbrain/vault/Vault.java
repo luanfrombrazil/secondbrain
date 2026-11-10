@@ -292,6 +292,103 @@ public final class Vault implements AutoCloseable {
         return root.resolve(APP_FOLDER).resolve("elements").resolve(id + ".yaml");
     }
 
+    /** A free file name for the note under a new title; the note's own current name counts as free. */
+    public String freeNoteName(Card card, String title) {
+        Path folder = notePath(card).getParent();
+        String current = baseName(card);
+        return Slug.unique(title, slug -> !slug.equals(current) && Files.exists(folder.resolve(slug + ".tex")));
+    }
+
+    /** The note's file name without ".tex". */
+    public static String baseName(Card card) {
+        String path = withoutExtension(card.notePath());
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * Renames the note's file and, with it, the folder of its inner graph, the inner notes,
+     * the files moved there and the cached PDF (D-49).
+     */
+    public void renameNote(Track track, Card card, String newBase) throws IOException {
+        String oldRelative = card.notePath();
+        int slash = oldRelative.lastIndexOf('/');
+        String newRelative = (slash < 0 ? "" : oldRelative.substring(0, slash + 1)) + newBase + ".tex";
+        if (newRelative.equals(oldRelative)) {
+            return;
+        }
+        String oldBase = baseName(card);
+        Files.move(root.resolve(oldRelative), root.resolve(newRelative));
+        card.setNotePath(newRelative);
+
+        List<Card> changed = new ArrayList<>(List.of(card));
+        String oldFolder = withoutExtension(oldRelative);
+        String newFolder = withoutExtension(newRelative);
+        if (Files.isDirectory(root.resolve(oldFolder))) {
+            Files.move(root.resolve(oldFolder), root.resolve(newFolder));
+            renameInside(card.innerCards(), oldFolder + "/", newFolder + "/", changed);
+            for (FileElement element : List.copyOf(elements.values())) {
+                if (element.moved() && element.path().startsWith(oldFolder + "/")) {
+                    saveElement(new FileElement(element.id(), element.name(),
+                            newFolder + element.path().substring(oldFolder.length()), true,
+                            element.trackId(), element.parentId(), element.point()));
+                }
+            }
+        }
+        Path oldPdf = cacheFolder(card).resolve(oldBase + ".pdf");
+        if (Files.exists(oldPdf)) {
+            Files.move(oldPdf, cacheFolder(card).resolve(newBase + ".pdf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+        saveCards(track, changed);
+    }
+
+    private static void renameInside(List<Card> cards, String oldPrefix, String newPrefix, List<Card> changed) {
+        for (Card inner : cards) {
+            if (inner.notePath().startsWith(oldPrefix)) {
+                inner.setNotePath(newPrefix + inner.notePath().substring(oldPrefix.length()));
+                changed.add(inner);
+            }
+            renameInside(inner.innerCards(), oldPrefix, newPrefix, changed);
+        }
+    }
+
+    /**
+     * Rewrites \\nota{from} as \\nota{to} in the notes of the track, so links survive a rename.
+     *
+     * @param only the notes to look at, or null for all of the track
+     * @return the notes that changed
+     */
+    public List<Path> replaceLinks(Track track, Map<String, String> renames, List<Path> only) throws IOException {
+        List<Path> notes = new ArrayList<>();
+        if (only == null) {
+            collectNotes(track.cards(), notes);
+        } else {
+            notes.addAll(only);
+        }
+        List<Path> changed = new ArrayList<>();
+        for (Path note : notes) {
+            if (!Files.exists(note)) {
+                continue;
+            }
+            String text = Files.readString(note, StandardCharsets.UTF_8);
+            String updated = text;
+            for (var rename : renames.entrySet()) {
+                updated = updated.replace("\\nota{" + rename.getKey() + "}", "\\nota{" + rename.getValue() + "}");
+            }
+            if (!updated.equals(text)) {
+                Files.writeString(note, updated, StandardCharsets.UTF_8);
+                changed.add(note);
+            }
+        }
+        return changed;
+    }
+
+    private void collectNotes(List<Card> cards, List<Path> notes) {
+        for (Card card : cards) {
+            notes.add(notePath(card));
+            collectNotes(card.innerCards(), notes);
+        }
+    }
+
     public Path notePath(Card card) {
         return root.resolve(card.notePath());
     }

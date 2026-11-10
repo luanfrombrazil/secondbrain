@@ -234,6 +234,31 @@ class LevelEditorTest {
     }
 
     @Test
+    void renamingACardRenamesItsNoteFolderInnerNotesAndLinks() throws IOException {
+        Card calculus = editor.createCard("asdasd", null);
+        Card other = editor.createCard("Outra", null);
+        Card inner = editor.createInnerCard(calculus, "Limites");
+        Files.writeString(vault.notePath(other), "Ver \\nota{asdasd}{isso}.");
+        Path oldNote = vault.notePath(calculus);
+
+        editor.setTitle(calculus, "Cálculo II");
+
+        assertEquals("trilha/calculo-ii.tex", calculus.notePath());
+        assertFalse(Files.exists(oldNote));
+        assertTrue(Files.exists(vault.notePath(calculus)));
+        assertEquals("trilha/calculo-ii/limites.tex", inner.notePath());
+        assertTrue(Files.exists(vault.notePath(inner)));
+        assertEquals("Ver \\nota{calculo-ii}{isso}.", Files.readString(vault.notePath(other)));
+
+        editor.undo();
+        assertEquals("asdasd", calculus.title());
+        assertEquals("trilha/asdasd.tex", calculus.notePath());
+        assertEquals("trilha/asdasd/limites.tex", inner.notePath());
+        assertTrue(Files.exists(vault.notePath(inner)));
+        assertEquals("Ver \\nota{asdasd}{isso}.", Files.readString(vault.notePath(other)));
+    }
+
+    @Test
     void aNewEditClearsWhatCouldBeRedone() throws IOException {
         editor.createCard("A", null);
         editor.undo();

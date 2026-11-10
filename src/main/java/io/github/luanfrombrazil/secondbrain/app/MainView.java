@@ -494,7 +494,7 @@ final class MainView extends BorderPane implements GraphEditor {
         attempt(() -> {
             closeNoteEditor();
             vault.fillIfEmpty(editor.track(), card);
-            noteEditor = new NoteEditorPane(vault.notePath(card), vault.cacheFolder(card),
+            noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             // As in the screens: while writing, the graph gives way to the editor and the preview.
             noteArea.setCenter(noteEditor);

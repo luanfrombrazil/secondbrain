@@ -44,7 +44,7 @@ public final class NoteEditorPane extends BorderPane {
     private static final KeyCombination SAVE = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
     private static final String ERROR_LINE_STYLE = "tex-error-line";
 
-    private final Path texFile;
+    private final Supplier<Path> texFile;
     private final Path cacheFolder;
     private final Supplier<String> preamble;
     private final Supplier<String> title;
@@ -62,7 +62,7 @@ public final class NoteEditorPane extends BorderPane {
     private boolean compileAgain;
 
     /** @param cacheFolder where the compiled PDF goes; it only leaves the cache on export (D-53) */
-    public NoteEditorPane(Path texFile, Path cacheFolder, Supplier<String> preamble, Supplier<String> title,
+    public NoteEditorPane(Supplier<Path> texFile, Path cacheFolder, Supplier<String> preamble, Supplier<String> title,
                           Supplier<List<NoteLinks.Target>> linkTargets, Runnable onClose) throws IOException {
         this.texFile = texFile;
         this.linkTargets = linkTargets;
@@ -71,7 +71,7 @@ public final class NoteEditorPane extends BorderPane {
         this.cacheFolder = cacheFolder;
         this.compiler = TectonicCompiler.find();
 
-        code = new CodeArea(NoteDocument.source(Files.readString(texFile, StandardCharsets.UTF_8)));
+        code = new CodeArea(NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8)));
         codeScroll = new VirtualizedScrollPane<>(code);
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.getStyleClass().add("tex-code");
@@ -141,7 +141,7 @@ public final class NoteEditorPane extends BorderPane {
     }
 
     public Path texFile() {
-        return texFile;
+        return texFile.get();
     }
 
     /**
@@ -151,7 +151,7 @@ public final class NoteEditorPane extends BorderPane {
     public void externalChange() {
         String onDisk;
         try {
-            onDisk = NoteDocument.source(Files.readString(texFile, StandardCharsets.UTF_8));
+            onDisk = NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8));
         } catch (IOException e) {
             status.setText("A nota não está mais no disco.");
             return;
@@ -190,8 +190,8 @@ public final class NoteEditorPane extends BorderPane {
         typingPause.stop();
         try {
             String text = NoteDocument.compose(preamble.get(), title.get(), code.getText());
-            if (!text.equals(Files.readString(texFile, StandardCharsets.UTF_8))) {
-                Files.writeString(texFile, text, StandardCharsets.UTF_8);
+            if (!text.equals(Files.readString(texFile.get(), StandardCharsets.UTF_8))) {
+                Files.writeString(texFile.get(), text, StandardCharsets.UTF_8);
             }
         } catch (IOException e) {
             status.setText("Erro ao salvar: " + e.getMessage());
@@ -219,7 +219,7 @@ public final class NoteEditorPane extends BorderPane {
         Thread.ofVirtual().start(() -> {
             TectonicCompiler.Result result;
             try {
-                result = compiler.get().compile(texFile, content, cacheFolder);
+                result = compiler.get().compile(texFile.get(), content, cacheFolder);
             } catch (IOException | InterruptedException e) {
                 result = new TectonicCompiler.Result(null, List.of(new TectonicCompiler.Problem(0, e.getMessage())), "");
             }
@@ -277,6 +277,6 @@ public final class NoteEditorPane extends BorderPane {
     }
 
     private Path pdfPath() {
-        return cacheFolder.resolve(texFile.getFileName().toString().replaceFirst("\\.tex$", "") + ".pdf");
+        return cacheFolder.resolve(texFile.get().getFileName().toString().replaceFirst("\\.tex$", "") + ".pdf");
     }
 }
