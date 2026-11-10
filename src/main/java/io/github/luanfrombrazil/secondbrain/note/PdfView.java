@@ -57,7 +57,7 @@ public final class PdfView extends BorderPane {
     private final Label zoomLabel = new Label();
     private final AtomicLong latestRequest = new AtomicLong();
     private double zoom = INITIAL_ZOOM;
-    private final ToggleButton fitButton = new ToggleButton("Ajustar Ã  largura");
+    private final ToggleButton fitButton = new ToggleButton("Ajustar à largura");
     private boolean fitWidth = true;
     private Path current;
 
