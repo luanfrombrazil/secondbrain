@@ -205,7 +205,8 @@ public final class NoteEditorPane extends BorderPane {
 
     private void compile() {
         if (compiler.isEmpty()) {
-            status.setText("Salvo. Tectonic não encontrado, a nota não foi compilada.");
+            status.setText("Salvo, mas o Tectonic não foi encontrado. Ele deve estar em tools/tectonic/ na pasta do projeto.");
+            System.err.println("Tectonic procurado em: " + TectonicCompiler.candidates());
             return;
         }
         if (compiling) {

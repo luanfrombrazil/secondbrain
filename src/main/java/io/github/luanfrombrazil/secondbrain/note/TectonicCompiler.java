@@ -30,6 +30,8 @@ public final class TectonicCompiler {
     private static final Pattern GENERAL_ERROR = Pattern.compile("^error: (.*)$");
     private static final long TIMEOUT_SECONDS = 600;
     private static final String PROPERTY = "secondbrain.tectonic";
+    private static final String EXECUTABLE = System.getProperty("os.name", "").startsWith("Windows") ? "tectonic.exe" : "tectonic";
+    private static final Path TOOL_PATH = Path.of("tools", "tectonic", EXECUTABLE);
 
     private final Path executable;
 
@@ -37,11 +39,43 @@ public final class TectonicCompiler {
         this.executable = executable;
     }
 
-    /** Looks in the system property, then in tools/tectonic next to the program. */
+    /**
+     * Looks, in order: in the system property; in tools/tectonic of the working folder and of
+     * every folder above where the program's classes are, which works from Maven, from an IDE
+     * and next to an installed program; and finally in the system PATH.
+     */
     public static Optional<TectonicCompiler> find() {
+        return candidates().stream()
+                .filter(Files::isRegularFile)
+                .findFirst()
+                .map(path -> new TectonicCompiler(path.toAbsolutePath()));
+    }
+
+    /** Every place searched, in order, for the error message. */
+    public static List<Path> candidates() {
+        List<Path> places = new ArrayList<>();
         String configured = System.getProperty(PROPERTY);
-        Path candidate = configured != null ? Path.of(configured) : Path.of("tools", "tectonic", "tectonic.exe");
-        return Files.isRegularFile(candidate) ? Optional.of(new TectonicCompiler(candidate.toAbsolutePath())) : Optional.empty();
+        if (configured != null) {
+            places.add(Path.of(configured));
+        }
+        places.add(Path.of("").toAbsolutePath().resolve(TOOL_PATH));
+        try {
+            Path code = Path.of(TectonicCompiler.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            for (Path folder = code; folder != null; folder = folder.getParent()) {
+                places.add(folder.resolve(TOOL_PATH));
+            }
+        } catch (Exception e) {
+            // no code location: the other places still count
+        }
+        String systemPath = System.getenv("PATH");
+        if (systemPath != null) {
+            for (String folder : systemPath.split(java.io.File.pathSeparator)) {
+                if (!folder.isBlank()) {
+                    places.add(Path.of(folder).resolve(EXECUTABLE));
+                }
+            }
+        }
+        return places.stream().distinct().toList();
     }
 
     public Result compile(Path texFile, Path outputFolder) throws IOException, InterruptedException {

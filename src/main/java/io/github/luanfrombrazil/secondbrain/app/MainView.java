@@ -140,6 +140,15 @@ final class MainView extends BorderPane implements GraphEditor {
         }
     }
 
+    /** For tests: whether a note and a card are open for editing. */
+    boolean editingNoteWithCard() {
+        return noteEditor != null && cardEditor != null && getCenter() == noteArea;
+    }
+
+    TreeView<?> explorer() {
+        return explorer;
+    }
+
     GraphView graphView() {
         return graphView;
     }
@@ -208,15 +217,19 @@ final class MainView extends BorderPane implements GraphEditor {
                     setText(empty || entry == null ? null : entry.label());
                 }
             };
-            // Writing is the center of the app: a double click on a card opens its note directly.
-            cell.setOnMouseClicked(e -> {
-                Entry entry = cell.getItem();
-                if (e.getClickCount() == 2 && entry != null && entry.card() != null) {
-                    reveal(entry);
-                    openNoteEditor(entry.card());
-                }
-            });
             return cell;
+        });
+        // Writing is the center of the app: a double click on a card opens the card and its note together.
+        // Read from the selection, not from the cell, because the tree may be rebuilt between the clicks.
+        explorer.setOnMouseClicked(e -> {
+            TreeItem<Entry> item = explorer.getSelectionModel().getSelectedItem();
+            if (e.getClickCount() == 2 && item != null && item.getValue() != null && item.getValue().card() != null) {
+                Entry entry = item.getValue();
+                reveal(entry);
+                closeNoteEditor();
+                openCard(entry.card().id());
+                openNoteEditor(entry.card());
+            }
         });
         explorer.getSelectionModel().selectedItemProperty().addListener((o, a, item) -> {
             if (item != null && item.getValue() != null) {

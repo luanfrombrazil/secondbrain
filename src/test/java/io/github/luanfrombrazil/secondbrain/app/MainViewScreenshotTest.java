@@ -57,6 +57,15 @@ class MainViewScreenshotTest {
                     view.graphView().settle();
                     view.graphView().drawNow();
                     write(scene.snapshot(null), folder.resolve("main-view.png"));
+                    @SuppressWarnings({"rawtypes", "unchecked"}) javafx.scene.control.TreeView tree = (javafx.scene.control.TreeView) view.explorer();
+                    tree.getSelectionModel().select(((javafx.scene.control.TreeItem) tree.getRoot().getChildren().getFirst()).getChildren().getFirst());
+                    javafx.event.Event.fireEvent(tree, new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_CLICKED, 50, 50, 50, 50,
+                            javafx.scene.input.MouseButton.PRIMARY, 2, false, false, false, false,
+                            true, false, false, false, false, false, null));
+                    if (!view.editingNoteWithCard()) {
+                        throw new AssertionError("Double click in the explorer did not open the card and its note");
+                    }
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);
