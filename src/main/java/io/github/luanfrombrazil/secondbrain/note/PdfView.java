@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
@@ -56,6 +57,8 @@ public final class PdfView extends BorderPane {
     private final Label zoomLabel = new Label();
     private final AtomicLong latestRequest = new AtomicLong();
     private double zoom = INITIAL_ZOOM;
+    private final ToggleButton fitButton = new ToggleButton("Ajustar Ã  largura");
+    private boolean fitWidth = true;
     private Path current;
 
     public PdfView() {
@@ -64,19 +67,25 @@ public final class PdfView extends BorderPane {
         scroll.setFitToWidth(true);
         scroll.addEventFilter(javafx.scene.input.ScrollEvent.SCROLL, e -> {
             if (e.isControlDown()) {
-                setZoom(zoom * (e.getDeltaY() > 0 ? ZOOM_STEP : 1 / ZOOM_STEP));
+                setManualZoom(zoom * (e.getDeltaY() > 0 ? ZOOM_STEP : 1 / ZOOM_STEP));
                 e.consume();
             }
         });
 
-        Button out = new Button("−");
-        out.setOnAction(e -> setZoom(zoom / ZOOM_STEP));
+        Button out = new Button("â");
+        out.setOnAction(e -> setManualZoom(zoom / ZOOM_STEP));
         Button in = new Button("+");
-        in.setOnAction(e -> setZoom(zoom * ZOOM_STEP));
+        in.setOnAction(e -> setManualZoom(zoom * ZOOM_STEP));
+        fitButton.setSelected(true);
+        fitButton.setOnAction(e -> {
+            fitWidth = fitButton.isSelected();
+            fitToWidth();
+        });
+        scroll.viewportBoundsProperty().addListener((o, a, bounds) -> fitToWidth());
         Button save = new Button("Salvar PDF");
         save.setOnAction(e -> savePdf());
         zoomLabel.getStyleClass().add("label-text");
-        toolbar = new HBox(6, out, zoomLabel, in, save);
+        toolbar = new HBox(6, out, zoomLabel, in, fitButton, save);
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(4, 8, 4, 8));
         setTop(toolbar);
@@ -99,6 +108,7 @@ public final class PdfView extends BorderPane {
                     if (request == latestRequest.get()) {
                         double position = scroll.getVvalue();
                         pages.getChildren().setAll(images.stream().map(this::pageView).toList());
+                        fitToWidth();
                         scroll.setVvalue(position);
                     }
                 });
@@ -114,6 +124,26 @@ public final class PdfView extends BorderPane {
         view.setSmooth(true);
         view.setFitWidth(image.getWidth() * zoom);
         return view;
+    }
+
+    /** The − and + buttons and Ctrl with the wheel leave the fit-to-width mode. */
+    private void setManualZoom(double value) {
+        fitWidth = false;
+        fitButton.setSelected(false);
+        setZoom(value);
+    }
+
+    /** In fit-to-width mode, the page fills the panel and follows it when the window is resized. */
+    private void fitToWidth() {
+        if (!fitWidth || pages.getChildren().isEmpty()) {
+            return;
+        }
+        double available = scroll.getViewportBounds().getWidth() - pages.getPadding().getLeft()
+                - pages.getPadding().getRight();
+        double pageWidth = ((ImageView) pages.getChildren().getFirst()).getImage().getWidth();
+        if (available > 0 && pageWidth > 0) {
+            setZoom(available / pageWidth);
+        }
     }
 
     private void setZoom(double value) {
