@@ -541,9 +541,29 @@ final class MainView extends BorderPane implements GraphEditor {
             return;
         }
         attempt(() -> {
-            editor.addFiles(card, files, choice == FileDrop.MOVE);
+            List<java.nio.file.Path> contents = filesInside(files);
+            if (contents.isEmpty()) {
+                status.setText("Nenhum arquivo para adicionar.");
+                return;
+            }
+            editor.addFiles(card, contents, choice == FileDrop.MOVE);
             afterEdit();
         });
+    }
+
+    /** A dropped folder adds the files inside it, at any depth, and not the folder itself. */
+    private static List<java.nio.file.Path> filesInside(List<java.nio.file.Path> dropped) throws IOException {
+        List<java.nio.file.Path> files = new ArrayList<>();
+        for (java.nio.file.Path path : dropped) {
+            if (java.nio.file.Files.isDirectory(path)) {
+                try (var walk = java.nio.file.Files.walk(path)) {
+                    walk.filter(java.nio.file.Files::isRegularFile).sorted().forEach(files::add);
+                }
+            } else if (java.nio.file.Files.isRegularFile(path)) {
+                files.add(path);
+            }
+        }
+        return files;
     }
 
     /** Asks once; with "do not ask again", the answer becomes the setting. */
