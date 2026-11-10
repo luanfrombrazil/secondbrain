@@ -39,6 +39,8 @@ class MainViewScreenshotTest {
             Card third = setup.createCard("Estatística", null);
             setup.connect(first.id(), second.id());
             setup.createCard("Card solto", new double[]{500, 400});
+            Files.writeString(vault.notePath(first), io.github.luanfrombrazil.secondbrain.note.NoteDocument.compose(
+                    track.preamble(), first.title(), "\\begin{document}\n\\section{Limites}\n\\section{Derivadas}\n\\end{document}"));
 
             CompletableFuture<Void> done = new CompletableFuture<>();
             Platform.startup(() -> {
@@ -48,9 +50,10 @@ class MainViewScreenshotTest {
                     scene.getStylesheets().add(MainView.class.getResource("secondbrain.css").toExternalForm());
                     view.connect(second.id(), third.id());
                     view.connect(first.id(), third.id());
-                    view.openCard(first.id());
                     view.applyCss();
                     view.layout();
+                    view.graphView().camera().zoomAtCursor(700, 300, 1.6);
+                    view.graphView().focusCard(first.id());
                     view.graphView().settle();
                     view.graphView().drawNow();
                     write(scene.snapshot(null), folder.resolve("main-view.png"));

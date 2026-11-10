@@ -146,6 +146,9 @@ public final class Vault implements AutoCloseable {
         }
         data.put("dependencies", new ArrayList<>(card.dependencies()));
         data.put("links", new ArrayList<>(card.links()));
+        if (!card.refusedSections().isEmpty()) {
+            data.put("refusedSections", new ArrayList<>(card.refusedSections()));
+        }
         if (card.fixedPoint() != null) {
             data.put("fixed", List.of(card.fixedPoint()[0], card.fixedPoint()[1]));
         }
@@ -331,6 +334,7 @@ public final class Vault implements AutoCloseable {
         card.setTypeId((String) data.get("type"));
         card.dependencies().addAll((List<String>) data.getOrDefault("dependencies", List.of()));
         card.links().addAll((List<String>) data.getOrDefault("links", List.of()));
+        card.refusedSections().addAll((List<String>) data.getOrDefault("refusedSections", List.of()));
         List<Number> fixed = (List<Number>) data.get("fixed");
         if (fixed != null) {
             card.setFixedPoint(new double[]{fixed.get(0).doubleValue(), fixed.get(1).doubleValue()});

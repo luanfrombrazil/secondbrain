@@ -20,6 +20,7 @@ public final class Card {
     private final Set<String> links = new LinkedHashSet<>();
     private final List<Card> innerCards = new ArrayList<>();
     private double[] fixedPoint;
+    private final Set<String> refusedSections = new LinkedHashSet<>();
 
     public Card(String id, String title, String notePath) {
         this.id = id;
@@ -81,6 +82,11 @@ public final class Card {
     /** Where a loose card was created, as {x, y}, or null. */
     public double[] fixedPoint() {
         return fixedPoint;
+    }
+
+    /** Headings whose ghost card the user refused, so the suggestion does not come back. */
+    public Set<String> refusedSections() {
+        return refusedSections;
     }
 
     public void setFixedPoint(double[] fixedPoint) {

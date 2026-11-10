@@ -59,6 +59,7 @@ public final class GraphView extends Region {
     final Map<String, CardData> cards = new LinkedHashMap<>();
     final Map<String, Visual> visuals = new HashMap<>();
     List<PointNote> pointNotes = List.of();
+    Map<String, List<String>> ghosts = Map.of();
 
     Layout layout;
     Backdrop backdrop = Backdrops.DEFAULT;
@@ -249,6 +250,12 @@ public final class GraphView extends Region {
             hovered = null;
         }
         recompute();
+    }
+
+    /** The headings of each card's note that could become cards of their own. */
+    public void setGhosts(Map<String, List<String>> newGhosts) {
+        ghosts = newGhosts;
+        dirty = true;
     }
 
     public String selectedCard() {
@@ -560,6 +567,12 @@ public final class GraphView extends Region {
             dirty = true;
         } else if (e.getEventType() == MouseEvent.MOUSE_CLICKED
                 && e.getButton() == MouseButton.PRIMARY && !dragged) {
+            GraphRenderer.Ghost ghost = e.getClickCount() == 1 ? renderer.ghostAt(e.getX(), e.getY()) : null;
+            if (ghost != null && editor != null) {
+                editor.ghostClicked(ghost.cardId(), ghost.title(), e.getScreenX(), e.getScreenY());
+                dirty = true;
+                return;
+            }
             String clicked = renderer.cardAt(this, camera, e.getX(), e.getY());
             if (e.getClickCount() == 2 && clicked == null) {
                 createOrDelegate(e.getX(), e.getY());

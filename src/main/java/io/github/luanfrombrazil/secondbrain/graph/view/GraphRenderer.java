@@ -118,11 +118,29 @@ public final class GraphRenderer {
                 sign * (Node.HEIGHT / 2 + NOTE_HEIGHT / 2 + 28 + row * (NOTE_HEIGHT + 12))};
     }
 
-    private record LinkedElement(String title, double fromX, double fromY) {
+    private record LinkedElement(String title, double fromX, double fromY, boolean ghost) {
+    }
+
+    /** A ghost card as drawn on screen, to find it under the mouse. */
+    record Ghost(String cardId, String title, double x, double y, double width, double height) {
+    }
+
+    private final List<Ghost> drawnGhosts = new ArrayList<>();
+
+    /** The ghost under the screen point, or null. */
+    Ghost ghostAt(double screenX, double screenY) {
+        for (Ghost ghost : drawnGhosts) {
+            if (screenX >= ghost.x() && screenX <= ghost.x() + ghost.width()
+                    && screenY >= ghost.y() && screenY <= ghost.y() + ghost.height()) {
+                return ghost;
+            }
+        }
+        return null;
     }
 
     /** The point notes and linked cards of the focused card, sliding from where they are to around it. */
     private void drawLinkedElements(GraphView t, GraphicsContext g, Camera c) {
+        drawnGhosts.clear();
         GraphView.Visual v = t.focus == null ? null : t.visuals.get(t.focus);
         if (v == null || t.focusProgress <= 0) {
             return;
@@ -130,7 +148,7 @@ public final class GraphRenderer {
         List<LinkedElement> elements = new ArrayList<>();
         for (PointNote note : t.pointNotes) {
             if (note.linkedTo().contains(t.focus)) {
-                elements.add(new LinkedElement(note.title(), v.x, v.y));
+                elements.add(new LinkedElement(note.title(), v.x, v.y, false));
             }
         }
         if (t.showLinks) {
@@ -139,9 +157,12 @@ public final class GraphRenderer {
                         : link.target().equals(t.focus) ? link.source() : null;
                 GraphView.Visual position = other == null ? null : t.visuals.get(other);
                 if (position != null) {
-                    elements.add(new LinkedElement(t.cards.get(other).title(), position.x, position.y));
+                    elements.add(new LinkedElement(t.cards.get(other).title(), position.x, position.y, false));
                 }
             }
+        }
+        for (String title : t.ghosts.getOrDefault(t.focus, List.of())) {
+            elements.add(new LinkedElement(title, v.x, v.y, true));
         }
 
         double eased = t.focusProgress * t.focusProgress * (3 - 2 * t.focusProgress);
@@ -161,11 +182,17 @@ public final class GraphRenderer {
             g.setLineDashes((double[]) null);
             double px = c.screenX(x) - w / 2;
             double py = c.screenY(y) - h / 2;
-            g.setFill(COLOR_CARD);
+            g.setFill(element.ghost() ? COLOR_SPACE : COLOR_CARD);
             g.fillRoundRect(px, py, w, h, 8, 8);
-            g.setStroke(COLOR_LINK);
+            g.setStroke(element.ghost() ? COLOR_TEXT_DIM : COLOR_LINK);
+            if (element.ghost()) {
+                // A ghost: a dashed suggestion that a click turns into a card.
+                g.setLineDashes(4, 4);
+                drawnGhosts.add(new Ghost(t.focus, element.title(), px, py, w, h));
+            }
             g.strokeRoundRect(px, py, w, h, 8, 8);
-            text(g, element.title(), px + 8 * c.scale(), py + h / 2, w - 16 * c.scale(),
+            g.setLineDashes((double[]) null);
+            text(g, element.ghost() ? "+ " + element.title() : element.title(), px + 8 * c.scale(), py + h / 2, w - 16 * c.scale(),
                     12 * c.scale(), false, COLOR_TEXT, VPos.CENTER);
         }
         g.setGlobalAlpha(1);

@@ -8,7 +8,9 @@ import io.github.luanfrombrazil.secondbrain.graph.view.GraphView;
 import io.github.luanfrombrazil.secondbrain.graph.view.ViewParameters;
 import io.github.luanfrombrazil.secondbrain.graph.view.backdrop.Backdrop;
 import io.github.luanfrombrazil.secondbrain.graph.view.backdrop.Backdrops;
+import io.github.luanfrombrazil.secondbrain.note.NoteDocument;
 import io.github.luanfrombrazil.secondbrain.note.NoteEditorPane;
+import io.github.luanfrombrazil.secondbrain.note.NoteSections;
 import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
 import io.github.luanfrombrazil.secondbrain.note.NotePaper;
 import io.github.luanfrombrazil.secondbrain.track.Track;
@@ -72,6 +74,7 @@ final class MainView extends BorderPane implements GraphEditor {
     private final Label status = new Label();
     private final TextField newTrackName = new TextField();
     private static final String SHOW_INNER_CARDS = "explorerShowsInnerCards";
+    private static final int MAX_GHOSTS = 4;
 
     private final java.util.Set<Card> openPath = new java.util.HashSet<>();
     private boolean showInnerCards;
@@ -254,6 +257,7 @@ final class MainView extends BorderPane implements GraphEditor {
         } else {
             graphView.refresh(data.graph(), data.cards(), List.of());
         }
+        graphView.setGhosts(ghosts());
         rebuildPath();
         rebuildExplorer();
     }
@@ -431,6 +435,47 @@ final class MainView extends BorderPane implements GraphEditor {
             setRight(null);
             setCenter(noteArea);
         });
+    }
+
+    /** Up to four headings per note that are not cards yet and were not refused (D-57). */
+    private Map<String, List<String>> ghosts() {
+        Map<String, List<String>> ghosts = new HashMap<>();
+        for (Card card : editor.level()) {
+            String text = readNote(card);
+            if (text == null) {
+                continue;
+            }
+            java.util.Set<String> taken = new java.util.HashSet<>(card.refusedSections());
+            card.innerCards().forEach(inner -> taken.add(inner.title()));
+            List<String> titles = NoteSections.titles(NoteDocument.source(text)).stream()
+                    .filter(title -> !taken.contains(title))
+                    .distinct()
+                    .limit(MAX_GHOSTS)
+                    .toList();
+            if (!titles.isEmpty()) {
+                ghosts.put(card.id(), titles);
+            }
+        }
+        return ghosts;
+    }
+
+    @Override
+    public void ghostClicked(String cardId, String title, double screenX, double screenY) {
+        Card card = editor.level().stream().filter(c -> c.id().equals(cardId)).findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        javafx.scene.control.MenuItem create = new javafx.scene.control.MenuItem("Criar card \u201c" + title + "\u201d");
+        create.setOnAction(e -> attempt(() -> {
+            editor.createInnerCard(card, title);
+            afterEdit();
+        }));
+        javafx.scene.control.MenuItem refuse = new javafx.scene.control.MenuItem("Recusar sugestão");
+        refuse.setOnAction(e -> attempt(() -> {
+            editor.refuseSection(card, title);
+            afterEdit();
+        }));
+        new javafx.scene.control.ContextMenu(create, refuse).show(graphView, screenX, screenY);
     }
 
     private String readNote(Card card) {

@@ -12,6 +12,9 @@ public interface GraphEditor {
     /** A single click: on a card, or on empty space when the id is null. */
     void cardSelected(String id);
 
+    /** A click on a ghost card suggested from a heading of that card's note. */
+    void ghostClicked(String cardId, String title, double screenX, double screenY);
+
     /** A double click on a card. */
     void openCard(String id);
 }

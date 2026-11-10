@@ -164,6 +164,20 @@ class LevelEditorTest {
     }
 
     @Test
+    void aGhostBecomesAnInnerCardAndARefusalIsRemembered() throws IOException {
+        Card parent = editor.createCard("Cálculo II", null);
+        Card inner = editor.createInnerCard(parent, "Derivadas parciais");
+        assertEquals(java.util.List.of(inner), parent.innerCards());
+        assertTrue(editor.level().contains(parent));
+        editor.refuseSection(parent, "Exercícios");
+        vault.close();
+        vault = Vault.open(root);
+        Card reloaded = vault.tracks().getFirst().cards().getFirst();
+        assertEquals(Set.of("Exercícios"), reloaded.refusedSections());
+        assertEquals("Derivadas parciais", reloaded.innerCards().getFirst().title());
+    }
+
+    @Test
     void aNewEditClearsWhatCouldBeRedone() throws IOException {
         editor.createCard("A", null);
         editor.undo();

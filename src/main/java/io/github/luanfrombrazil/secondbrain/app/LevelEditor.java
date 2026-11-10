@@ -99,6 +99,21 @@ public final class LevelEditor {
         return created[0];
     }
 
+    /** A ghost became a card: it goes into the inner graph of the card whose heading it was. */
+    public Card createInnerCard(Card owner, String title) throws IOException {
+        Card open = parent;
+        parent = owner;
+        try {
+            return createCard(title, null);
+        } finally {
+            parent = open;
+        }
+    }
+
+    public void refuseSection(Card card, String title) throws IOException {
+        editCard(card, c -> c.refusedSections().add(title), false);
+    }
+
     /** @return false if the connection is not allowed; nothing changes then */
     public boolean connect(String prerequisiteId, String dependentId) throws IOException {
         List<Card> level = level();
@@ -264,6 +279,7 @@ public final class LevelEditor {
     private void editCard(Card card, Consumer<Card> change, boolean stateChosenByUser) throws IOException {
         String title = card.title();
         String typeId = card.typeId();
+        java.util.Set<String> refused = new java.util.LinkedHashSet<>(card.refusedSections());
         List<StoredProperty> properties = new ArrayList<>();
         card.properties().forEach(p -> properties.add(new StoredProperty(p.kind(), p.toData())));
         List<Card> touched = List.of(card);
@@ -275,6 +291,8 @@ public final class LevelEditor {
                 () -> {
                     card.setTitle(title);
                     card.setTypeId(typeId);
+                    card.refusedSections().clear();
+                    card.refusedSections().addAll(refused);
                     card.properties().clear();
                     properties.forEach(p -> Properties.fromData(p.kind(), p.data()).ifPresent(card.properties()::add));
                     vault.saveCards(track, touched);
