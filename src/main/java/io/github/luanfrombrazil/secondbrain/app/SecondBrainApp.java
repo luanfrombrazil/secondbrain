@@ -27,6 +27,7 @@ public class SecondBrainApp extends Application {
     private final Label message = new Label();
     private Stage window;
     private Vault vault;
+    private MainView mainView;
 
     @Override
     public void start(Stage stage) {
@@ -68,7 +69,8 @@ public class SecondBrainApp extends Application {
     private void openVault(Path folder) {
         try {
             vault = Vault.open(folder);
-            window.getScene().setRoot(new MainView(vault));
+            mainView = new MainView(vault);
+            window.getScene().setRoot(mainView);
             window.setTitle("SecondBrain · " + folder.getFileName());
             preferences.put(LAST_VAULT, folder.toString());
         } catch (VaultInUseException e) {
@@ -80,6 +82,9 @@ public class SecondBrainApp extends Application {
 
     @Override
     public void stop() throws IOException {
+        if (mainView != null) {
+            mainView.close();
+        }
         if (vault != null) {
             vault.close();
         }

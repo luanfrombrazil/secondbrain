@@ -13,6 +13,7 @@ import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
 import io.github.luanfrombrazil.secondbrain.note.NotePaper;
 import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
+import io.github.luanfrombrazil.secondbrain.vault.VaultWatcher;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -75,6 +76,10 @@ final class MainView extends BorderPane implements GraphEditor {
     private final java.util.Set<Card> openPath = new java.util.HashSet<>();
     private boolean showInnerCards;
     private LevelEditor editor;
+    private final VaultWatcher watcher;
+    private final java.util.Set<java.nio.file.Path> externalChanges = new java.util.HashSet<>();
+    private final javafx.animation.PauseTransition externalPause =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
     private CardEditorPane cardEditor;
     private NoteEditorPane noteEditor;
 
@@ -94,6 +99,11 @@ final class MainView extends BorderPane implements GraphEditor {
         setBottom(status);
 
         addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
+        externalPause.setOnFinished(e -> applyExternalChanges());
+        watcher = new VaultWatcher(vault.root(), path -> javafx.application.Platform.runLater(() -> {
+            externalChanges.add(path);
+            externalPause.playFromStart();
+        }));
         rebuildExplorer();
         if (!vault.tracks().isEmpty()) {
             openTrack(vault.tracks().getFirst());
@@ -448,6 +458,25 @@ final class MainView extends BorderPane implements GraphEditor {
     private static String fileName(Card card) {
         String path = card.notePath().replaceFirst("\\.tex$", "");
         return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /** Files changed outside the app, in a burst: redraw the graph and check the open note. */
+    private void applyExternalChanges() {
+        boolean openNoteChanged = noteEditor != null
+                && externalChanges.contains(noteEditor.texFile().toAbsolutePath());
+        externalChanges.clear();
+        if (editor != null && noteEditor == null) {
+            showLevel(false);
+        }
+        if (openNoteChanged) {
+            noteEditor.externalChange();
+        }
+    }
+
+    /** Stops watching the folder. */
+    void close() throws IOException {
+        watcher.close();
+        closeNoteEditor();
     }
 
     private void closeNoteEditor() {

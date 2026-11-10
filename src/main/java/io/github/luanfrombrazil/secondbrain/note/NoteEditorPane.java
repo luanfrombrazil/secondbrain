@@ -4,7 +4,10 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
@@ -135,6 +138,43 @@ public final class NoteEditorPane extends BorderPane {
                 suggestions.show(code, bounds.getMinX(), bounds.getMaxY());
             }
         });
+    }
+
+    public Path texFile() {
+        return texFile;
+    }
+
+    /**
+     * The file changed outside the app. If the text there differs from what is being edited,
+     * asks whether to reload it or keep this version (D-63).
+     */
+    public void externalChange() {
+        String onDisk;
+        try {
+            onDisk = NoteDocument.source(Files.readString(texFile, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            status.setText("A nota não está mais no disco.");
+            return;
+        }
+        if (onDisk.equals(code.getText().strip())) {
+            return;
+        }
+        typingPause.stop();
+        ButtonType reload = new ButtonType("Recarregar", ButtonBar.ButtonData.YES);
+        ButtonType keep = new ButtonType("Manter a minha versão", ButtonBar.ButtonData.NO);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
+                "A nota foi alterada fora do app. Recarregar a versão do disco ou manter a que está aqui?",
+                reload, keep);
+        alert.setHeaderText("Nota alterada por fora");
+        alert.initOwner(getScene().getWindow());
+        if (alert.showAndWait().orElse(keep) == reload) {
+            code.replaceText(onDisk);
+            typingPause.stop();
+            status.setText("Recarregada do disco");
+        } else {
+            saveNow();
+            status.setText("Mantida a sua versão");
+        }
     }
 
     private void setReading(boolean reading) {
