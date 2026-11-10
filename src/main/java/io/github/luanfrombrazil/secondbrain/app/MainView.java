@@ -426,6 +426,8 @@ final class MainView extends BorderPane implements GraphEditor {
     private String readNote(Card card) {
         try {
             return java.nio.file.Files.readString(vault.notePath(card));
+        } catch (java.nio.file.NoSuchFileException e) {
+            return null;
         } catch (IOException e) {
             return "";
         }

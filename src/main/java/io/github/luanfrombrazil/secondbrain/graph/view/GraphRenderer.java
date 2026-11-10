@@ -21,6 +21,7 @@ import java.util.Map;
 public final class GraphRenderer {
 
     public static final Color COLOR_BLOCKED = Color.web("#e0524d");
+    private static final Color COLOR_ERROR_TINT = Color.web("#e0524d", 0.16);
     public static final Color COLOR_AVAILABLE = Color.web("#e7b53c");
     public static final Color COLOR_IN_PROGRESS = Color.web("#4f8fea");
     public static final Color COLOR_DONE = Color.web("#47b26b");
@@ -520,6 +521,16 @@ public final class GraphRenderer {
             g.setStroke(selected ? COLOR_SELECTION : COLOR_BORDER);
             g.setLineWidth(selected ? 2 : 1);
             g.strokeRoundRect(x, y, w, h, corner, corner);
+        }
+        if (card.inError()) {
+            // The system's error state: faint red over the card, dashed red border.
+            g.setFill(COLOR_ERROR_TINT);
+            g.fillRoundRect(x, y, w, h, corner, corner);
+            g.setStroke(COLOR_BLOCKED);
+            g.setLineWidth(1.6);
+            g.setLineDashes(6, 5);
+            g.strokeRoundRect(x, y, w, h, corner, corner);
+            g.setLineDashes((double[]) null);
         }
 
         double margin = 14 * e;

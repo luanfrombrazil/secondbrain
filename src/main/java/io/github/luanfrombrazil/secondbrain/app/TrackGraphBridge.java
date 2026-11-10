@@ -36,7 +36,7 @@ final class TrackGraphBridge {
     }
 
     /**
-     * @param noteText reads a card's note, to find its automatic links; empty when unreadable
+     * @param noteText reads a card's note, to find its automatic links; null when the file is missing
      */
     static View build(Track track, List<Card> level, Function<Card, String> noteText) {
         Map<String, String> byName = linkNames(level);
@@ -53,11 +53,11 @@ final class TrackGraphBridge {
                     .forEach(dependency -> connections.add(new Edge(dependency, card.id())));
             card.links().stream().filter(ids::contains)
                     .forEach(link -> links.add(new Edge(card.id(), link)));
-            NoteLinks.names(noteText.apply(card)).stream()
+            NoteLinks.names(java.util.Objects.requireNonNullElse(noteText.apply(card), "")).stream()
                     .map(byName::get)
                     .filter(target -> target != null && !target.equals(card.id()))
                     .forEach(target -> links.add(new Edge(card.id(), target)));
-            cards.put(card.id(), data(track, card));
+            cards.put(card.id(), data(track, card, noteText));
         }
         return new View(new Graph(nodes, connections, links), cards);
     }
@@ -73,14 +73,22 @@ final class TrackGraphBridge {
         return names;
     }
 
-    private static CardData data(Track track, Card card) {
+    private static CardData data(Track track, Card card, Function<Card, String> noteText) {
         List<String> tasks = card.property(TasksProperty.class)
                 .map(p -> p.tasks().stream().map(TasksProperty.Task::text).toList())
                 .orElse(List.of());
         int done = card.property(TasksProperty.class).map(TasksProperty::doneCount).orElse(0);
         return new CardData(card.id(), card.title(), color(track, card), progress(track, card, tasks.size(), done),
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
-                tasks, done, !card.innerCards().isEmpty(), card.property(ProgressProperty.class).isPresent());
+                tasks, done, !card.innerCards().isEmpty(), card.property(ProgressProperty.class).isPresent(),
+                inError(track, card, noteText));
+    }
+
+    /** A deleted state option or a note that vanished from the disk (D-61). */
+    private static boolean inError(Track track, Card card, Function<Card, String> noteText) {
+        boolean stateGone = card.property(StateProperty.class)
+                .map(state -> track.option(state.optionId()).isEmpty()).orElse(false);
+        return stateGone || noteText.apply(card) == null;
     }
 
     private static Color color(Track track, Card card) {

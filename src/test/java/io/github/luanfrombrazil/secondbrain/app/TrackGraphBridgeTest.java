@@ -13,6 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class TrackGraphBridgeTest {
 
     @Test
+    void aMissingNoteOrADeletedStateLeavesTheCardInError() {
+        Track track = new Track("t", "T", "#fff", "t");
+        Card lost = new Card("a", "Sumiu", "t/sumiu.tex");
+        track.cards().add(lost);
+        java.util.Map<Card, String> none = new java.util.HashMap<>();
+        assertEquals(true, TrackGraphBridge.build(track, track.cards(), none::get).cards().get("a").inError());
+    }
+
+    @Test
     void aNoteCommandBecomesALinkToTheCardWithThatFileName() {
         Track track = new Track("t", "T", "#fff", "t");
         Card calculus = new Card("a", "Cálculo I", "t/calculo-i.tex");
