@@ -44,6 +44,7 @@ public final class Vault implements AutoCloseable {
     private final FileChannel lockChannel;
     private final FileLock lock;
     private final List<Track> tracks = new ArrayList<>();
+    private final Map<String, FileElement> elements = new HashMap<>();
 
     private Vault(Path root, FileChannel lockChannel, FileLock lock) {
         this.root = root;
@@ -192,6 +193,62 @@ public final class Vault implements AutoCloseable {
         }
     }
 
+    public Map<String, FileElement> elements() {
+        return elements;
+    }
+
+    /** Where the file is now, which may not exist any more. */
+    public Path location(FileElement element) {
+        return element.moved() ? root.resolve(element.path()) : Path.of(element.path());
+    }
+
+    /**
+     * Adds a file to the vault, linked by the caller to a card.
+     *
+     * @param move true to move it into the card's folder (created if needed), false to keep only its path
+     */
+    public FileElement addFile(Card card, Path file, boolean move) throws IOException {
+        String name = file.getFileName().toString();
+        String path;
+        if (move) {
+            Path folder = root.resolve(withoutExtension(card.notePath()));
+            Files.createDirectories(folder);
+            Path target = folder.resolve(name);
+            for (int i = 2; Files.exists(target); i++) {
+                int dot = name.lastIndexOf('.');
+                target = folder.resolve(dot > 0 ? name.substring(0, dot) + "-" + i + name.substring(dot) : name + "-" + i);
+            }
+            Files.move(file, target);
+            path = root.relativize(target).toString().replace('\\', '/');
+            name = target.getFileName().toString();
+        } else {
+            path = file.toAbsolutePath().toString();
+        }
+        FileElement element = new FileElement(UUID.randomUUID().toString(), name, path, move);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("version", VERSION);
+        data.put("id", element.id());
+        data.put("name", element.name());
+        data.put("path", element.path());
+        data.put("moved", element.moved());
+        YamlFiles.write(elementFile(element.id()), data);
+        elements.put(element.id(), element);
+        return element;
+    }
+
+    /** Forgets a file; a moved one goes back to where it came from. */
+    public void removeFile(FileElement element, Path originalLocation) throws IOException {
+        if (element.moved() && Files.exists(location(element))) {
+            Files.move(location(element), originalLocation);
+        }
+        Files.deleteIfExists(elementFile(element.id()));
+        elements.remove(element.id());
+    }
+
+    private Path elementFile(String id) {
+        return root.resolve(APP_FOLDER).resolve("elements").resolve(id + ".yaml");
+    }
+
     public Path notePath(Card card) {
         return root.resolve(card.notePath());
     }
@@ -268,6 +325,12 @@ public final class Vault implements AutoCloseable {
     }
 
     private void load() throws IOException {
+        for (Path file : yamlFiles("elements")) {
+            Map<String, Object> data = YamlFiles.read(file);
+            FileElement element = new FileElement((String) data.get("id"), (String) data.get("name"),
+                    (String) data.get("path"), Boolean.TRUE.equals(data.get("moved")));
+            elements.put(element.id(), element);
+        }
         Map<String, Track> byId = new HashMap<>();
         for (Path file : yamlFiles("tracks")) {
             Track track = readTrack(YamlFiles.read(file));

@@ -99,6 +99,30 @@ public final class LevelEditor {
         return created[0];
     }
 
+    /** Files dropped on a card: added to the vault and linked to the card by hand. */
+    public void addFiles(Card card, List<java.nio.file.Path> files, boolean move) throws IOException {
+        List<io.github.luanfrombrazil.secondbrain.vault.FileElement> added = new ArrayList<>();
+        List<Card> touched = List.of(card);
+        perform(new Edit(
+                () -> {
+                    added.clear();
+                    for (java.nio.file.Path file : files) {
+                        var element = vault.addFile(card, file, move);
+                        added.add(element);
+                        card.links().add(element.id());
+                    }
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    for (int i = 0; i < added.size(); i++) {
+                        card.links().remove(added.get(i).id());
+                        vault.removeFile(added.get(i), files.get(i));
+                    }
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
+    }
+
     /** A ghost became a card: it goes into the inner graph of the card whose heading it was. */
     public Card createInnerCard(Card owner, String title) throws IOException {
         Card open = parent;

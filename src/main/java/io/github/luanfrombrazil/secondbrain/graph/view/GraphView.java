@@ -114,6 +114,22 @@ public final class GraphView extends Region {
         getChildren().add(canvas);
         setMinSize(0, 0);
         canvas.addEventHandler(MouseEvent.ANY, this::onMouse);
+        canvas.setOnDragOver(e -> {
+            if (editor != null && e.getDragboard().hasFiles()) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.COPY_OR_MOVE);
+            }
+            e.consume();
+        });
+        canvas.setOnDragDropped(e -> {
+            boolean done = false;
+            if (editor != null && e.getDragboard().hasFiles()) {
+                String card = renderer.cardAt(this, camera, e.getX(), e.getY());
+                editor.filesDropped(card, e.getDragboard().getFiles().stream().map(java.io.File::toPath).toList());
+                done = true;
+            }
+            e.setDropCompleted(done);
+            e.consume();
+        });
         canvas.setOnScroll(e -> {
             camera.zoomAtCursor(e.getX(), e.getY(), Math.pow(1.0018, e.getDeltaY()));
             focusAnchorX = e.getX();
@@ -569,7 +585,11 @@ public final class GraphView extends Region {
                 && e.getButton() == MouseButton.PRIMARY && !dragged) {
             GraphRenderer.Ghost ghost = e.getClickCount() == 1 ? renderer.ghostAt(e.getX(), e.getY()) : null;
             if (ghost != null && editor != null) {
-                editor.ghostClicked(ghost.cardId(), ghost.title(), e.getScreenX(), e.getScreenY());
+                if (ghost.elementId() != null) {
+                    editor.elementClicked(ghost.elementId());
+                } else {
+                    editor.ghostClicked(ghost.cardId(), ghost.title(), e.getScreenX(), e.getScreenY());
+                }
                 dirty = true;
                 return;
             }

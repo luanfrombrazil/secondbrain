@@ -178,6 +178,34 @@ class LevelEditorTest {
     }
 
     @Test
+    void aMovedFileGoesToTheCardFolderAndUndoBringsItBack() throws IOException {
+        Card card = editor.createCard("Cálculo II", null);
+        Path pdf = Files.writeString(root.resolve("stewart.pdf"), "pdf");
+        editor.addFiles(card, java.util.List.of(pdf), true);
+        var element = vault.elements().get(card.links().iterator().next());
+        assertTrue(element.moved());
+        assertTrue(Files.exists(root.resolve("trilha/calculo-ii/stewart.pdf")));
+        assertFalse(Files.exists(pdf));
+        editor.undo();
+        assertTrue(Files.exists(pdf));
+        assertTrue(card.links().isEmpty());
+        assertTrue(vault.elements().isEmpty());
+    }
+
+    @Test
+    void aFileKeptByPathStaysWhereItIsAndSurvivesReopening() throws IOException {
+        Card card = editor.createCard("Cálculo II", null);
+        Path pdf = Files.writeString(root.resolve("livro.pdf"), "pdf");
+        editor.addFiles(card, java.util.List.of(pdf), false);
+        assertTrue(Files.exists(pdf));
+        vault.close();
+        vault = Vault.open(root);
+        Card reloaded = vault.tracks().getFirst().cards().getFirst();
+        var element = vault.elements().get(reloaded.links().iterator().next());
+        assertEquals(pdf.toAbsolutePath(), vault.location(element));
+    }
+
+    @Test
     void aNewEditClearsWhatCouldBeRedone() throws IOException {
         editor.createCard("A", null);
         editor.undo();

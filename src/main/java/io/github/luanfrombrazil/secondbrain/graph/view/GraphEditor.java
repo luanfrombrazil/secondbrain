@@ -15,6 +15,12 @@ public interface GraphEditor {
     /** A click on a ghost card suggested from a heading of that card's note. */
     void ghostClicked(String cardId, String title, double screenX, double screenY);
 
+    /** A click on a file shown next to a card. */
+    void elementClicked(String elementId);
+
+    /** Files from the computer dropped on the canvas; the card is null on empty space. */
+    void filesDropped(String cardId, java.util.List<java.nio.file.Path> files);
+
     /** A double click on a card. */
     void openCard(String id);
 }

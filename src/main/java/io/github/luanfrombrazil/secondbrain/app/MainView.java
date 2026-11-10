@@ -17,7 +17,9 @@ import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import io.github.luanfrombrazil.secondbrain.vault.VaultWatcher;
 import javafx.geometry.Insets;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -75,6 +77,25 @@ final class MainView extends BorderPane implements GraphEditor {
     private final TextField newTrackName = new TextField();
     private static final String SHOW_INNER_CARDS = "explorerShowsInnerCards";
     private static final int MAX_GHOSTS = 4;
+    private static final String FILE_DROP = "fileDrop";
+
+    /** What to do with a file dropped on a card (D-60). */
+    private enum FileDrop {
+        ASK("Perguntar"), MOVE("Mover para a pasta do card"), PATH_ONLY("Guardar só o caminho");
+
+        private final String label;
+
+        FileDrop(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    private FileDrop fileDrop = FileDrop.ASK;
 
     private final java.util.Set<Card> openPath = new java.util.HashSet<>();
     private boolean showInnerCards;
@@ -91,6 +112,9 @@ final class MainView extends BorderPane implements GraphEditor {
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
         showInnerCards = Boolean.TRUE.equals(saved.get(SHOW_INNER_CARDS));
+        if (saved.get(FILE_DROP) instanceof String mode) {
+            fileDrop = FileDrop.valueOf(mode);
+        }
         graphView.setEditor(this);
         overlay.setPickOnBounds(false);
 
@@ -253,9 +277,9 @@ final class MainView extends BorderPane implements GraphEditor {
     private void showLevel(boolean fresh) {
         TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level(), this::readNote);
         if (fresh) {
-            graphView.show(data.graph(), data.cards(), List.of());
+            graphView.show(data.graph(), data.cards(), fileNotes());
         } else {
-            graphView.refresh(data.graph(), data.cards(), List.of());
+            graphView.refresh(data.graph(), data.cards(), fileNotes());
         }
         graphView.setGhosts(ghosts());
         rebuildPath();
@@ -277,7 +301,7 @@ final class MainView extends BorderPane implements GraphEditor {
         }
     }
 
-    private CheckBox explorerOption() {
+    private javafx.scene.Node explorerOption() {
         CheckBox option = new CheckBox("Mostrar as notas internas no explorador");
         option.setSelected(showInnerCards);
         option.setOnAction(e -> {
@@ -285,7 +309,16 @@ final class MainView extends BorderPane implements GraphEditor {
             rebuildExplorer();
             saveSettings();
         });
-        return option;
+        ComboBox<FileDrop> drop = new ComboBox<>();
+        drop.getItems().addAll(FileDrop.values());
+        drop.setValue(fileDrop);
+        drop.setOnAction(e -> {
+            fileDrop = drop.getValue();
+            saveSettings();
+        });
+        Label dropLabel = new Label("Ao adicionar arquivos");
+        dropLabel.getStyleClass().add("label-text");
+        return new VBox(6, option, dropLabel, drop);
     }
 
     /**
@@ -459,6 +492,80 @@ final class MainView extends BorderPane implements GraphEditor {
         return ghosts;
     }
 
+    /** The files linked to each card of the level, shown up close; a missing one is marked. */
+    private List<io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote> fileNotes() {
+        List<io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote> notes = new ArrayList<>();
+        for (Card card : editor.level()) {
+            for (String link : card.links()) {
+                var element = vault.elements().get(link);
+                if (element != null) {
+                    String name = java.nio.file.Files.exists(vault.location(element)) ? element.name() : "\u26a0 " + element.name();
+                    notes.add(new io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote(
+                            name, List.of(card.id()), element.id()));
+                }
+            }
+        }
+        return notes;
+    }
+
+    @Override
+    public void elementClicked(String elementId) {
+        var element = vault.elements().get(elementId);
+        if (element == null) {
+            return;
+        }
+        java.nio.file.Path file = vault.location(element);
+        if (!java.nio.file.Files.exists(file)) {
+            status.setText("Arquivo não encontrado: " + file);
+            return;
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                java.awt.Desktop.getDesktop().open(file.toFile());
+            } catch (IOException | RuntimeException e) {
+                javafx.application.Platform.runLater(() -> status.setText("Não foi possível abrir: " + e.getMessage()));
+            }
+        });
+    }
+
+    @Override
+    public void filesDropped(String cardId, List<java.nio.file.Path> files) {
+        Card card = cardId == null ? null
+                : editor.level().stream().filter(c -> c.id().equals(cardId)).findFirst().orElse(null);
+        if (card == null) {
+            status.setText("Solte o arquivo em cima de um card.");
+            return;
+        }
+        FileDrop choice = fileDrop == FileDrop.ASK ? askFileDrop() : fileDrop;
+        if (choice == null) {
+            return;
+        }
+        attempt(() -> {
+            editor.addFiles(card, files, choice == FileDrop.MOVE);
+            afterEdit();
+        });
+    }
+
+    /** Asks once; with "do not ask again", the answer becomes the setting. */
+    private FileDrop askFileDrop() {
+        ButtonType move = new ButtonType("Mover para a pasta do card");
+        ButtonType path = new ButtonType("Guardar só o caminho");
+        CheckBox remember = new CheckBox("Não perguntar mais");
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", move, path, ButtonType.CANCEL);
+        alert.setHeaderText("Adicionar arquivo ao card");
+        alert.getDialogPane().setContent(new VBox(10,
+                new Label("Mover o arquivo para dentro do acervo, ou deixar onde está e guardar só o caminho?"),
+                remember));
+        alert.initOwner(getScene().getWindow());
+        ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
+        FileDrop choice = answer == move ? FileDrop.MOVE : answer == path ? FileDrop.PATH_ONLY : null;
+        if (choice != null && remember.isSelected()) {
+            fileDrop = choice;
+            saveSettings();
+        }
+        return choice;
+    }
+
     @Override
     public void ghostClicked(String cardId, String title, double screenX, double screenY) {
         Card card = editor.level().stream().filter(c -> c.id().equals(cardId)).findFirst().orElse(null);
@@ -601,6 +708,7 @@ final class MainView extends BorderPane implements GraphEditor {
         attempt(() -> {
             Map<String, Object> settings = GraphSettingsWindow.collect(layouts, parameters);
             settings.put(SHOW_INNER_CARDS, showInnerCards);
+            settings.put(FILE_DROP, fileDrop.name());
             vault.saveSettings(settings);
         });
     }

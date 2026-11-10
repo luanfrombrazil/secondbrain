@@ -118,11 +118,11 @@ public final class GraphRenderer {
                 sign * (Node.HEIGHT / 2 + NOTE_HEIGHT / 2 + 28 + row * (NOTE_HEIGHT + 12))};
     }
 
-    private record LinkedElement(String title, double fromX, double fromY, boolean ghost) {
+    private record LinkedElement(String title, double fromX, double fromY, boolean ghost, String elementId) {
     }
 
     /** A ghost card as drawn on screen, to find it under the mouse. */
-    record Ghost(String cardId, String title, double x, double y, double width, double height) {
+    record Ghost(String cardId, String title, String elementId, double x, double y, double width, double height) {
     }
 
     private final List<Ghost> drawnGhosts = new ArrayList<>();
@@ -148,7 +148,7 @@ public final class GraphRenderer {
         List<LinkedElement> elements = new ArrayList<>();
         for (PointNote note : t.pointNotes) {
             if (note.linkedTo().contains(t.focus)) {
-                elements.add(new LinkedElement(note.title(), v.x, v.y, false));
+                elements.add(new LinkedElement(note.title(), v.x, v.y, false, note.elementId()));
             }
         }
         if (t.showLinks) {
@@ -157,12 +157,12 @@ public final class GraphRenderer {
                         : link.target().equals(t.focus) ? link.source() : null;
                 GraphView.Visual position = other == null ? null : t.visuals.get(other);
                 if (position != null) {
-                    elements.add(new LinkedElement(t.cards.get(other).title(), position.x, position.y, false));
+                    elements.add(new LinkedElement(t.cards.get(other).title(), position.x, position.y, false, null));
                 }
             }
         }
         for (String title : t.ghosts.getOrDefault(t.focus, List.of())) {
-            elements.add(new LinkedElement(title, v.x, v.y, true));
+            elements.add(new LinkedElement(title, v.x, v.y, true, null));
         }
 
         double eased = t.focusProgress * t.focusProgress * (3 - 2 * t.focusProgress);
@@ -188,7 +188,9 @@ public final class GraphRenderer {
             if (element.ghost()) {
                 // A ghost: a dashed suggestion that a click turns into a card.
                 g.setLineDashes(4, 4);
-                drawnGhosts.add(new Ghost(t.focus, element.title(), px, py, w, h));
+                drawnGhosts.add(new Ghost(t.focus, element.title(), null, px, py, w, h));
+            } else if (element.elementId() != null) {
+                drawnGhosts.add(new Ghost(t.focus, element.title(), element.elementId(), px, py, w, h));
             }
             g.strokeRoundRect(px, py, w, h, 8, 8);
             g.setLineDashes((double[]) null);
