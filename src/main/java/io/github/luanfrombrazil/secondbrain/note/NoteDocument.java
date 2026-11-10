@@ -44,7 +44,8 @@ public final class NoteDocument {
 
     private static String header(String preamble, String title, String source) {
         String start = preamble.endsWith("\n") ? preamble : preamble + "\n";
-        return start + "\n\\title{" + title + "}\n\\author{}\n" + overrides(source) + "\n" + SOURCE_MARK;
+        return start + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + title + "}\n\\author{}\n"
+                + overrides(source) + "\n" + SOURCE_MARK;
     }
 
     /** Copies the note's own commands to the header, so they count wherever they were written. */

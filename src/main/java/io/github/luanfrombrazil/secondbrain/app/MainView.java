@@ -9,6 +9,7 @@ import io.github.luanfrombrazil.secondbrain.graph.view.ViewParameters;
 import io.github.luanfrombrazil.secondbrain.graph.view.backdrop.Backdrop;
 import io.github.luanfrombrazil.secondbrain.graph.view.backdrop.Backdrops;
 import io.github.luanfrombrazil.secondbrain.note.NoteEditorPane;
+import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
 import io.github.luanfrombrazil.secondbrain.note.NotePaper;
 import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
@@ -237,7 +238,7 @@ final class MainView extends BorderPane implements GraphEditor {
 
     /** @param fresh true when the level changed, so the camera frames it */
     private void showLevel(boolean fresh) {
-        TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level());
+        TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level(), this::readNote);
         if (fresh) {
             graphView.show(data.graph(), data.cards(), List.of());
         } else {
@@ -413,13 +414,38 @@ final class MainView extends BorderPane implements GraphEditor {
             closeNoteEditor();
             vault.fillIfEmpty(editor.track(), card);
             noteEditor = new NoteEditorPane(vault.notePath(card), vault.cacheFolder(card),
-                    editor.track()::preamble, card::title, this::closeNoteEditor);
+                    editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             // As in the screens: while writing, the graph gives way to the editor and the preview.
             noteArea.setCenter(noteEditor);
             noteArea.setLeft(cardEditor);
             setRight(null);
             setCenter(noteArea);
         });
+    }
+
+    private String readNote(Card card) {
+        try {
+            return java.nio.file.Files.readString(vault.notePath(card));
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** The other cards of the open level, named by file name, or by path when the name repeats. */
+    private List<NoteLinks.Target> linkTargets(Card current) {
+        Map<String, Long> repeated = new HashMap<>();
+        editor.level().forEach(c -> repeated.merge(fileName(c), 1L, Long::sum));
+        return editor.level().stream()
+                .filter(c -> c != current)
+                .map(c -> new NoteLinks.Target(
+                        repeated.get(fileName(c)) > 1 ? c.notePath().replaceFirst("\\.tex$", "") : fileName(c),
+                        c.title()))
+                .toList();
+    }
+
+    private static String fileName(Card card) {
+        String path = card.notePath().replaceFirst("\\.tex$", "");
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     private void closeNoteEditor() {
@@ -429,6 +455,7 @@ final class MainView extends BorderPane implements GraphEditor {
             noteArea.setCenter(null);
             noteArea.setLeft(null);
             setCenter(graphArea);
+            showLevel(false);
             setRight(cardEditor);
         }
     }

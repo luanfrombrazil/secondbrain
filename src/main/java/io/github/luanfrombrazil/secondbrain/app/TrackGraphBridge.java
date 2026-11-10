@@ -6,6 +6,7 @@ import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
 import io.github.luanfrombrazil.secondbrain.graph.Point;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
+import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.StateProperty;
 import io.github.luanfrombrazil.secondbrain.property.TasksProperty;
@@ -19,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /** Turns one level of a track into what the graph view shows. The graph never sees a Card. */
 final class TrackGraphBridge {
@@ -33,7 +35,11 @@ final class TrackGraphBridge {
     private TrackGraphBridge() {
     }
 
-    static View build(Track track, List<Card> level) {
+    /**
+     * @param noteText reads a card's note, to find its automatic links; empty when unreadable
+     */
+    static View build(Track track, List<Card> level, Function<Card, String> noteText) {
+        Map<String, String> byName = linkNames(level);
         Set<String> ids = new HashSet<>();
         level.forEach(card -> ids.add(card.id()));
         List<Node> nodes = new ArrayList<>();
@@ -47,9 +53,24 @@ final class TrackGraphBridge {
                     .forEach(dependency -> connections.add(new Edge(dependency, card.id())));
             card.links().stream().filter(ids::contains)
                     .forEach(link -> links.add(new Edge(card.id(), link)));
+            NoteLinks.names(noteText.apply(card)).stream()
+                    .map(byName::get)
+                    .filter(target -> target != null && !target.equals(card.id()))
+                    .forEach(target -> links.add(new Edge(card.id(), target)));
             cards.put(card.id(), data(track, card));
         }
         return new View(new Graph(nodes, connections, links), cards);
+    }
+
+    /** Each card can be named by its file name, or by its path when the name is repeated. */
+    private static Map<String, String> linkNames(List<Card> level) {
+        Map<String, String> names = new java.util.HashMap<>();
+        for (Card card : level) {
+            String path = card.notePath().replaceFirst("\\.tex$", "");
+            names.put(path, card.id());
+            names.putIfAbsent(path.substring(path.lastIndexOf('/') + 1), card.id());
+        }
+        return names;
     }
 
     private static CardData data(Track track, Card card) {

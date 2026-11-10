@@ -41,6 +41,15 @@ class TectonicIntegrationTest {
     }
 
     @Test
+    void aNoteWithLinksCompilesWithAPreambleThatDoesNotDefineThem() throws Exception {
+        Path tex = folder.resolve("links.tex");
+        String source = "\\begin{document}\n\\maketitle\nVer \\nota{outra}{outra nota}.\n\\end{document}";
+        Files.writeString(tex, NoteDocument.compose("\\documentclass{article}\n", "Links", source));
+        TectonicCompiler.Result result = TectonicCompiler.find().orElseThrow().compile(tex, folder.resolve("saida"));
+        assertTrue(result.succeeded(), result.log());
+    }
+
+    @Test
     void anErrorIsReportedWithItsLine() throws Exception {
         Path tex = folder.resolve("ruim.tex");
         Files.writeString(tex, "\\documentclass{article}\n\\begin{document}\nOi.\n\\naoexiste\n\\end{document}\n");

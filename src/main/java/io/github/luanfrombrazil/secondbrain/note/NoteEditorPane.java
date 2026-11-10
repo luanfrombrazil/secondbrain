@@ -5,6 +5,8 @@ import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
@@ -35,6 +37,7 @@ import java.util.function.Supplier;
 public final class NoteEditorPane extends BorderPane {
 
     private static final double TYPING_PAUSE_SECONDS = 1;
+    private static final String LINK_START = "\\nota{";
     private static final KeyCombination SAVE = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
     private static final String ERROR_LINE_STYLE = "tex-error-line";
 
@@ -42,6 +45,8 @@ public final class NoteEditorPane extends BorderPane {
     private final Path cacheFolder;
     private final Supplier<String> preamble;
     private final Supplier<String> title;
+    private final Supplier<List<NoteLinks.Target>> linkTargets;
+    private final ContextMenu suggestions = new ContextMenu();
     private final Optional<TectonicCompiler> compiler;
     private final CodeArea code;
     private final PdfView pdf = new PdfView();
@@ -55,8 +60,9 @@ public final class NoteEditorPane extends BorderPane {
 
     /** @param cacheFolder where the compiled PDF goes; it only leaves the cache on export (D-53) */
     public NoteEditorPane(Path texFile, Path cacheFolder, Supplier<String> preamble, Supplier<String> title,
-                          Runnable onClose) throws IOException {
+                          Supplier<List<NoteLinks.Target>> linkTargets, Runnable onClose) throws IOException {
         this.texFile = texFile;
+        this.linkTargets = linkTargets;
         this.preamble = preamble;
         this.title = title;
         this.cacheFolder = cacheFolder;
@@ -71,6 +77,7 @@ public final class NoteEditorPane extends BorderPane {
             code.setStyleSpans(0, TexHighlighter.styles(text));
             status.setText("Editando…");
             typingPause.playFromStart();
+            Platform.runLater(this::suggestLinks);
         });
         code.setStyleSpans(0, TexHighlighter.styles(code.getText()));
         typingPause.setOnFinished(e -> {
@@ -107,6 +114,27 @@ public final class NoteEditorPane extends BorderPane {
         if (Files.exists(existing)) {
             pdf.show(existing);
         }
+    }
+
+    /** Right after "\\nota{", offers the notes of the track and writes the chosen one. */
+    private void suggestLinks() {
+        int caret = code.getCaretPosition();
+        String before = code.getText(0, caret);
+        if (!before.endsWith(LINK_START)) {
+            suggestions.hide();
+            return;
+        }
+        suggestions.getItems().clear();
+        for (NoteLinks.Target target : linkTargets.get()) {
+            MenuItem item = new MenuItem(target.title() + "  ·  " + target.name());
+            item.setOnAction(e -> code.insertText(code.getCaretPosition(), target.name() + "}{" + target.title() + "}"));
+            suggestions.getItems().add(item);
+        }
+        code.getCaretBounds().ifPresent(bounds -> {
+            if (!suggestions.getItems().isEmpty()) {
+                suggestions.show(code, bounds.getMinX(), bounds.getMaxY());
+            }
+        });
     }
 
     private void setReading(boolean reading) {
