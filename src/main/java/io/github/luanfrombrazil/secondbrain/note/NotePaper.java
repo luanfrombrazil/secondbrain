@@ -20,7 +20,16 @@ public final class NotePaper extends BorderPane {
 
     /** @param pdfFile the last compiled PDF */
     public NotePaper(Path pdfFile, Runnable onEdit) {
-        edit.setOnAction(e -> onEdit.run());
+        this(pdfFile, "Editar", onEdit, false);
+    }
+
+    /**
+     * @param actionLabel the button shown when open, such as editing the note
+     * @param startOpen   true to open beside the graph right away instead of peeking
+     */
+    public NotePaper(Path pdfFile, String actionLabel, Runnable action, boolean startOpen) {
+        edit.setText(actionLabel);
+        edit.setOnAction(e -> action.run());
         toggle.setOnAction(e -> setOpen(!open));
         HBox bar = new HBox(6, toggle, edit);
         bar.setPadding(new Insets(6));
@@ -28,7 +37,7 @@ public final class NotePaper extends BorderPane {
         setTop(bar);
         pdf.show(pdfFile);
         setCenter(pdf);
-        setOpen(false);
+        setOpen(startOpen);
     }
 
     private void setOpen(boolean value) {

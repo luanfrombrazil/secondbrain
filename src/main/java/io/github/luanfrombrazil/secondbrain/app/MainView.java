@@ -553,6 +553,16 @@ final class MainView extends BorderPane implements GraphEditor {
             status.setText("Arquivo não encontrado: " + file);
             return;
         }
+        if (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
+                && cardEditor == null && noteEditor == null) {
+            // A PDF opens in the same paper as a note, beside the graph.
+            setRight(new NotePaper(file, "Abrir fora", () -> openOutside(file), true));
+            return;
+        }
+        openOutside(file);
+    }
+
+    private void openOutside(java.nio.file.Path file) {
         Thread.ofVirtual().start(() -> {
             try {
                 java.awt.Desktop.getDesktop().open(file.toFile());
