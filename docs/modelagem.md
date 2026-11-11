@@ -20,7 +20,6 @@
 
 ## 1. Casos de uso
 
-O Mermaid não tem diagrama de casos de uso, então vai como fluxograma: o ator à esquerda, os casos agrupados por área.
 
 ```mermaid
 flowchart LR
@@ -107,7 +106,6 @@ flowchart LR
         UC27([Definir formato padrão da nota])
         UC28([Definir autor padrão das notas])
         UC29([Escolher o compilador LaTeX])
-        UC30([Ajustar a compilação automática])
         UC31([Escolher visualização padrão])
         UC32([Escolher tema])
         UC33([Editar atalhos de teclado])
@@ -129,7 +127,7 @@ flowchart LR
     U --- UC19 & UC20 & UC22 & UC56 & UC57 & UC58
     UC57 -. leva a .-> UC20
     U --- UC23 & UC24
-    U --- UC18 & UC25 & UC26 & UC27 & UC28 & UC29 & UC30 & UC31 & UC32 & UC33 & UC55 & UC65
+    U --- UC18 & UC25 & UC26 & UC27 & UC28 & UC29 & UC31 & UC32 & UC33 & UC55 & UC65
     UC41 --- FS
     UC52 --- FS
 
@@ -159,7 +157,6 @@ flowchart LR
 | **Formato padrão da nota** | `.md` ou `.tex` para os cards novos. Cada card pode mudar. | Proposta, a partir de "à sua escolha" no README |
 | **Autor padrão** | O nome que vai no `\author` das notas LaTeX. | `latex.md` |
 | **Compilador LaTeX** | Usa o Tectonic embutido ou o TeX instalado na máquina. | Conversa de 07/11 |
-| **Compilação automática** | Liga ou desliga, e ajusta a espera depois de parar de digitar (padrão ~1 s). | `latex.md` |
 | **Visualização padrão** | Com que visualização uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
 | **Ajustes do grafo** | Mexe nas folgas, na física da disposição por forças e nos limites do zoom semântico, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
 | **Tema** | Escuro por enquanto. Outros temas ficam para o futuro. | Proposta |
@@ -685,7 +682,7 @@ Acervo/
 
 Os nomes dentro de `.secondbrain/` (pastas, arquivos e campos) são em inglês, como o código (D-76). Hoje o código já grava `lock`, `tracks/` e `cards/`; `settings.yaml`, `elements/`, `cache/` e `calendar/` chegam com as fases seguintes e seguem o mesmo padrão.
 
-O arquivo de uma trilha (`tracks/<id>.yaml`) guarda `version`, `id`, `name`, `color`, `folder`, os estados (`states`: `id`, `name`, `color`, `category`) e os tipos (`types`: `id`, `name`, `icon`, `properties`). Estados e tipos são de cada trilha (D-61).
+O arquivo de uma trilha (`tracks/<id>.yaml`) guarda `version`, `id`, `name`, `color`, `folder`, os estados (`states`: `id`, `name`, `color`, `category`) e os tipos (`types`: `id`, `name`, `icon`, `properties`). Estados e tipos são de cada trilha (D-61). O preâmbulo LaTeX da trilha também é dela (`preamble`, D-78).
 
 O arquivo de um card (`cards/<id>.yaml`) guarda:
 - `version`, `id`, a trilha (`track`) e, num grafo interno, o card pai (`parent`);
@@ -767,8 +764,8 @@ sequenceDiagram
 
     U->>E: digita
     E->>N: atualiza o texto
-    Note over E,N: espera ~1 s sem digitar, ou salvar
-    N->>N: grava o .tex no disco
+    Note over E,N: ~1 s sem digitar: grava o .tex no disco (sem compilar)
+    U->>E: Ctrl S ou Compilar
     N->>C: compila em segundo plano
     P-->>U: mostra o último PDF bom, "Compilando…"
     alt compilou
@@ -1003,12 +1000,15 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Digitar no `.tex`** | ~1 s depois de parar de digitar, grava e compila fora da thread do JavaFX; o visor fica no último PDF bom com "Compilando…". | Seção 4.1. |
+| **Ctrl S ou Compilar no `.tex`** | Compila fora da thread do JavaFX; o visor fica no último PDF bom com "Compilando…". | Seção 4.1. Digitar só grava o texto (~1 s depois de parar), não compila (D-80). Ao abrir a nota, o papel mostra o último PDF compilado. |
 | **Clique duplo num ponto do PDF** | Abre o editor LaTeX já posicionado no trecho do `.tex` que gerou aquele ponto, com o cursor na linha. | Vale no PDF espiando, ao lado e no documento composto (aí abre a nota da parte certa). Usa o SyncTeX gerado na compilação. Sem SyncTeX (compilação antiga ou com erro), abre a nota no começo. |
 | **Digitar no `.md`** | O editor fica à esquerda e o papel à direita. A cada pausa, o Markdown vira HTML e o WebView mostra o papel atualizado, sem compilar nada. | Seção 4.5. Fórmulas `$…$` e `$$…$$` são desenhadas no HTML (proposta: KaTeX). Uma referência `[[…]]` vira link, como em 4.3. |
 | **Clique duplo no papel do `.md`** | Abre o editor do `.md` no bloco (parágrafo, título, item) que gerou aquele ponto. | Cada bloco do HTML guarda a linha do `.md` de onde veio. Funciona no papel do WebView. No PDF exportado, não (proposta). |
 | **Gerar o PDF de um `.md`** | O PDF sai do mesmo HTML do papel, com o mesmo visual. | Só quando precisa de um arquivo: exportar, imprimir ou entrar num documento composto. Na tela o `.md` sempre mostra o HTML. |
-| **Erro de compilação** | Marca a linha no editor, mostra o log resumido embaixo e mantém o PDF anterior. | Nada trava a edição. |
+| **Erro de compilação** | Marca a linha no editor, mostra o log resumido embaixo e mantém o PDF anterior. | Nada trava a edição. Um erro dentro do preâmbulo da trilha aparece como erro do preâmbulo, com o botão para abri-lo. |
+| **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
+| **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
+| **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |
 | **Biblioteca da trilha** | Busca e adiciona livros (na biblioteca e online). | Uma biblioteca só, na trilha de fora; os grafos internos usam a mesma. |
 
 ### 5.10 Configurações
@@ -1018,7 +1018,7 @@ Regras que valem para todas as linhas:
 | **Geral** | Pasta do acervo, formato e autor padrão das notas novas, e a lista de propriedades órfãs para religar. | Religar é escolher a nota certa; as órfãs nunca são apagadas sozinhas. |
 | **Tipos de card** | Nome, ícone e propriedades iniciais. | Editar um tipo vale só para cards novos. |
 | **Estados e seleções** | Estados com nome, cor (RGB ou hex) e categoria; outras seleções com as suas opções. | As indicações automáticas olham a categoria. |
-| **LaTeX** | Tectonic embutido ou o TeX da máquina; compilação automática com espera ajustável. | |
+| **LaTeX** | Tectonic embutido ou o TeX da máquina; compila só com Ctrl S ou o botão Compilar (D-80). | |
 | **Visualização padrão** | Trilha nova abre em grafo, kanban, lista ou calendário; disposição, fundo, mostrar links, mostrar conexões e concluídos (normais, apagados, ocultos). | Cada trilha pode mudar depois. |
 | **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
