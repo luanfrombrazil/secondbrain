@@ -120,9 +120,14 @@ public final class Samples {
                 progress = 0;
             }
         }
-        List<String> tasks = List.of("Lista 1", "Lista 2", "Revisão");
-        int done = (int) Math.round(progress * tasks.size());
-        return new CardData(id, title, color, progress, 0.2 + random.nextDouble() * 0.8, tasks, done, random.nextInt(4) == 0, true, false, false);
+        List<String> names = List.of("Lista 1", "Lista 2", "Revisão");
+        int done = (int) Math.round(progress * names.size());
+        List<CardData.Task> tasks = new java.util.ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            tasks.add(new CardData.Task(names.get(i), i < done));
+        }
+        return new CardData(id, title, color, progress, 0.2 + random.nextDouble() * 0.8, tasks,
+                List.of(new CardData.Detail("Tipo", "Disciplina")), random.nextInt(4) == 0, true, false, false);
     }
 
     private static String roman(int n) {

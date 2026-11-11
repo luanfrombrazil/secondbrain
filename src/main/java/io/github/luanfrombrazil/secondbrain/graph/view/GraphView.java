@@ -68,6 +68,8 @@ public final class GraphView extends Region {
     ZoomLevel level = ZoomLevel.MEDIUM;
     ZoomLevel previousLevel = ZoomLevel.MEDIUM;
     double levelTransition = 1;
+    /** Cards opened with the arrow; they show everything they hold, up close only. */
+    final java.util.Set<String> expanded = new java.util.HashSet<>();
     String selected;
     String hovered;
     String focus;
@@ -207,7 +209,7 @@ public final class GraphView extends Region {
         Point point = new Point(worldX, worldY);
         graph = graph.withNode(new Node(id, null, point));
         cards.put(id, new CardData(id, "Card solto " + looseCount, GraphRenderer.COLOR_AVAILABLE,
-                0, 0.4, List.of(), 0, false, true, false, false));
+                0, 0.4, List.of(), List.of(), false, true, false, false));
         visuals.put(id, new Visual(point));
         selected = id;
         recompute();
@@ -574,8 +576,9 @@ public final class GraphView extends Region {
         } else if (e.getEventType() == MouseEvent.MOUSE_MOVED) {
             String handle = renderer.handleAt(this, camera, e.getX(), e.getY());
             String now = handle != null ? handle : renderer.cardAt(this, camera, e.getX(), e.getY());
+            // Up close the card's buttons and checkboxes light under the mouse, so every move redraws.
             if (!java.util.Objects.equals(now, hovered)
-                    || (now != null && level.compareTo(ZoomLevel.MEDIUM) < 0)) {
+                    || (now != null && level != ZoomLevel.MEDIUM)) {
                 hovered = now;
                 dirty = true;
             }
@@ -584,6 +587,12 @@ public final class GraphView extends Region {
             dirty = true;
         } else if (e.getEventType() == MouseEvent.MOUSE_CLICKED
                 && e.getButton() == MouseButton.PRIMARY && !dragged) {
+            GraphRenderer.Control control = renderer.controlAt(e.getX(), e.getY());
+            if (control != null) {
+                use(control);
+                dirty = true;
+                return;
+            }
             GraphRenderer.Ghost ghost = e.getClickCount() == 1 ? renderer.ghostAt(e.getX(), e.getY()) : null;
             if (ghost != null && editor != null) {
                 if (ghost.elementId() != null) {
@@ -614,6 +623,59 @@ public final class GraphView extends Region {
             }
             dirty = true;
         }
+    }
+
+    /** A click on a card's button or checkbox. */
+    private void use(GraphRenderer.Control control) {
+        String id = control.cardId();
+        switch (control.kind()) {
+            case EXPAND -> setExpanded(id, !expanded.contains(id));
+            case MAXIMIZE -> {
+                if (editor != null) {
+                    editor.openInnerGraph(id);
+                }
+            }
+            case TASK -> {
+                if (editor != null) {
+                    editor.taskToggled(id, control.index());
+                } else {
+                    toggleTaskHere(id, control.index());
+                }
+            }
+        }
+    }
+
+    /** Without an editor, as in the lab, the checkbox only changes what is drawn. */
+    private void toggleTaskHere(String id, int index) {
+        CardData card = cards.get(id);
+        List<CardData.Task> tasks = new ArrayList<>(card.tasks());
+        CardData.Task task = tasks.get(index);
+        tasks.set(index, new CardData.Task(task.text(), !task.done()));
+        long done = tasks.stream().filter(CardData.Task::done).count();
+        cards.put(id, new CardData(id, card.title(), card.stateColor(), (double) done / tasks.size(), card.weight(),
+                tasks, card.details(), card.hasInnerGraph(), card.showsProgress(), card.inError(), card.isFile()));
+    }
+
+    public CardData card(String id) {
+        return cards.get(id);
+    }
+
+    public boolean isExpanded(String id) {
+        return expanded.contains(id);
+    }
+
+    public void setExpanded(String id, boolean value) {
+        if (value) {
+            expanded.add(id);
+        } else {
+            expanded.remove(id);
+        }
+        dirty = true;
+    }
+
+    /** For tests: the clickable parts drawn in the last frame. */
+    public List<GraphRenderer.Control> controls() {
+        return renderer.controls();
     }
 
     List<Edge> connections() {

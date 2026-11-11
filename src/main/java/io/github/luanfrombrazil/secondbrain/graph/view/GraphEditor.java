@@ -23,4 +23,12 @@ public interface GraphEditor {
 
     /** A double click on a card. */
     void openCard(String id);
+
+    /** A click on the checkbox of the task at that index of the card's checklist. */
+    default void taskToggled(String cardId, int index) {
+    }
+
+    /** A click on the card's maximize button: shows its inner graph. */
+    default void openInnerGraph(String cardId) {
+    }
 }

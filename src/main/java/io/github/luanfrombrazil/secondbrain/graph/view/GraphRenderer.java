@@ -41,6 +41,17 @@ public final class GraphRenderer {
     private static final double NOTE_WIDTH = 150;
     private static final double NOTE_HEIGHT = 40;
 
+    private static final Color COLOR_CONTROL_HOVER = Color.web("#ffffff", 0.08);
+    private static final Color COLOR_EXPANDED_SHADOW = Color.web("#000000", 0.35);
+    /** Vertical centre of the first task, measured from the top of the card. */
+    private static final double TASKS_TOP = 50;
+    private static final double ROW = 17;
+    private static final double DETAILS_GAP = 12;
+    private static final double FOOTER = 34;
+    private static final double BUTTON = 18;
+    /** Below this many pixels a control would be too small to hit, so it gets a larger target. */
+    private static final double MIN_TARGET = 14;
+
     private static final double HANDLE_HIT_RADIUS = 12;
     /** The line stops this fraction of the head length before the tip, just inside the head. */
     private static final double LINE_STOP = 0.8;
@@ -85,13 +96,20 @@ public final class GraphRenderer {
             }
         }
 
+        controls.clear();
         int drawn = 0;
+        List<CardData> expandedCards = new ArrayList<>();
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
             if (v == null || offScreen(c, v, width, height)) {
                 continue;
             }
             drawn++;
+            if (showsExpanded(t, card)) {
+                // Drawn last, over its neighbours; the layout does not make room for it.
+                expandedCards.add(card);
+                continue;
+            }
             if (t.levelTransition < 1) {
                 g.setGlobalAlpha(1 - t.levelTransition);
                 drawCard(t, g, c, card, v, t.previousLevel);
@@ -101,10 +119,50 @@ public final class GraphRenderer {
             g.setGlobalAlpha(1);
         }
         drawLinkedElements(t, g, c);
+        for (CardData card : expandedCards) {
+            drawExpanded(t, g, c, card, t.visuals.get(card.id()));
+        }
         drawHandles(t, g, c);
         drawConnectionInProgress(t, g, c);
         drawTooltip(t, g, c);
         return drawn;
+    }
+
+    /** A clickable part of a card, as drawn on screen: the expand and maximize buttons, and each checkbox. */
+    public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
+        public enum Kind { EXPAND, MAXIMIZE, TASK }
+
+        boolean contains(double screenX, double screenY) {
+            return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
+        }
+    }
+
+    private final List<Control> controls = new ArrayList<>();
+
+    List<Control> controls() {
+        return List.copyOf(controls);
+    }
+
+    /** The control under the screen point, or null. The last drawn wins, as it is on top. */
+    Control controlAt(double screenX, double screenY) {
+        for (int i = controls.size() - 1; i >= 0; i--) {
+            if (controls.get(i).contains(screenX, screenY)) {
+                return controls.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static boolean showsExpanded(GraphView t, CardData card) {
+        return t.level == ZoomLevel.NEAR && !card.isFile() && t.expanded.contains(card.id());
+    }
+
+    /** Height of the expanded card, in world units: header, every task, the other properties and the footer. */
+    static double expandedHeight(CardData card) {
+        int details = card.details().size();
+        double height = TASKS_TOP - ROW / 2 + card.tasks().size() * ROW
+                + (details == 0 ? 0 : DETAILS_GAP + details * ROW) + FOOTER;
+        return Math.max(Node.HEIGHT, height);
     }
 
     /** Where the i-th linked element sits, relative to the card: rows of three above, then below. */
@@ -262,6 +320,14 @@ public final class GraphRenderer {
     String cardAt(GraphView t, Camera c, double screenX, double screenY) {
         double worldX = c.worldX(screenX);
         double worldY = c.worldY(screenY);
+        // An expanded card covers its neighbours, so it is found first.
+        for (CardData card : t.cards.values()) {
+            GraphView.Visual v = t.visuals.get(card.id());
+            if (v != null && showsExpanded(t, card) && Math.abs(worldX - v.x) <= Node.WIDTH / 2
+                    && worldY >= v.y - Node.HEIGHT / 2 && worldY <= v.y - Node.HEIGHT / 2 + expandedHeight(card)) {
+                return card.id();
+            }
+        }
         String found = null;
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
@@ -566,20 +632,89 @@ public final class GraphRenderer {
         double h = Node.HEIGHT * e;
         double x = cx - w / 2;
         double y = cy - h / 2;
-        double corner = Math.max(3, 16 * e);
-        double strip = Math.max(2, 8 * e);
-
         if (renderLevel != ZoomLevel.FAR) {
             g.setFill(COLOR_SHADOW);
+            double corner = Math.max(3, 16 * e);
             g.fillRoundRect(x - 2, y - 2, w + 4, h + 4, corner + 3, corner + 3);
         }
+        drawBody(g, card, x, y, w, h, e, selected, renderLevel != ZoomLevel.FAR);
+
+        double margin = 14 * e;
+        double usableWidth = w - 2 * margin;
+        double barY = y + h - 14 * e;
+        if (card.showsProgress()) {
+            drawBar(g, x + margin, barY, usableWidth, Math.max(2, 5 * e), card.progress());
+        }
+
+        switch (renderLevel) {
+            case MEDIUM -> text(g, card.title(), x + margin, y + 42 * e, usableWidth,
+                    21 * e, true, COLOR_TEXT, VPos.CENTER);
+            case NEAR -> {
+                drawFullCard(t, g, card, x, y, w, margin, e, renderLevel == t.level, false);
+                if (!card.tasks().isEmpty()) {
+                    text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - 28 * e, y + 82 * e,
+                            30 * e, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    /**
+     * The card opened downwards with everything it holds: every task, then the other properties,
+     * then the progress. It keeps the card's top and width and covers the cards below it.
+     */
+    private void drawExpanded(GraphView t, GraphicsContext g, Camera c, CardData card, GraphView.Visual v) {
+        double e = c.scale();
+        double w = Node.WIDTH * e;
+        double h = expandedHeight(card) * e;
+        double x = c.screenX(v.x) - w / 2;
+        double y = c.screenY(v.y) - Node.HEIGHT * e / 2;
+        double corner = Math.max(3, 16 * e);
+        g.setFill(COLOR_EXPANDED_SHADOW);
+        g.fillRoundRect(x - 3, y + 2, w + 6, h + 8, corner + 6, corner + 6);
+        drawBody(g, card, x, y, w, h, e, card.id().equals(t.selected), true);
+
+        double margin = 14 * e;
+        drawFullCard(t, g, card, x, y, w, margin, e, true, true);
+
+        double row = y + (TASKS_TOP + card.tasks().size() * ROW) * e;
+        if (!card.details().isEmpty()) {
+            double rule = row - ROW / 2 * e + DETAILS_GAP / 2 * e;
+            g.setStroke(COLOR_BORDER);
+            g.setLineWidth(1);
+            g.strokeLine(x + margin, rule, x + w - margin, rule);
+            row += DETAILS_GAP * e;
+            double labelWidth = (w - 2 * margin) * 0.42;
+            for (CardData.Detail detail : card.details()) {
+                text(g, detail.label(), x + margin, row, labelWidth - 6 * e, 11 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+                text(g, detail.value(), x + margin + labelWidth, row, w - 2 * margin - labelWidth, 11.5 * e,
+                        false, COLOR_TEXT, VPos.CENTER);
+                row += ROW * e;
+            }
+        }
+        if (!card.tasks().isEmpty()) {
+            text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - 28 * e, y + h - 28 * e,
+                    30 * e, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+        }
+        if (card.showsProgress()) {
+            drawBar(g, x + margin, y + h - 14 * e, w - 2 * margin, Math.max(2, 5 * e), card.progress());
+        }
+    }
+
+    /** The card's shape: the state stripe, the body, the border and the error marks. */
+    private void drawBody(GraphicsContext g, CardData card, double x, double y, double w, double h, double e,
+                          boolean selected, boolean bordered) {
+        double corner = Math.max(3, 16 * e);
+        double strip = Math.max(2, 8 * e);
         // The stripe wraps down the top corners: the body is a rounded card laid over a colored one.
         g.setFill(card.stateColor());
         g.fillRoundRect(x, y, w, strip + 2 * corner, corner, corner);
         g.setFill(COLOR_CARD);
         g.fillRoundRect(x, y + strip, w, h - strip, corner, corner);
 
-        if (selected || renderLevel != ZoomLevel.FAR) {
+        if (selected || bordered) {
             g.setStroke(selected ? COLOR_SELECTION : COLOR_BORDER);
             g.setLineWidth(selected ? 2 : 1);
             g.strokeRoundRect(x, y, w, h, corner, corner);
@@ -594,49 +729,111 @@ public final class GraphRenderer {
             g.strokeRoundRect(x, y, w, h, corner, corner);
             g.setLineDashes((double[]) null);
         }
+    }
 
-        double margin = 14 * e;
-        double usableWidth = w - 2 * margin;
-        double barY = y + h - 14 * e;
-        if (card.showsProgress()) {
-            drawBar(g, x + margin, barY, usableWidth, Math.max(2, 5 * e), card.progress());
-        }
-
-        switch (renderLevel) {
-            case MEDIUM -> text(g, card.title(), x + margin, y + 42 * e, usableWidth,
-                    21 * e, true, COLOR_TEXT, VPos.CENTER);
-            case NEAR -> drawFullCard(g, card, x, y, w, margin, e);
-            default -> {
-            }
+    /**
+     * Title, header buttons and tasks of the card up close. Collapsed it shows the first two tasks.
+     *
+     * @param interactive whether the buttons and checkboxes can be clicked; false while the card fades out
+     */
+    private void drawFullCard(GraphView t, GraphicsContext g, CardData card, double x, double y, double w,
+                              double margin, double e, boolean interactive, boolean expanded) {
+        double buttonsWidth = drawHeaderButtons(t, g, card, x + w - margin, y + 28 * e, e, interactive, expanded);
+        text(g, card.title(), x + margin, y + 28 * e, w - 2 * margin - buttonsWidth, 15 * e, true, COLOR_TEXT, VPos.CENTER);
+        List<CardData.Task> tasks = card.tasks();
+        int shown = expanded ? tasks.size() : Math.min(2, tasks.size());
+        for (int i = 0; i < shown; i++) {
+            drawTask(t, g, card, i, x + margin, y + (TASKS_TOP + i * ROW) * e, w - 2 * margin, e, interactive);
         }
     }
 
-    private void drawFullCard(GraphicsContext g, CardData card, double x, double y, double w, double margin, double e) {
-        text(g, card.title(), x + margin, y + 28 * e, w - 2 * margin - 22 * e, 15 * e, true, COLOR_TEXT, VPos.CENTER);
-        if (card.hasInnerGraph()) {
+    /**
+     * The expand arrow at the right end of the header and, for a card with an inner graph, the
+     * maximize button before it.
+     *
+     * @return the width they take, which the title leaves free
+     */
+    private double drawHeaderButtons(GraphView t, GraphicsContext g, CardData card, double right, double centerY,
+                                     double e, boolean interactive, boolean expanded) {
+        double size = BUTTON * e;
+        double expandX = right - size / 2;
+        drawButton(t, g, card.id(), Control.Kind.EXPAND, expandX, centerY, size, interactive);
+        double arm = 4.5 * e;
+        double lift = expanded ? -arm / 2 : arm / 2;
+        g.setStroke(COLOR_TEXT_DIM);
+        g.setLineWidth(Math.max(1, 1.4 * e));
+        g.strokePolyline(new double[]{expandX - arm, expandX, expandX + arm},
+                new double[]{centerY - lift, centerY + lift, centerY - lift}, 3);
+        if (!card.hasInnerGraph()) {
+            return size + 4 * e;
+        }
+        double maximizeX = expandX - size - 2 * e;
+        drawButton(t, g, card.id(), Control.Kind.MAXIMIZE, maximizeX, centerY, size, interactive);
+        // Two corners pointing outwards: the card opens to fill the screen.
+        double half = 5 * e;
+        double tick = 2.8 * e;
+        g.strokePolyline(new double[]{maximizeX - half, maximizeX - half, maximizeX - half + tick},
+                new double[]{centerY - half + tick, centerY - half, centerY - half}, 3);
+        g.strokePolyline(new double[]{maximizeX + half - tick, maximizeX + half, maximizeX + half},
+                new double[]{centerY + half, centerY + half, centerY + half - tick}, 3);
+        g.strokeLine(maximizeX - half, centerY - half, maximizeX - 1 * e, centerY - 1 * e);
+        g.strokeLine(maximizeX + half, centerY + half, maximizeX + 1 * e, centerY + 1 * e);
+        return 2 * size + 6 * e;
+    }
+
+    /** Registers a square button around the centre and lights it under the mouse. */
+    private void drawButton(GraphView t, GraphicsContext g, String cardId, Control.Kind kind,
+                            double centerX, double centerY, double size, boolean interactive) {
+        if (!interactive) {
+            return;
+        }
+        double target = Math.max(MIN_TARGET, size);
+        Control control = new Control(cardId, kind, -1, centerX - target / 2, centerY - target / 2, target, target);
+        controls.add(control);
+        if (control.contains(t.mouseX, t.mouseY)) {
+            g.setFill(COLOR_CONTROL_HOVER);
+            g.fillRoundRect(centerX - size / 2, centerY - size / 2, size, size, size / 3, size / 3);
+        }
+    }
+
+    /** One checklist line: a clickable box, and the text struck through once it is done. */
+    private void drawTask(GraphView t, GraphicsContext g, CardData card, int index, double x, double centerY,
+                          double width, double e, boolean interactive) {
+        CardData.Task task = card.tasks().get(index);
+        double side = 9 * e;
+        boolean hovered = false;
+        if (interactive) {
+            double target = Math.max(MIN_TARGET, side + 8 * e);
+            Control control = new Control(card.id(), Control.Kind.TASK, index,
+                    x + side / 2 - target / 2, centerY - target / 2, target, target);
+            controls.add(control);
+            hovered = control.contains(t.mouseX, t.mouseY);
+        }
+        g.setStroke(hovered ? COLOR_TEXT : COLOR_TEXT_DIM);
+        g.setLineWidth(1);
+        g.strokeRect(x, centerY - side / 2, side, side);
+        if (task.done()) {
+            g.setFill(COLOR_PROGRESS);
+            g.fillRect(x + 2 * e, centerY - side / 2 + 2 * e, side - 4 * e, side - 4 * e);
+        }
+        double size = 11.5 * e;
+        double textX = x + 15 * e;
+        double room = width - 15 * e;
+        text(g, task.text(), textX, centerY, room, size, false, COLOR_TEXT_DIM, VPos.CENTER);
+        if (task.done()) {
+            double length = Math.min(room, textWidth(task.text(), size, room));
             g.setStroke(COLOR_TEXT_DIM);
-            g.setLineWidth(1.2);
-            g.strokeRect(x + w - margin - 12 * e, y + 22 * e, 12 * e, 12 * e);
+            g.setLineWidth(Math.max(0.8, e));
+            g.strokeLine(textX, centerY, textX + length, centerY);
         }
-        double line = y + 50 * e;
-        int done = card.tasksDone();
-        List<String> tasks = card.tasks();
-        for (int i = 0; i < Math.min(2, tasks.size()); i++) {
-            double side = 9 * e;
-            g.setStroke(COLOR_TEXT_DIM);
-            g.setLineWidth(1);
-            g.strokeRect(x + margin, line + i * 17 * e - side / 2, side, side);
-            if (i < done) {
-                g.setFill(COLOR_PROGRESS);
-                g.fillRect(x + margin + 2 * e, line + i * 17 * e - side / 2 + 2 * e, side - 4 * e, side - 4 * e);
-            }
-            text(g, tasks.get(i), x + margin + 15 * e, line + i * 17 * e, w - 2 * margin - 15 * e,
-                    11.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
-        }
-        if (!tasks.isEmpty()) {
-            text(g, done + "/" + tasks.size(), x + w - margin - 28 * e, y + 82 * e, 30 * e,
-                    10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
-        }
+    }
+
+    private double textWidth(String phrase, double size, double room) {
+        int fits = (int) (room / (size * 0.54));
+        javafx.scene.text.Text measure = new javafx.scene.text.Text(phrase.length() <= fits ? phrase
+                : phrase.substring(0, Math.max(0, fits - 1)) + "…");
+        measure.setFont(fontFor(size, false));
+        return measure.getLayoutBounds().getWidth();
     }
 
     private void drawBar(GraphicsContext g, double x, double y, double width, double height, double value) {

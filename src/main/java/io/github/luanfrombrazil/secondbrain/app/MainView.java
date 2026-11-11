@@ -462,6 +462,32 @@ final class MainView extends BorderPane implements GraphEditor {
         setRight(new NotePaper(vault.pdfPath(card), () -> openNoteEditor(card)));
     }
 
+    /** A checkbox on the card: the same edit as in the card editor, so it can be undone and the state follows. */
+    @Override
+    public void taskToggled(String cardId, int index) {
+        levelCard(cardId).ifPresent(card -> card.property(io.github.luanfrombrazil.secondbrain.property.TasksProperty.class)
+                .filter(tasks -> index < tasks.tasks().size())
+                .ifPresent(tasks -> attempt(() -> {
+                    editor.setTaskDone(card, index, !tasks.tasks().get(index).done());
+                    afterEdit();
+                })));
+    }
+
+    /** The maximize button on the card. */
+    @Override
+    public void openInnerGraph(String cardId) {
+        levelCard(cardId).ifPresent(card -> {
+            closeNoteEditor();
+            closeCardEditor();
+            editor.open(card);
+            showLevel(true);
+        });
+    }
+
+    private java.util.Optional<Card> levelCard(String id) {
+        return editor.level().stream().filter(c -> c.id().equals(id)).findFirst();
+    }
+
     /** Double click: opens the card's editor. */
     @Override
     public void openCard(String id) {
@@ -493,10 +519,7 @@ final class MainView extends BorderPane implements GraphEditor {
 
                 @Override
                 public void openInnerGraph(Card card) {
-                    closeNoteEditor();
-                    closeCardEditor();
-                    editor.open(card);
-                    showLevel(true);
+                    MainView.this.openInnerGraph(card.id());
                 }
             });
             setRight(cardEditor);

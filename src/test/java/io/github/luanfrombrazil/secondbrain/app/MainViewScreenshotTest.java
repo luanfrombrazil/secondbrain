@@ -1,6 +1,9 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.graph.view.GraphRenderer.Control;
+import io.github.luanfrombrazil.secondbrain.graph.view.GraphRenderer.Control.Kind;
+import io.github.luanfrombrazil.secondbrain.graph.view.GraphView;
 import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import javafx.application.Platform;
@@ -39,6 +42,12 @@ class MainViewScreenshotTest {
             Card third = setup.createCard("Estatística", null);
             setup.connect(first.id(), second.id());
             setup.createCard("Card solto", new double[]{500, 400});
+            setup.addTask(first, "Lista 1");
+            setup.addTask(first, "Lista 2");
+            setup.addTask(first, "Revisão para a prova");
+            setup.setTaskDone(first, 0, true);
+            setup.addText(first, "Professor", "Ana Souza");
+            setup.setProgressShown(first, true);
             Files.writeString(vault.notePath(first), io.github.luanfrombrazil.secondbrain.note.NoteDocument.compose(
                     track.preamble(), first.title(), "\\begin{document}\n\\section{Limites}\n\\section{Derivadas}\n\\end{document}"));
 
@@ -57,6 +66,32 @@ class MainViewScreenshotTest {
                     view.graphView().settle();
                     view.graphView().drawNow();
                     write(scene.snapshot(null), folder.resolve("main-view.png"));
+
+                    // Up close: the arrow expands the card, and a checkbox only visible expanded ticks a task.
+                    var graph = view.graphView();
+                    while (graph.camera().scale() < 1.3) {
+                        graph.camera().zoomAtCursor(700, 450, 1.25);
+                        graph.settle();
+                    }
+                    graph.focusCard(first.id());
+                    graph.settle();
+                    graph.drawNow();
+                    click(graph, control(graph, first.id(), Kind.EXPAND, -1));
+                    graph.drawNow();
+                    if (!graph.isExpanded(first.id())) {
+                        throw new AssertionError("The arrow did not expand the card");
+                    }
+                    write(scene.snapshot(null), folder.resolve("expanded-card.png"));
+                    click(graph, control(graph, first.id(), Kind.TASK, 2));
+                    graph.drawNow();
+                    if (!graph.card(first.id()).tasks().get(2).done()) {
+                        throw new AssertionError("The checkbox did not tick the task");
+                    }
+                    write(scene.snapshot(null), folder.resolve("expanded-card-ticked.png"));
+                    click(graph, control(graph, first.id(), Kind.EXPAND, -1));
+                    if (graph.isExpanded(first.id())) {
+                        throw new AssertionError("The arrow did not collapse the card");
+                    }
                     @SuppressWarnings({"rawtypes", "unchecked"}) javafx.scene.control.TreeView tree = (javafx.scene.control.TreeView) view.explorer();
                     tree.getSelectionModel().select(((javafx.scene.control.TreeItem) tree.getRoot().getChildren().getFirst()).getChildren().getFirst());
                     javafx.event.Event.fireEvent(tree, new javafx.scene.input.MouseEvent(
@@ -74,6 +109,23 @@ class MainViewScreenshotTest {
             done.get(60, TimeUnit.SECONDS);
             assertEquals(2, third.dependencies().size());
         }
+    }
+
+    private static Control control(GraphView graph, String cardId, Kind kind, int index) {
+        return graph.controls().stream()
+                .filter(c -> c.cardId().equals(cardId) && c.kind() == kind && c.index() == index)
+                .findFirst().orElseThrow(() -> new AssertionError("No " + kind + " " + index + " drawn on the card"));
+    }
+
+    private static void click(GraphView graph, Control control) {
+        // The event takes scene coordinates; the controls are in the canvas's own.
+        var point = graph.canvas().localToScene(control.x() + control.width() / 2, control.y() + control.height() / 2);
+        double x = point.getX();
+        double y = point.getY();
+        javafx.event.Event.fireEvent(graph.canvas(), new javafx.scene.input.MouseEvent(
+                javafx.scene.input.MouseEvent.MOUSE_CLICKED, x, y, x, y,
+                javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                true, false, false, false, false, true, null));
     }
 
     private static void write(WritableImage image, Path file) throws java.io.IOException {

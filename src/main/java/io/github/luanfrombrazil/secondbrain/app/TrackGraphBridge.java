@@ -8,6 +8,8 @@ import io.github.luanfrombrazil.secondbrain.graph.Point;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
 import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
+import io.github.luanfrombrazil.secondbrain.property.SelectionProperty;
+import io.github.luanfrombrazil.secondbrain.property.TextProperty;
 import io.github.luanfrombrazil.secondbrain.property.StateProperty;
 import io.github.luanfrombrazil.secondbrain.property.TasksProperty;
 import io.github.luanfrombrazil.secondbrain.track.StateOption;
@@ -62,7 +64,7 @@ final class TrackGraphBridge {
         for (PlacedFile file : files) {
             double[] point = file.point();
             nodes.add(new Node(file.id(), null, point == null ? null : new Point(point[0], point[1])));
-            cards.put(file.id(), new CardData(file.id(), file.name(), FILE_COLOR, 0, 0.3, List.of(), 0,
+            cards.put(file.id(), new CardData(file.id(), file.name(), FILE_COLOR, 0, 0.3, List.of(), List.of(),
                     false, false, !file.exists(), true));
         }
         for (Card card : level) {
@@ -93,14 +95,40 @@ final class TrackGraphBridge {
     }
 
     private static CardData data(Track track, Card card, Function<Card, String> noteText) {
-        List<String> tasks = card.property(TasksProperty.class)
-                .map(p -> p.tasks().stream().map(TasksProperty.Task::text).toList())
+        List<CardData.Task> tasks = card.property(TasksProperty.class)
+                .map(p -> p.tasks().stream().map(task -> new CardData.Task(task.text(), task.done())).toList())
                 .orElse(List.of());
         int done = card.property(TasksProperty.class).map(TasksProperty::doneCount).orElse(0);
         return new CardData(card.id(), card.title(), color(track, card), progress(track, card, tasks.size(), done),
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
-                tasks, done, !card.innerCards().isEmpty(), card.property(ProgressProperty.class).isPresent(),
-                inError(track, card, noteText), false);
+                tasks, details(track, card), !card.innerCards().isEmpty(),
+                card.property(ProgressProperty.class).isPresent(), inError(track, card, noteText), false);
+    }
+
+    /** What the expanded card lists besides the tasks: type, state, selections and texts, in the card's order. */
+    static List<CardData.Detail> details(Track track, Card card) {
+        List<CardData.Detail> details = new ArrayList<>();
+        track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
+                .ifPresent(type -> details.add(new CardData.Detail("Tipo", type.name())));
+        for (var property : card.properties()) {
+            switch (property) {
+                case StateProperty state -> details.add(new CardData.Detail("Estado",
+                        track.option(state.optionId()).map(StateOption::name).orElse("estado apagado")));
+                case SelectionProperty selection -> track.selections().stream()
+                        .filter(s -> s.id().equals(selection.selectionId())).findFirst()
+                        .ifPresent(s -> details.add(new CardData.Detail(s.name(), s.options().stream()
+                                .filter(o -> o.id().equals(selection.optionId())).findFirst()
+                                .map(io.github.luanfrombrazil.secondbrain.track.Selection.Option::name).orElse("—"))));
+                case TextProperty text -> details.add(new CardData.Detail(text.name(), text.value()));
+                default -> {
+                }
+            }
+        }
+        if (!card.innerCards().isEmpty()) {
+            details.add(new CardData.Detail("Grafo interno", card.innerCards().size() == 1
+                    ? "1 card" : card.innerCards().size() + " cards"));
+        }
+        return details;
     }
 
     /** A deleted state option or a note that vanished from the disk (D-61). */
