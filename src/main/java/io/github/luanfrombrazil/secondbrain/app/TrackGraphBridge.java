@@ -132,20 +132,20 @@ final class TrackGraphBridge {
     }
 
     /** A deleted state option or a note that vanished from the disk (D-61). */
-    private static boolean inError(Track track, Card card, Function<Card, String> noteText) {
+    static boolean inError(Track track, Card card, Function<Card, String> noteText) {
         boolean stateGone = card.property(StateProperty.class)
                 .map(state -> track.option(state.optionId()).isEmpty()).orElse(false);
         return stateGone || noteText.apply(card) == null;
     }
 
-    private static Color color(Track track, Card card) {
+    static Color color(Track track, Card card) {
         return card.property(StateProperty.class)
                 .map(state -> track.option(state.optionId()).map(o -> Color.web(o.color())).orElse(ERROR))
                 .orElse(NO_STATE);
     }
 
     /** Finished tasks plus finished inner cards. Zero for a card without the progress property. */
-    private static double progress(Track track, Card card, int tasks, int done) {
+    static double progress(Track track, Card card, int tasks, int done) {
         if (card.property(ProgressProperty.class).isEmpty()) {
             return 0;
         }

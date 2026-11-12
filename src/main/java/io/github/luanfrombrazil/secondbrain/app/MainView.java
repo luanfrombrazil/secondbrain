@@ -22,6 +22,10 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import io.github.luanfrombrazil.secondbrain.kanban.KanbanEditor;
+import io.github.luanfrombrazil.secondbrain.kanban.KanbanView;
 import javafx.scene.control.Label;
 import javafx.scene.Scene;
 import javafx.scene.control.TextArea;
@@ -51,7 +55,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /** The main screen: explorer on the left, the graph of the open level in the middle. */
-final class MainView extends BorderPane implements GraphEditor {
+final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
 
     private static final KeyCombination UNDO = new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN);
     private static final KeyCombination REDO = new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN);
@@ -108,6 +112,20 @@ final class MainView extends BorderPane implements GraphEditor {
     private CardEditorPane cardEditor;
     private NoteEditorPane noteEditor;
 
+    // The board: another view of the same level, with its grouping and order saved per track.
+    private static final String KANBAN = "kanban";
+    private final KanbanView kanbanView = new KanbanView();
+    private final Map<String, Map<String, Object>> kanbanChoices = new HashMap<>();
+    private final ComboBox<KanbanBridge.Grouping> grouping = new ComboBox<>();
+    private final ComboBox<KanbanBridge.Sort> sorting = new ComboBox<>();
+    private final ToggleButton descending = new ToggleButton("↓");
+    private final ToggleButton graphTab = new ToggleButton("Grafo");
+    private final ToggleButton kanbanTab = new ToggleButton("Kanban");
+    private final HBox graphTools = new HBox(8);
+    private final HBox kanbanTools = new HBox(8);
+    /** Set while the board's controls are filled in by code, so they do not count as the user's choice. */
+    private boolean fillingKanbanTools;
+
     MainView(Vault vault) throws IOException {
         this.vault = vault;
         Map<String, Object> saved = vault.readSettings();
@@ -116,7 +134,17 @@ final class MainView extends BorderPane implements GraphEditor {
         if (saved.get(FILE_DROP) instanceof String mode) {
             fileDrop = FileDrop.valueOf(mode);
         }
+        if (saved.get(KANBAN) instanceof Map<?, ?> choices) {
+            choices.forEach((track, choice) -> {
+                if (choice instanceof Map<?, ?> values) {
+                    Map<String, Object> copy = new HashMap<>();
+                    values.forEach((key, value) -> copy.put(String.valueOf(key), value));
+                    kanbanChoices.put(String.valueOf(track), copy);
+                }
+            });
+        }
         graphView.setEditor(this);
+        kanbanView.setEditor(this);
         overlay.setPickOnBounds(false);
 
         setTop(topBar());
@@ -153,6 +181,143 @@ final class MainView extends BorderPane implements GraphEditor {
         return graphView;
     }
 
+    KanbanView kanbanView() {
+        return kanbanView;
+    }
+
+    /** Shows the board or the graph of the open level, as the tabs do. */
+    void showKanban(boolean shown) {
+        (shown ? kanbanTab : graphTab).setSelected(true);
+        graphTools.setVisible(!shown);
+        graphTools.setManaged(!shown);
+        kanbanTools.setVisible(shown);
+        kanbanTools.setManaged(shown);
+        if (noteEditor == null) {
+            setCenter(viewArea());
+        }
+    }
+
+    private javafx.scene.Node viewArea() {
+        return kanbanTab.isSelected() ? kanbanView : graphArea;
+    }
+
+    private HBox tabs() {
+        ToggleGroup group = new ToggleGroup();
+        graphTab.setToggleGroup(group);
+        kanbanTab.setToggleGroup(group);
+        graphTab.setSelected(true);
+        // A tab cannot be unselected by clicking it again: one view is always showing.
+        group.selectedToggleProperty().addListener((o, before, now) -> {
+            if (now == null) {
+                before.setSelected(true);
+            } else {
+                showKanban(now == kanbanTab);
+            }
+        });
+        HBox tabs = new HBox(2, graphTab, kanbanTab);
+        tabs.getStyleClass().add("view-tabs");
+        return tabs;
+    }
+
+    private void kanbanTools() {
+        grouping.setConverter(named(g -> editor == null ? "" : "Agrupar por: " + g.name(editor.track())));
+        grouping.setOnAction(e -> kanbanChoiceChanged());
+        sorting.getItems().setAll(KanbanBridge.Sort.values());
+        sorting.setConverter(named(s -> "Ordenar: " + s));
+        sorting.setOnAction(e -> kanbanChoiceChanged());
+        descending.setOnAction(e -> {
+            descending.setText(descending.isSelected() ? "↑" : "↓");
+            kanbanChoiceChanged();
+        });
+        Button newCard = new Button("Novo card");
+        newCard.setOnAction(e -> createCardIn(null));
+        kanbanTools.getChildren().setAll(grouping, sorting, descending, newCard);
+        kanbanTools.setVisible(false);
+        kanbanTools.setManaged(false);
+    }
+
+    private void kanbanChoiceChanged() {
+        if (fillingKanbanTools || editor == null || grouping.getValue() == null || sorting.getValue() == null) {
+            return;
+        }
+        Map<String, Object> choice = new HashMap<>();
+        choice.put("group", grouping.getValue().key());
+        choice.put("sort", sorting.getValue().name());
+        choice.put("descending", descending.isSelected());
+        kanbanChoices.put(editor.track().id(), choice);
+        saveSettings();
+        showBoard();
+    }
+
+    /** Fills the board's controls with the open track's selections and its saved choice. */
+    private void fillKanbanTools() {
+        fillingKanbanTools = true;
+        Track track = editor.track();
+        Map<String, Object> choice = kanbanChoices.getOrDefault(track.id(), Map.of());
+        List<KanbanBridge.Grouping> options = new ArrayList<>(List.of(KanbanBridge.Grouping.STATE));
+        track.selections().forEach(s -> options.add(KanbanBridge.Grouping.selection(s.id())));
+        options.add(KanbanBridge.Grouping.TYPE);
+        grouping.getItems().setAll(options);
+        grouping.setValue(KanbanBridge.Grouping.fromKey((String) choice.get("group"), track));
+        KanbanBridge.Sort sort = KanbanBridge.Sort.TITLE;
+        if (choice.get("sort") instanceof String name) {
+            try {
+                sort = KanbanBridge.Sort.valueOf(name);
+            } catch (IllegalArgumentException unknown) {
+                // keeps the title
+            }
+        }
+        sorting.setValue(sort);
+        descending.setSelected(Boolean.TRUE.equals(choice.get("descending")));
+        descending.setText(descending.isSelected() ? "↑" : "↓");
+        fillingKanbanTools = false;
+    }
+
+    private void showBoard() {
+        kanbanView.show(KanbanBridge.build(editor.track(), editor.level(), grouping.getValue(), sorting.getValue(),
+                descending.isSelected(), this::readNote));
+    }
+
+    /** A card dropped on a column takes its value, with undo; the state counts as the user's choice. */
+    @Override
+    public void moveCard(String cardId, String columnId) {
+        Card card = cardIn(cardId);
+        KanbanBridge.Grouping by = grouping.getValue();
+        if (card == null || by == null) {
+            return;
+        }
+        attempt(() -> {
+            setValue(card, by, columnId);
+            afterEdit();
+        });
+    }
+
+    private void setValue(Card card, KanbanBridge.Grouping by, String value) throws IOException {
+        switch (by.kind()) {
+            case STATE -> editor.setState(card, value);
+            case TYPE -> editor.setType(card, value);
+            case SELECTION -> editor.setSelection(card, by.selectionId(), value);
+        }
+    }
+
+    /** The + of a column, or Novo card: a card at the root of the level, already in that column. */
+    @Override
+    public void createCardIn(String columnId) {
+        if (editor == null) {
+            status.setText("Crie uma trilha antes de criar cards.");
+            return;
+        }
+        KanbanBridge.Grouping by = grouping.getValue();
+        attempt(() -> {
+            Card card = editor.createCard("Novo card", null);
+            if (columnId != null && by != null) {
+                setValue(card, by, columnId);
+            }
+            afterEdit();
+            openCard(card.id());
+        });
+    }
+
     private HBox topBar() {
         ComboBox<Layout> layout = new ComboBox<>();
         layout.getItems().addAll(layouts);
@@ -174,7 +339,10 @@ final class MainView extends BorderPane implements GraphEditor {
         HBox.setHgrow(space, Priority.ALWAYS);
         Button preamble = new Button("Preâmbulo");
         preamble.setOnAction(e -> editPreamble());
-        HBox bar = new HBox(8, path, space, layout, backdrop, preamble, settings);
+        graphTools.getChildren().setAll(layout, backdrop);
+        kanbanTools();
+        HBox bar = new HBox(8, path, tabs(), space, graphTools, kanbanTools, preamble, settings);
+        bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         bar.setPadding(new Insets(6, 10, 6, 10));
         bar.getStyleClass().add("panel");
         return bar;
@@ -296,6 +464,8 @@ final class MainView extends BorderPane implements GraphEditor {
             graphView.refresh(data.graph(), data.cards(), fileNotes());
         }
         graphView.setGhosts(ghosts());
+        fillKanbanTools();
+        showBoard();
         rebuildPath();
         // Later, and only if needed: this may run while the explorer is changing its selection.
         javafx.application.Platform.runLater(this::rebuildExplorerIfLevelChanged);
@@ -737,7 +907,7 @@ final class MainView extends BorderPane implements GraphEditor {
             noteEditor = null;
             noteArea.setCenter(null);
             noteArea.setLeft(null);
-            setCenter(graphArea);
+            setCenter(viewArea());
             showLevel(false);
             setRight(cardEditor);
         }
@@ -780,12 +950,13 @@ final class MainView extends BorderPane implements GraphEditor {
                 }
             });
             event.consume();
-        } else if (event.getCode() == KeyCode.DELETE && graphView.selectedCard() != null) {
+        } else if (event.getCode() == KeyCode.DELETE && selectedCard() != null) {
+            String selected = selectedCard();
             attempt(() -> {
-                if (vault.elements().containsKey(graphView.selectedCard())) {
-                    editor.forgetFile(graphView.selectedCard());
+                if (vault.elements().containsKey(selected)) {
+                    editor.forgetFile(selected);
                     afterEdit();
-                } else if (editor.deleteCard(graphView.selectedCard())) {
+                } else if (editor.deleteCard(selected)) {
                     afterEdit();
                 } else {
                     status.setText("Ainda não dá para excluir um card com grafo interno.");
@@ -793,6 +964,11 @@ final class MainView extends BorderPane implements GraphEditor {
             });
             event.consume();
         }
+    }
+
+    /** The card selected in the view that is showing. */
+    private String selectedCard() {
+        return kanbanTab.isSelected() ? kanbanView.selectedCard() : graphView.selectedCard();
     }
 
     private void onLayoutSetting(Layout layout) {
@@ -812,6 +988,7 @@ final class MainView extends BorderPane implements GraphEditor {
             Map<String, Object> settings = GraphSettingsWindow.collect(layouts, parameters);
             settings.put(SHOW_INNER_CARDS, showInnerCards);
             settings.put(FILE_DROP, fileDrop.name());
+            settings.put(KANBAN, new HashMap<>(kanbanChoices));
             vault.saveSettings(settings);
         });
     }

@@ -76,3 +76,92 @@
 .tex-error-line {
     -fx-background-color: #4a2424;
 }
+
+/* Kanban */
+.kanban,
+.kanban > .viewport {
+    -fx-background-color: #17181c;
+}
+
+.kanban-column {
+    -fx-background-color: #1e2025;
+    -fx-background-radius: 10;
+    -fx-border-color: #2c2f36;
+    -fx-border-radius: 10;
+}
+
+.kanban-column.drop-target {
+    -fx-border-color: #5b8def;
+    -fx-border-width: 1.5;
+}
+
+.kanban-column-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: #e6e7ea;
+}
+
+.kanban-add {
+    -fx-background-color: transparent;
+    -fx-text-fill: #a4a8b1;
+    -fx-padding: 0 6 0 6;
+}
+
+.kanban-add:hover {
+    -fx-text-fill: #e6e7ea;
+    -fx-background-color: #2a2c33;
+}
+
+.kanban-scroll,
+.kanban-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.kanban-card {
+    -fx-background-color: #2a2c33;
+    -fx-background-radius: 8;
+    -fx-border-color: #3c3f48;
+    -fx-border-radius: 8;
+    -fx-cursor: hand;
+}
+
+.kanban-card:hover {
+    -fx-border-color: #5a5e69;
+}
+
+.kanban-card.selected {
+    -fx-border-color: #f0f1f4;
+    -fx-border-width: 1.5;
+}
+
+.kanban-card.in-error {
+    -fx-background-color: #3a2a2d;
+    -fx-border-color: #e0524d;
+    -fx-border-style: segments(5, 4);
+}
+
+.kanban-card-title {
+    -fx-text-fill: #ecedf0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+
+.kanban-progress-track {
+    -fx-background-color: #454852;
+    -fx-background-radius: 3;
+}
+
+.kanban-progress-fill {
+    -fx-background-color: #8bb3f0;
+    -fx-background-radius: 3;
+}
+
+.view-tabs .toggle-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: #a4a8b1;
+}
+
+.view-tabs .toggle-button:selected {
+    -fx-background-color: #2f323a;
+    -fx-text-fill: #e6e7ea;
+}

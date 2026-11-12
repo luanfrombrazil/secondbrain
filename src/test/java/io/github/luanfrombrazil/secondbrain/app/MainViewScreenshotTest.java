@@ -92,6 +92,23 @@ class MainViewScreenshotTest {
                     if (graph.isExpanded(first.id())) {
                         throw new AssertionError("The arrow did not collapse the card");
                     }
+
+                    // The board: the same cards, one column per state; a move changes the state.
+                    view.showKanban(true);
+                    view.applyCss();
+                    view.layout();
+                    write(scene.snapshot(null), folder.resolve("kanban.png"));
+                    view.moveCard(third.id(), "done");
+                    view.applyCss();
+                    view.layout();
+                    var doneColumn = view.kanbanView().columns().stream()
+                            .filter(c -> "done".equals(c.id())).findFirst().orElseThrow();
+                    if (doneColumn.cards().stream().noneMatch(c -> c.id().equals(third.id()))) {
+                        throw new AssertionError("Moving the card did not put it in the Concluído column");
+                    }
+                    // Without a window there is no pulse, and the scroll pane would show its old cached picture.
+                    write(view.kanbanView().getContent().snapshot(null, null), folder.resolve("kanban-moved.png"));
+                    view.showKanban(false);
                     @SuppressWarnings({"rawtypes", "unchecked"}) javafx.scene.control.TreeView tree = (javafx.scene.control.TreeView) view.explorer();
                     tree.getSelectionModel().select(((javafx.scene.control.TreeItem) tree.getRoot().getChildren().getFirst()).getChildren().getFirst());
                     javafx.event.Event.fireEvent(tree, new javafx.scene.input.MouseEvent(
