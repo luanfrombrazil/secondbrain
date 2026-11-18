@@ -47,8 +47,8 @@ public class SecondBrainApp extends Application {
     private Parent startScreen() {
         Label title = new Label("SecondBrain");
         title.getStyleClass().add("group-title");
-        Button create = new Button("Criar um acervo novo");
-        create.setOnAction(e -> chooseFolder("Escolha a pasta do novo acervo"));
+        Button create = new Button("Criar novo acervo");
+        create.setOnAction(e -> chooseFolder("Diretório"));
         Button open = new Button("Abrir uma pasta existente");
         open.setOnAction(e -> chooseFolder("Escolha a pasta do acervo"));
         message.getStyleClass().add("label-text");
@@ -74,7 +74,7 @@ public class SecondBrainApp extends Application {
             window.setTitle("SecondBrain · " + folder.getFileName());
             preferences.put(LAST_VAULT, folder.toString());
         } catch (VaultInUseException e) {
-            message.setText("Este acervo já está aberto em outra janela.");
+            message.setText("Acervo em uso por outra instância.");
         } catch (IOException e) {
             message.setText("Não foi possível abrir o acervo: " + e.getMessage());
         }

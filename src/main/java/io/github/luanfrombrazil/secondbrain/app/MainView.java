@@ -85,7 +85,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
 
     /** What to do with a file dropped on a card (D-60). */
     private enum FileDrop {
-        ASK("Perguntar"), MOVE("Mover para a pasta do card"), PATH_ONLY("Guardar só o caminho");
+        ASK("Perguntar"), MOVE("Mover para o vault"), PATH_ONLY("Copiar caminho");
 
         private final String label;
 
@@ -406,7 +406,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
         });
         VBox.setVgrow(explorer, Priority.ALWAYS);
 
-        newTrackName.setPromptText("Nova trilha: nome e Enter");
+        newTrackName.setPromptText("Nova trilha");
         newTrackName.setOnAction(e -> createTrack());
         VBox panel = new VBox(6, newTrackName, explorer);
         panel.setPadding(new Insets(8));
@@ -495,7 +495,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
     }
 
     private javafx.scene.Node explorerOption() {
-        CheckBox option = new CheckBox("Mostrar as notas internas no explorador");
+        CheckBox option = new CheckBox("Mostrar no explorador");
         option.setSelected(showInnerCards);
         option.setOnAction(e -> {
             showInnerCards = option.isSelected();
