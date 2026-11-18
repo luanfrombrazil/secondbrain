@@ -50,7 +50,7 @@
 
 .readout {
     -fx-text-fill: -sb-text;
-    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+    -fx-font-family: "Consolas";
 }
 
 /* Controls */
@@ -315,7 +315,7 @@
 
 /* Note editor */
 .tex-code {
-    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+    -fx-font-family: "Consolas";
     -fx-font-size: 13px;
     -fx-background-color: -sb-deep;
 }
@@ -448,7 +448,7 @@
 
 .progress-count {
     -fx-text-fill: -sb-text-2;
-    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+    -fx-font-family: "Consolas";
     -fx-font-size: 11px;
 }
 
@@ -550,4 +550,281 @@
 
 .side-count {
     -fx-text-fill: -sb-text-3;
+}
+
+/* Card editor */
+.card-editor {
+    -fx-background-color: -sb-app;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 1 0 1;
+}
+
+.card-editor-scroll,
+.card-editor-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: -sb-app;
+}
+
+.editor-header {
+    -fx-padding: 20 16 18 20;
+}
+
+.card-title-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 4 0 4;
+}
+
+.card-title-field:focused {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-accent;
+}
+
+.chip {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 0 2 0 2;
+    -fx-font-size: 12px;
+}
+
+.chip .list-cell {
+    -fx-graphic-text-gap: 7;
+    -fx-padding: 3 6 3 6;
+}
+
+.editor-section {
+    -fx-border-color: -sb-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 14 16 14 18;
+}
+
+.section-title {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 4 0;
+}
+
+.editor-row {
+    -fx-background-radius: 6;
+    -fx-padding: 5 4 5 2;
+}
+
+.editor-row:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.editor-row .row-remove {
+    -fx-opacity: 0;
+    -fx-min-width: 22;
+    -fx-min-height: 22;
+    -fx-padding: 3;
+}
+
+.editor-row:hover .row-remove {
+    -fx-opacity: 1;
+}
+
+.row-title {
+    -fx-text-fill: -sb-text;
+}
+
+.row-detail {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 11px;
+}
+
+.task-done {
+    -fx-text-fill: -sb-text-3;
+}
+
+.task-done .text {
+    -fx-strikethrough: true;
+}
+
+.check-box:selected.task-done .box {
+    -fx-background-color: -sb-done;
+    -fx-border-color: -sb-done;
+}
+
+.subtle-check {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+    -fx-padding: 6 0 0 0;
+}
+
+.add-button,
+.add-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-text-2;
+    -fx-prompt-text-fill: -sb-text-2;
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 8;
+}
+
+.add-button {
+    -fx-padding: 6 4 6 2;
+}
+
+.add-field {
+    -fx-padding: 6 4 6 24;
+}
+
+.add-button:hover {
+    -fx-text-fill: -sb-text;
+    -fx-background-color: -sb-panel;
+}
+
+.add-field:focused {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: -sb-text;
+}
+
+.date-fields {
+    -fx-padding: 6 0 8 28;
+}
+
+.editor-footer {
+    -fx-border-color: -sb-border;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 12 16 12 16;
+}
+
+.danger-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-blocked;
+    -fx-graphic-text-gap: 7;
+}
+
+.danger-button:hover {
+    -fx-background-color: #3a2a2d;
+}
+
+/* Note editor */
+.note-editor {
+    -fx-background-color: -sb-deep;
+}
+
+.file-tabs {
+    -fx-background-color: -sb-app;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 8 0 0;
+    -fx-min-height: 34;
+}
+
+.file-tab {
+    -fx-background-color: -sb-deep;
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 12px;
+    -fx-padding: 9 16 9 14;
+}
+
+.note-toolbar {
+    -fx-background-color: -sb-app;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 6 10 6 10;
+    -fx-min-height: 44;
+}
+
+.tool-bold,
+.tool-italic,
+.tool-glyph {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 14px;
+    -fx-min-width: 16;
+    -fx-alignment: center;
+}
+
+.tool-bold {
+    -fx-font-weight: bold;
+}
+
+.tool-italic {
+    -fx-font-style: italic;
+    -fx-font-family: "Georgia", serif;
+}
+
+.compile-button {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border;
+    -fx-padding: 6 14 6 14;
+}
+
+.status-pill {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 11px;
+    -fx-padding: 4 10 4 10;
+}
+
+.note-split {
+    -fx-background-color: -sb-app;
+    -fx-padding: 0;
+}
+
+.note-split > .split-pane-divider {
+    -fx-background-color: -sb-border;
+    -fx-padding: 0 0.5 0 0.5;
+}
+
+.pdf-view,
+.pdf-scroll,
+.pdf-scroll > .viewport {
+    -fx-background-color: -sb-app;
+    -fx-background: -sb-app;
+}
+
+.floating-bar {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+}
+
+.floating-bar .bar-divider {
+    -fx-pref-height: 18;
+}
+
+.zoom-label {
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 12px;
+    -fx-min-width: 42;
+    -fx-alignment: center;
+}
+
+.flat-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 5 10 5 10;
+}
+
+.flat-button:hover {
+    -fx-background-color: -sb-hover;
+}
+
+/* RichTextFX gives each run of text its own node: the code font is set on them too. */
+.tex-code .text,
+.tex-code .lineno {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 13px;
+    -fx-font-style: normal;
+    -fx-font-weight: normal;
+}
+
+.tex-code .lineno {
+    -fx-padding: 0 12 0 12;
 }

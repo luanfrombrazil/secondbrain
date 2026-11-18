@@ -148,6 +148,9 @@ class MainViewScreenshotTest {
                     if (!view.editingNoteWithCard()) {
                         throw new AssertionError("Double click in the explorer did not open the card and its note");
                     }
+                    view.applyCss();
+                    view.layout();
+                    write(scene.snapshot(null), folder.resolve("card-and-note.png"));
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);

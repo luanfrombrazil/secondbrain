@@ -1061,6 +1061,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 public void openInnerGraph(Card card) {
                     MainView.this.openInnerGraph(card.id());
                 }
+
+                @Override
+                public void delete(Card card) {
+                    attempt(() -> {
+                        if (editor.deleteCard(card.id())) {
+                            closeNoteEditor();
+                            closeCardEditor();
+                            afterEdit();
+                            status.setText("Card excluído. Ctrl Z desfaz.");
+                        } else {
+                            status.setText("Ainda não dá para excluir um card com grafo interno.");
+                        }
+                    });
+                }
             });
             setRight(cardEditor);
         });

@@ -13,6 +13,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -72,25 +73,50 @@ public final class PdfView extends BorderPane {
             }
         });
 
-        Button out = new Button("â");
+        Button out = smallButton(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("minus", 14), "Diminuir");
         out.setOnAction(e -> setManualZoom(zoom / ZOOM_STEP));
-        Button in = new Button("+");
+        Button in = smallButton(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 14), "Aumentar");
         in.setOnAction(e -> setManualZoom(zoom * ZOOM_STEP));
         fitButton.setSelected(true);
+        fitButton.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("maximize", 13));
+        fitButton.setText(null);
+        fitButton.setTooltip(new javafx.scene.control.Tooltip("Ajustar à largura"));
+        fitButton.getStyleClass().add("icon-button");
         fitButton.setOnAction(e -> {
             fitWidth = fitButton.isSelected();
             fitToWidth();
         });
         scroll.viewportBoundsProperty().addListener((o, a, bounds) -> fitToWidth());
         Button save = new Button("Salvar PDF");
+        save.getStyleClass().add("flat-button");
         save.setOnAction(e -> savePdf());
-        zoomLabel.getStyleClass().add("label-text");
-        toolbar = new HBox(6, out, zoomLabel, in, fitButton, save);
+        zoomLabel.getStyleClass().add("zoom-label");
+        javafx.scene.layout.Region divider = new javafx.scene.layout.Region();
+        divider.getStyleClass().add("bar-divider");
+        // As in the screens, the zoom floats over the paper at its top right.
+        toolbar = new HBox(2, out, zoomLabel, in, fitButton, divider, save);
         toolbar.setAlignment(Pos.CENTER_LEFT);
-        toolbar.setPadding(new Insets(4, 8, 4, 8));
-        setTop(toolbar);
-        setCenter(scroll);
+        toolbar.setPadding(new Insets(2, 4, 2, 4));
+        toolbar.getStyleClass().add("floating-bar");
+        toolbar.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+        pages.setPadding(new Insets(56, 24, 24, 24));
+        pages.setSpacing(16);
+        scroll.getStyleClass().add("pdf-scroll");
+        javafx.scene.layout.StackPane layers = new javafx.scene.layout.StackPane(scroll, toolbar);
+        javafx.scene.layout.StackPane.setAlignment(toolbar, Pos.TOP_RIGHT);
+        javafx.scene.layout.StackPane.setMargin(toolbar, new Insets(12, 24, 0, 0));
+        setCenter(layers);
+        getStyleClass().add("pdf-view");
         updateZoomLabel();
+    }
+
+    private static Button smallButton(javafx.scene.Node graphic, String tip) {
+        Button button = new Button();
+        button.setGraphic(graphic);
+        button.getStyleClass().add("icon-button");
+        button.setTooltip(new javafx.scene.control.Tooltip(tip));
+        button.setAccessibleText(tip);
+        return button;
     }
 
     public void setToolbarVisible(boolean visible) {
@@ -122,6 +148,7 @@ public final class PdfView extends BorderPane {
         ImageView view = new ImageView(image);
         view.setPreserveRatio(true);
         view.setSmooth(true);
+        view.setEffect(new javafx.scene.effect.DropShadow(18, Color.rgb(0, 0, 0, 0.45)));
         view.setFitWidth(image.getWidth() * zoom);
         return view;
     }

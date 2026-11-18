@@ -4,6 +4,12 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -88,12 +94,14 @@ public final class NoteEditorPane extends BorderPane {
             status.setText("Salvo");
         });
 
-        Button close = new Button("Fechar nota");
+        Button close = toolButton(Icons.icon("close", 14), "Fechar a nota");
         close.setOnAction(e -> {
             saveNow();
             onClose.run();
         });
         Button compileButton = new Button("Compilar");
+        compileButton.getStyleClass().add("compile-button");
+        compileButton.setTooltip(new javafx.scene.control.Tooltip("Compilar (Ctrl S)"));
         compileButton.setOnAction(e -> saveAndCompile());
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (SAVE.match(e)) {
@@ -101,22 +109,103 @@ public final class NoteEditorPane extends BorderPane {
                 e.consume();
             }
         });
-        ToggleButton reading = new ToggleButton("Só leitura");
+        ToggleButton reading = new ToggleButton();
+        reading.setGraphic(Icons.icon("eye", 16));
+        reading.getStyleClass().add("icon-button");
+        reading.setTooltip(new javafx.scene.control.Tooltip("Só leitura"));
         reading.setOnAction(e -> setReading(reading.isSelected()));
-        status.getStyleClass().add("label-text");
-        HBox bar = new HBox(8, close, compileButton, reading, status);
-        bar.setPadding(new Insets(6, 10, 6, 10));
-        bar.getStyleClass().add("panel");
+
+        // As in the screens: a tab with the file's name, then a toolbar over the code.
+        Label fileName = new Label(texFile.get().getFileName().toString(), Icons.icon("file", 14));
+        fileName.getStyleClass().add("file-tab");
+        fileName.setGraphicTextGap(8);
+        Pane tabSpace = new Pane();
+        HBox.setHgrow(tabSpace, Priority.ALWAYS);
+        HBox tabs = new HBox(fileName, tabSpace, close);
+        tabs.setAlignment(Pos.CENTER_LEFT);
+        tabs.getStyleClass().add("file-tabs");
+
+        Button undo = toolButton(Icons.icon("undo", 16), "Desfazer (Ctrl Z)");
+        undo.setOnAction(e -> code.undo());
+        Button redo = toolButton(Icons.icon("redo", 16), "Refazer (Ctrl Y)");
+        redo.setOnAction(e -> code.redo());
+        Button bold = toolButton(glyph("B", "tool-bold"), "Negrito");
+        bold.setOnAction(e -> wrapSelection("\\textbf{", "}"));
+        Button italic = toolButton(glyph("I", "tool-italic"), "Itálico");
+        italic.setOnAction(e -> wrapSelection("\\textit{", "}"));
+        Button section = toolButton(glyph("§", "tool-glyph"), "Seção");
+        section.setOnAction(e -> wrapSelection("\\section{", "}"));
+        Button equation = toolButton(glyph("∑", "tool-glyph"), "Equação");
+        equation.setOnAction(e -> wrapSelection("\\begin{equation}\n  ", "\n\\end{equation}"));
+        Button link = toolButton(Icons.icon("link", 16), "Ligar a outra nota");
+        link.setOnAction(e -> {
+            code.insertText(code.getCaretPosition(), LINK_START);
+            code.requestFocus();
+        });
+        Button list = toolButton(Icons.icon("list", 16), "Lista");
+        list.setOnAction(e -> wrapSelection("\\begin{itemize}\n  \\item ", "\n\\end{itemize}"));
+        Pane toolSpace = new Pane();
+        HBox.setHgrow(toolSpace, Priority.ALWAYS);
+        HBox tools = new HBox(2, undo, redo, divider(), bold, italic, divider(), section, equation, list, link,
+                toolSpace, reading, compileButton);
+        tools.setAlignment(Pos.CENTER_LEFT);
+        tools.getStyleClass().add("note-toolbar");
+
+        VBox editor = new VBox(tabs, tools, codeScroll);
+        VBox.setVgrow(codeScroll, Priority.ALWAYS);
+        editor.getStyleClass().add("note-editor");
+
+        // The state of the compilation floats over the paper, at its top left.
+        status.getStyleClass().add("status-pill");
+        StackPane paper = new StackPane(pdf, status);
+        StackPane.setAlignment(status, Pos.TOP_LEFT);
+        StackPane.setMargin(status, new Insets(16, 0, 0, 24));
+        status.setMouseTransparent(true);
+        status.visibleProperty().bind(status.textProperty().isNotEmpty());
 
         split.setOrientation(Orientation.HORIZONTAL);
-        split.getItems().addAll(codeScroll, pdf);
-        setTop(bar);
+        split.getItems().addAll(editor, paper);
+        split.getStyleClass().add("note-split");
         setCenter(split);
 
         Path existing = pdfPath();
         if (Files.exists(existing)) {
             pdf.show(existing);
         }
+    }
+
+    private static Button toolButton(javafx.scene.Node graphic, String tip) {
+        Button button = new Button();
+        button.setGraphic(graphic);
+        button.getStyleClass().add("icon-button");
+        button.setTooltip(new javafx.scene.control.Tooltip(tip));
+        button.setAccessibleText(tip);
+        button.setFocusTraversable(false);
+        return button;
+    }
+
+    private static Label glyph(String text, String style) {
+        Label label = new Label(text);
+        label.getStyleClass().add(style);
+        return label;
+    }
+
+    private static javafx.scene.layout.Region divider() {
+        javafx.scene.layout.Region divider = new javafx.scene.layout.Region();
+        divider.getStyleClass().add("bar-divider");
+        HBox.setMargin(divider, new Insets(0, 6, 0, 6));
+        return divider;
+    }
+
+    /** Puts the command around the selected text, or leaves the cursor inside an empty one. */
+    private void wrapSelection(String before, String after) {
+        var selection = code.getSelection();
+        String selected = code.getSelectedText();
+        code.replaceText(selection, before + selected + after);
+        if (selected.isEmpty()) {
+            code.moveTo(selection.getStart() + before.length());
+        }
+        code.requestFocus();
     }
 
     /** Right after "\\nota{", offers the notes of the track and writes the chosen one. */
