@@ -1,0 +1,114 @@
+package io.github.luanfrombrazil.secondbrain.ui;
+
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.Paint;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The icons of the Telas v2 components, drawn on a 24 by 24 grid with a 2 px stroke, as in Figma.
+ * Each one is a list of SVG paths.
+ */
+public final class Icons {
+
+    public static final Color DEFAULT = Color.web("#9da0a8");
+
+    private static final Map<String, List<String>> PATHS = Map.ofEntries(
+            Map.entry("layers", List.of("M12 2L21 7L12 12L3 7L12 2Z", "M3 12L12 17L21 12", "M3 17L12 22L21 17")),
+            Map.entry("graph", List.of(
+                    "M6 15C7.65685 15 9 13.6569 9 12C9 10.3431 7.65685 9 6 9C4.34315 9 3 10.3431 3 12C3 13.6569 4.34315 15 6 15Z",
+                    "M18 8C19.6569 8 21 6.65685 21 5C21 3.34315 19.6569 2 18 2C16.3431 2 15 3.34315 15 5C15 6.65685 16.3431 8 18 8Z",
+                    "M18 22C19.6569 22 21 20.6569 21 19C21 17.3431 19.6569 16 18 16C16.3431 16 15 17.3431 15 19C15 20.6569 16.3431 22 18 22Z",
+                    "M8.6 10.5L15.4 6.5M8.6 13.5L15.4 17.5")),
+            Map.entry("kanban", List.of(
+                    "M19 3H5C3.89543 3 3 3.89543 3 5V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V5C21 3.89543 20.1046 3 19 3Z",
+                    "M8 7V14M12 7V11M16 7V16")),
+            Map.entry("list", List.of("M8 6H21M8 12H21M8 18H21M3 6H3.01M3 12H3.01M3 18H3.01")),
+            Map.entry("calendar", List.of(
+                    "M19 4H5C3.89543 4 3 4.89543 3 6V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V6C21 4.89543 20.1046 4 19 4Z",
+                    "M16 2V6M8 2V6M3 10H21")),
+            Map.entry("filter", List.of("M22 3H2L10 12.46V19L14 21V12.46L22 3Z")),
+            Map.entry("sort", List.of("M11 16L7 20L3 16M7 20V4M13 8L17 4L21 8M17 4V20")),
+            Map.entry("plus", List.of("M12 5V19M5 12H19")),
+            Map.entry("chevron-down", List.of("M6 9L12 15L18 9")),
+            Map.entry("chevron-right", List.of("M9 18L15 12L9 6")),
+            Map.entry("chevron-left", List.of("M15 18L9 12L15 6")),
+            Map.entry("close", List.of("M18 6L6 18M6 6L18 18")),
+            Map.entry("search", List.of(
+                    "M11 19C15.4183 19 19 15.4183 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19Z",
+                    "M21 21L16.7 16.7")),
+            Map.entry("sliders", List.of("M4 21V14M4 10V3M12 21V12M12 8V3M20 21V16M20 12V3M1 14H7M9 8H15M17 16H23")),
+            Map.entry("folder", List.of("M4 20H20C21.1 20 22 19.1 22 18V8C22 6.9 21.1 6 20 6H12.1C11.43 6 10.78 5.66 10.41 5.1L9.6 3.9C9.23 3.34 8.6 3 7.93 3H4C2.9 3 2 3.9 2 5V18C2 19.1 2.9 20 4 20Z")),
+            Map.entry("file", List.of(
+                    "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z",
+                    "M14 2V8H20")),
+            Map.entry("document", List.of(
+                    "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z",
+                    "M14 2V8H20M16 13H8M16 17H8M10 9H8")),
+            Map.entry("book", List.of("M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20")),
+            Map.entry("course", List.of("M22 10L12 5L2 10L12 15L22 10Z", "M6 12V17C9 20 15 20 18 17V12")),
+            Map.entry("alert", List.of(
+                    "M21.73 18L13.73 4C13.37 3.37 12.71 2.99 11.99 2.99C11.27 2.99 10.61 3.37 10.25 4L2.25 18C1.89 18.62 1.89 19.39 2.25 20.01C2.61 20.63 3.28 21.01 4 21H20C20.71 21 21.37 20.61 21.73 20C22.09 19.38 22.09 18.62 21.73 18Z",
+                    "M12 9V13M12 17H12.01")),
+            Map.entry("check", List.of("M20 6L9 17L4 12")),
+            Map.entry("handle", List.of("M9 6H9.01M9 12H9.01M9 18H9.01M15 6H15.01M15 12H15.01M15 18H15.01")),
+            Map.entry("latex", List.of("M4 17L10 11L4 5M12 19H20")),
+            Map.entry("maximize", List.of("M21 9V3H15M21 3L14 10M3 15V21H9M3 21L10 14")),
+            Map.entry("more", List.of("M5 12H5.01M12 12H12.01M19 12H19.01")),
+            Map.entry("eye", List.of(
+                    "M2 12C2 12 5 5 12 5C19 5 22 12 22 12C22 12 19 19 12 19C5 19 2 12 2 12Z",
+                    "M12 15C13.66 15 15 13.66 15 12C15 10.34 13.66 9 12 9C10.34 9 9 10.34 9 12C9 13.66 10.34 15 12 15Z")),
+            Map.entry("group", List.of(
+                    "M16 2H6C3.8 2 2 3.8 2 6V16C2 18.2 3.8 20 6 20H16C18.2 20 20 18.2 20 16V6C20 3.8 18.2 2 16 2Z",
+                    "M11 7H7V11H11V7Z", "M17 13H13V17H17V13Z")),
+            Map.entry("clock", List.of(
+                    "M12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22Z",
+                    "M12 6V12L16 14")),
+            Map.entry("panel", List.of(
+                    "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z",
+                    "M9 3V21")),
+            Map.entry("square", List.of(
+                    "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z")));
+
+    private Icons() {
+    }
+
+    public static Node icon(String name, double size) {
+        return icon(name, size, DEFAULT);
+    }
+
+    /** The icon at that size in pixels; its strokes keep the 2/24 weight of the design. */
+    public static Node icon(String name, double size, Paint color) {
+        // An empty 24 by 24 square keeps every icon on the same grid, whatever its drawing covers.
+        javafx.scene.shape.Rectangle grid = new javafx.scene.shape.Rectangle(24, 24, Color.TRANSPARENT);
+        Group group = new Group(grid);
+        for (String path : PATHS.getOrDefault(name, List.of())) {
+            SVGPath shape = new SVGPath();
+            shape.setContent(path);
+            shape.setFill(Color.TRANSPARENT);
+            shape.setStroke(color);
+            shape.setStrokeWidth(2);
+            shape.setStrokeLineCap(StrokeLineCap.ROUND);
+            shape.setStrokeLineJoin(StrokeLineJoin.ROUND);
+            group.getChildren().add(shape);
+        }
+        double scale = size / 24;
+        group.setScaleX(scale);
+        group.setScaleY(scale);
+        // The group is scaled around its centre; wrapping it keeps the layout at the wanted size.
+        StackPane box = new StackPane(new Group(group));
+        box.setMinSize(size, size);
+        box.setPrefSize(size, size);
+        box.setMaxSize(size, size);
+        box.getStyleClass().add("icon");
+        box.setMouseTransparent(true);
+        return box;
+    }
+}

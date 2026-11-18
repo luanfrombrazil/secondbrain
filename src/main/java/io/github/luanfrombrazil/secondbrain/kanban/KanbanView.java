@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.kanban;
 
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -30,7 +31,7 @@ import java.util.Objects;
  */
 public final class KanbanView extends ScrollPane {
 
-    public static final double COLUMN_WIDTH = 270;
+    public static final double COLUMN_WIDTH = 264;
     /** Marks a drag that carries a card, so drops from outside the board are ignored. */
     private static final String DRAG_PREFIX = "secondbrain-card:";
 
@@ -41,13 +42,20 @@ public final class KanbanView extends ScrollPane {
     private final java.util.Map<String, Node> cardNodes = new java.util.HashMap<>();
 
     public KanbanView() {
-        columnsBox.setPadding(new Insets(14));
-        columnsBox.setFillHeight(true);
+        columnsBox.setPadding(new Insets(24));
+        columnsBox.setSpacing(16);
+        columnsBox.setFillHeight(false);
+        columnsBox.setAlignment(Pos.TOP_LEFT);
         setContent(columnsBox);
-        setFitToHeight(true);
         setHbarPolicy(ScrollBarPolicy.AS_NEEDED);
-        setVbarPolicy(ScrollBarPolicy.NEVER);
+        setVbarPolicy(ScrollBarPolicy.AS_NEEDED);
         getStyleClass().add("kanban");
+    }
+
+    private void create(KanbanColumn column) {
+        if (editor != null) {
+            editor.createCardIn(column.id());
+        }
     }
 
     public void setEditor(KanbanEditor editor) {
@@ -76,28 +84,26 @@ public final class KanbanView extends ScrollPane {
         count.getStyleClass().add("label-text");
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        Button add = new Button("+");
-        add.getStyleClass().add("kanban-add");
-        add.setOnAction(e -> {
-            if (editor != null) {
-                editor.createCardIn(column.id());
-            }
-        });
+        Button add = new Button();
+        add.setGraphic(Icons.icon("plus", 16));
+        add.getStyleClass().add("icon-button");
+        add.setTooltip(new javafx.scene.control.Tooltip("Novo card em " + column.name()));
+        add.setOnAction(e -> create(column));
         HBox header = new HBox(8, dot, name, count, space, add);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(4, 4, 8, 6));
+        header.setPadding(new Insets(0, 0, 6, 4));
 
         VBox cards = new VBox(8);
-        cards.setPadding(new Insets(2, 2, 12, 2));
         column.cards().forEach(card -> cards.getChildren().add(card(card)));
-        ScrollPane scroll = new ScrollPane(cards);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollBarPolicy.NEVER);
-        scroll.getStyleClass().add("kanban-scroll");
-        VBox.setVgrow(scroll, Priority.ALWAYS);
+        Button newCard = new Button("Novo card", Icons.icon("plus", 14));
+        newCard.getStyleClass().add("kanban-new-card");
+        newCard.setMaxWidth(Double.MAX_VALUE);
+        newCard.setOnAction(e -> create(column));
 
-        VBox box = new VBox(header, scroll);
-        box.setPadding(new Insets(8));
+        // As in the screens, a column is only as tall as its cards; the board scrolls as a whole.
+        VBox box = new VBox(8, header, cards, newCard);
+        box.setPadding(new Insets(10, 8, 8, 8));
+        box.setMaxHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
         box.setPrefWidth(COLUMN_WIDTH);
         box.setMinWidth(COLUMN_WIDTH);
         box.getStyleClass().add("kanban-column");
@@ -143,23 +149,36 @@ public final class KanbanView extends ScrollPane {
 
     private Node card(KanbanCard card) {
         Region stripe = new Region();
-        stripe.setMinHeight(5);
-        stripe.setPrefHeight(5);
-        stripe.setStyle("-fx-background-color: " + web(card.stateColor()) + "; -fx-background-radius: 8 8 0 0;");
+        stripe.setMinHeight(3);
+        stripe.setPrefHeight(3);
+        stripe.setStyle("-fx-background-color: " + web(card.stateColor()) + "; -fx-background-radius: 6 6 0 0;");
 
         Label title = new Label(card.title());
         title.getStyleClass().add("kanban-card-title");
         title.setWrapText(true);
-        VBox body = new VBox(6, title);
+        VBox body = new VBox(8, title);
+        // The type with its icon and the next date as a chip, on one line, as in the screens.
+        HBox meta = new HBox(10);
+        meta.setAlignment(Pos.CENTER_LEFT);
         if (!card.typeName().isEmpty()) {
-            Label type = new Label(card.typeName());
-            type.getStyleClass().add("label-text");
-            body.getChildren().add(type);
+            Label type = new Label(card.typeName(), Icons.icon("course", 13));
+            type.getStyleClass().add("card-meta");
+            type.setGraphicTextGap(6);
+            meta.getChildren().add(type);
+        }
+        if (!card.dateLabel().isEmpty()) {
+            Label date = new Label(card.dateLabel(), Icons.icon("calendar", 12));
+            date.getStyleClass().addAll("card-meta", "date-chip");
+            date.setGraphicTextGap(5);
+            meta.getChildren().add(date);
+        }
+        if (!meta.getChildren().isEmpty()) {
+            body.getChildren().add(meta);
         }
         if (card.showsProgress() || card.tasksTotal() > 0) {
             body.getChildren().add(progress(card));
         }
-        body.setPadding(new Insets(8, 10, 10, 10));
+        body.setPadding(new Insets(9, 12, 10, 12));
 
         VBox node = new VBox(stripe, body);
         node.getStyleClass().add("kanban-card");
@@ -202,15 +221,15 @@ public final class KanbanView extends ScrollPane {
         fill.getStyleClass().add("kanban-progress-fill");
         StackPane bar = new StackPane(track, fill);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setMinHeight(5);
-        bar.setMaxHeight(5);
+        bar.setMinHeight(4);
+        bar.setMaxHeight(4);
         fill.maxWidthProperty().bind(bar.widthProperty().multiply(Math.clamp(card.progress(), 0, 1)));
         HBox.setHgrow(bar, Priority.ALWAYS);
         HBox row = new HBox(8, bar);
         row.setAlignment(Pos.CENTER_LEFT);
         if (card.tasksTotal() > 0) {
             Label count = new Label(card.tasksDone() + "/" + card.tasksTotal());
-            count.getStyleClass().add("label-text");
+            count.getStyleClass().add("progress-count");
             row.getChildren().add(count);
         }
         if (!card.showsProgress()) {

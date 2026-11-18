@@ -90,10 +90,10 @@ public final class Vault implements AutoCloseable {
         // Each track is a calendar with its own color, as the Google "Meus calendários" (5.7).
         String color = TRACK_COLORS.get(tracks.size() % TRACK_COLORS.size());
         Track track = new Track(UUID.randomUUID().toString(), name, color, folder);
-        track.states().add(new StateOption("blocked", "Bloqueado", "#e0524d", StateOption.Category.BLOCKED));
-        track.states().add(new StateOption("available", "Disponível", "#e7b53c", StateOption.Category.AVAILABLE));
-        track.states().add(new StateOption("in-progress", "Em andamento", "#4f8fea", StateOption.Category.IN_PROGRESS));
-        track.states().add(new StateOption("done", "Concluído", "#47b26b", StateOption.Category.DONE));
+        track.states().add(new StateOption("blocked", "Bloqueado", "#e5484d", StateOption.Category.BLOCKED));
+        track.states().add(new StateOption("available", "Disponível", "#b07d12", StateOption.Category.AVAILABLE));
+        track.states().add(new StateOption("in-progress", "Em andamento", "#3574f0", StateOption.Category.IN_PROGRESS));
+        track.states().add(new StateOption("done", "Concluído", "#3a8f5c", StateOption.Category.DONE));
         tracks.add(track);
         saveTrack(track);
         return track;

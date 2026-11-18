@@ -161,7 +161,37 @@ final class KanbanBridge {
         int done = card.property(TasksProperty.class).map(TasksProperty::doneCount).orElse(0);
         return new KanbanCard(card.id(), card.title(), TrackGraphBridge.color(track, card), typeName(track, card),
                 TrackGraphBridge.progress(track, card, total, done), card.property(ProgressProperty.class).isPresent(),
-                done, total, TrackGraphBridge.inError(track, card, noteText));
+                done, total, TrackGraphBridge.inError(track, card, noteText), nextDate(card, java.time.LocalDate.now()));
+    }
+
+    /** The first date from today on, or the latest one when all have passed: "Prova 1 · 28/11". */
+    static String nextDate(Card card, java.time.LocalDate today) {
+        List<io.github.luanfrombrazil.secondbrain.property.DateProperty> dates = card.properties().stream()
+                .filter(io.github.luanfrombrazil.secondbrain.property.DateProperty.class::isInstance)
+                .map(io.github.luanfrombrazil.secondbrain.property.DateProperty.class::cast)
+                .toList();
+        if (dates.isEmpty()) {
+            return "";
+        }
+        java.time.LocalDate best = null;
+        String name = "";
+        for (var date : dates) {
+            List<java.time.LocalDate> next = io.github.luanfrombrazil.secondbrain.property.Recurrence
+                    .startsTouching(date, today, today.plusYears(2));
+            java.time.LocalDate day = next.isEmpty() ? null : next.getFirst();
+            if (day != null && (best == null || day.isBefore(best))) {
+                best = day;
+                name = date.name();
+            }
+        }
+        if (best == null) {
+            var last = dates.stream().max(Comparator.comparing(
+                    io.github.luanfrombrazil.secondbrain.property.DateProperty::lastDay)).orElseThrow();
+            best = last.day();
+            name = last.name();
+        }
+        String day = best.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"));
+        return name == null || name.isBlank() ? day : name + " · " + day;
     }
 
     private static double progress(Track track, Card card) {

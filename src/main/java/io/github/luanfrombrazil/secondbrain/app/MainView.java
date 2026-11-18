@@ -81,7 +81,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private final StackPane graphArea = new StackPane(graphView, overlay);
     private final BorderPane noteArea = new BorderPane();
     private final Label status = new Label();
-    private final TextField newTrackName = new TextField();
     private static final String SHOW_INNER_CARDS = "explorerShowsInnerCards";
     private static final int MAX_GHOSTS = 4;
     private static final String FILE_DROP = "fileDrop";
@@ -242,6 +241,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         graphTab.setToggleGroup(group);
         kanbanTab.setToggleGroup(group);
         calendarTab.setToggleGroup(group);
+        graphTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("graph", 16));
+        kanbanTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("kanban", 16));
+        calendarTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("calendar", 16));
         graphTab.setSelected(true);
         // A tab cannot be unselected by clicking it again: one view is always showing.
         group.selectedToggleProperty().addListener((o, before, now) -> {
@@ -252,6 +254,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         });
         HBox tabs = new HBox(2, graphTab, kanbanTab, calendarTab);
+        tabs.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         tabs.getStyleClass().add("view-tabs");
         return tabs;
     }
@@ -266,11 +269,71 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             descending.setText(descending.isSelected() ? "↑" : "↓");
             kanbanChoiceChanged();
         });
-        Button newCard = new Button("Novo card");
-        newCard.setOnAction(e -> createCardIn(null));
-        kanbanTools.getChildren().setAll(grouping, sorting, descending, newCard);
+        // As in the screens, the board's choices sit behind icon buttons; the combos only keep the values.
+        Button group = iconButton("group", "Agrupar por");
+        group.setOnAction(e -> {
+            ToggleGroup choices = new ToggleGroup();
+            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Agrupar por")));
+            for (KanbanBridge.Grouping option : grouping.getItems()) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name(editor.track()));
+                item.setToggleGroup(choices);
+                item.setSelected(option.equals(grouping.getValue()));
+                item.setOnAction(a -> grouping.setValue(option));
+                items.add(item);
+            }
+            showMenu(group, items);
+        });
+        Button sort = iconButton("sort", "Ordenar");
+        sort.setOnAction(e -> {
+            ToggleGroup by = new ToggleGroup();
+            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Ordenar por")));
+            for (KanbanBridge.Sort option : KanbanBridge.Sort.values()) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.toString());
+                item.setToggleGroup(by);
+                item.setSelected(option == sorting.getValue());
+                item.setOnAction(a -> sorting.setValue(option));
+                items.add(item);
+            }
+            items.add(new javafx.scene.control.SeparatorMenuItem());
+            ToggleGroup direction = new ToggleGroup();
+            for (boolean down : new boolean[]{false, true}) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(down ? "Decrescente" : "Crescente");
+                item.setToggleGroup(direction);
+                item.setSelected(descending.isSelected() == down);
+                item.setOnAction(a -> {
+                    descending.setSelected(down);
+                    kanbanChoiceChanged();
+                });
+                items.add(item);
+            }
+            showMenu(sort, items);
+        });
+        kanbanTools.getChildren().setAll(group, sort);
         kanbanTools.setVisible(false);
         kanbanTools.setManaged(false);
+    }
+
+    /** A square button with one of the screens' icons and a tooltip. */
+    static Button iconButton(String icon, String tip) {
+        Button button = new Button();
+        button.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon(icon, 16));
+        button.getStyleClass().add("icon-button");
+        button.setTooltip(new javafx.scene.control.Tooltip(tip));
+        button.setAccessibleText(tip);
+        return button;
+    }
+
+    private static javafx.scene.control.MenuItem heading(String text) {
+        javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(text);
+        item.setDisable(true);
+        item.getStyleClass().add("menu-heading");
+        return item;
+    }
+
+    private static void showMenu(Button under, List<javafx.scene.control.MenuItem> items) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        menu.getItems().setAll(items);
+        menu.show(under, javafx.geometry.Side.BOTTOM, 0, 4);
     }
 
     private void kanbanChoiceChanged() {
@@ -368,20 +431,72 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         backdrop.setConverter(named(Backdrop::name));
         backdrop.setOnAction(e -> graphView.setBackdrop(backdrop.getValue()));
 
-        Button settings = new Button("Configurações");
-        settings.setOnAction(e -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters, this::onLayoutSetting, this::onViewSetting,
-                explorerOption()));
+        Button arrange = iconButton("sliders", "Disposição e fundo");
+        arrange.setOnAction(e -> {
+            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Disposição")));
+            ToggleGroup layoutGroup = new ToggleGroup();
+            for (Layout option : layouts) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
+                item.setToggleGroup(layoutGroup);
+                item.setSelected(option == layout.getValue());
+                item.setOnAction(a -> layout.setValue(option));
+                items.add(item);
+            }
+            items.add(new javafx.scene.control.SeparatorMenuItem());
+            items.add(heading("Fundo"));
+            ToggleGroup backdropGroup = new ToggleGroup();
+            for (Backdrop option : Backdrops.ALL) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
+                item.setToggleGroup(backdropGroup);
+                item.setSelected(option == backdrop.getValue());
+                item.setOnAction(a -> backdrop.setValue(option));
+                items.add(item);
+            }
+            showMenu(arrange, items);
+        });
+        Button display = iconButton("eye", "Exibição");
+        display.setOnAction(e -> {
+            javafx.scene.control.CheckMenuItem connections = new javafx.scene.control.CheckMenuItem("Conexões");
+            connections.setSelected(showsConnections);
+            connections.setOnAction(a -> {
+                showsConnections = connections.isSelected();
+                graphView.setShowConnections(showsConnections);
+            });
+            javafx.scene.control.CheckMenuItem links = new javafx.scene.control.CheckMenuItem("Links");
+            links.setSelected(showsLinks);
+            links.setOnAction(a -> {
+                showsLinks = links.isSelected();
+                graphView.setShowLinks(showsLinks);
+            });
+            showMenu(display, List.of(heading("Exibição"), connections, links));
+        });
+
+        Button more = iconButton("more", "Mais opções");
+        more.setOnAction(e -> {
+            javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo da trilha");
+            preamble.setOnAction(a -> editPreamble());
+            javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
+            settings.setOnAction(a -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
+                    this::onLayoutSetting, this::onViewSetting, explorerOption()));
+            showMenu(more, List.of(preamble, settings));
+        });
 
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        Button preamble = new Button("Preâmbulo");
-        preamble.setOnAction(e -> editPreamble());
-        graphTools.getChildren().setAll(layout, backdrop);
+        graphTools.getChildren().setAll(arrange, display);
+        graphTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        kanbanTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        path.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         kanbanTools();
-        HBox bar = new HBox(8, path, tabs(), space, graphTools, kanbanTools, preamble, settings);
+        javafx.scene.layout.Region divider = new javafx.scene.layout.Region();
+        divider.getStyleClass().add("bar-divider");
+        HBox bar = new HBox(6, path, divider, tabs(), space, graphTools, kanbanTools, more);
+        bar.setFillHeight(false);
         bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(6, 10, 6, 10));
-        bar.getStyleClass().add("panel");
+        bar.setPadding(new Insets(0, 12, 0, 12));
+        bar.setMinHeight(48);
+        bar.setPrefHeight(48);
+        bar.getStyleClass().add("track-bar");
         return bar;
     }
 
@@ -412,14 +527,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         stage.show();
     }
 
-    private VBox explorerPanel() {
+    private javafx.scene.Node explorerPanel() {
         explorer.setShowRoot(false);
         explorer.setCellFactory(tree -> {
             TreeCell<Entry> cell = new TreeCell<>() {
                 @Override
                 protected void updateItem(Entry entry, boolean empty) {
                     super.updateItem(entry, empty);
-                    setText(empty || entry == null ? null : entry.label());
+                    setText(null);
+                    setGraphic(empty || entry == null ? null : explorerRow(entry));
                 }
             };
             return cell;
@@ -443,26 +559,112 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
         VBox.setVgrow(explorer, Priority.ALWAYS);
 
-        newTrackName.setPromptText("Nova trilha");
-        newTrackName.setOnAction(e -> createTrack());
-        VBox panel = new VBox(6, newTrackName, explorer);
-        panel.setPadding(new Insets(8));
-        panel.setPrefWidth(260);
-        panel.getStyleClass().add("panel");
+        Button add = iconButton("plus", "Nova trilha");
+        add.setOnAction(e -> createTrack());
+        Button collapse = iconButton("panel", "Recolher o explorador");
+        collapse.setOnAction(e -> setExplorerCollapsed(true));
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox header = new HBox(4, space, add, collapse);
+        header.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+
+        searchField.setPromptText("Buscar");
+        searchField.getStyleClass().add("search-field");
+        searchField.textProperty().addListener((o, before, now) -> rebuildExplorer());
+        Label shortcut = new Label("Ctrl Space");
+        shortcut.getStyleClass().add("shortcut-hint");
+        javafx.scene.Node searchIcon = io.github.luanfrombrazil.secondbrain.ui.Icons.icon("search", 14);
+        StackPane search = new StackPane(searchField, searchIcon, shortcut);
+        StackPane.setAlignment(searchIcon, javafx.geometry.Pos.CENTER_LEFT);
+        StackPane.setMargin(searchIcon, new Insets(0, 0, 0, 10));
+        StackPane.setAlignment(shortcut, javafx.geometry.Pos.CENTER_RIGHT);
+        StackPane.setMargin(shortcut, new Insets(0, 10, 0, 0));
+        shortcut.setMouseTransparent(true);
+
+        Button newTrack = new Button("Nova trilha", io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 14,
+                javafx.scene.paint.Color.WHITE));
+        newTrack.getStyleClass().add("primary-button");
+        newTrack.setMaxWidth(Double.MAX_VALUE);
+        newTrack.setOnAction(e -> createTrack());
+
+        VBox panel = new VBox(8, header, search, explorer, newTrack);
+        panel.setPadding(new Insets(8, 12, 12, 12));
+        panel.setPrefWidth(280);
+        panel.setMinWidth(280);
+        panel.getStyleClass().add("explorer");
+
+        Button expand = iconButton("panel", "Abrir o explorador");
+        expand.setOnAction(e -> setExplorerCollapsed(false));
+        Button addCollapsed = iconButton("plus", "Nova trilha");
+        addCollapsed.setOnAction(e -> createTrack());
+        Button searchCollapsed = iconButton("search", "Buscar");
+        searchCollapsed.setOnAction(e -> {
+            setExplorerCollapsed(false);
+            searchField.requestFocus();
+        });
+        collapsedExplorer.getChildren().setAll(expand, addCollapsed, searchCollapsed);
+        collapsedExplorer.setAlignment(javafx.geometry.Pos.TOP_CENTER);
+        collapsedExplorer.setPadding(new Insets(8, 0, 8, 0));
+        collapsedExplorer.setPrefWidth(48);
+        collapsedExplorer.setMinWidth(48);
+        collapsedExplorer.getStyleClass().add("explorer");
+        expandedExplorer = panel;
         return panel;
     }
 
-    private void createTrack() {
-        String name = newTrackName.getText().strip();
-        if (name.isEmpty()) {
-            return;
+    private final TextField searchField = new TextField();
+    private final VBox collapsedExplorer = new VBox(6);
+    private javafx.scene.Node expandedExplorer;
+    private boolean showsConnections = true;
+    private boolean showsLinks = true;
+
+    /** The explorer turns into a bar of icons; only the room on screen changes. */
+    private void setExplorerCollapsed(boolean collapsed) {
+        setLeft(collapsed ? collapsedExplorer : expandedExplorer);
+    }
+
+    /** One row of the explorer: the icon of what it is, the name and, for a track, how many cards it has. */
+    private javafx.scene.Node explorerRow(Entry entry) {
+        Label name = new Label(entry.label());
+        name.setMinWidth(0);
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        HBox row = new HBox(8);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        if (entry.card() == null) {
+            name.getStyleClass().add("explorer-track");
+            Label count = new Label(String.valueOf(countCards(entry.track().cards())));
+            count.getStyleClass().add("explorer-count");
+            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count);
+        } else {
+            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
+                    TrackGraphBridge.color(entry.track(), entry.card())), name);
         }
-        attempt(() -> {
+        return row;
+    }
+
+    private static int countCards(List<Card> cards) {
+        int count = 0;
+        for (Card card : cards) {
+            count += 1 + countCards(card.innerCards());
+        }
+        return count;
+    }
+
+    private void createTrack() {
+        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
+        dialog.setTitle("Nova trilha");
+        dialog.setHeaderText(null);
+        dialog.setContentText("Nome da trilha:");
+        if (getScene() != null) {
+            dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        dialog.showAndWait().map(String::strip).filter(name -> !name.isEmpty()).ifPresent(name -> attempt(() -> {
             Track track = vault.createTrack(name);
-            newTrackName.clear();
             rebuildExplorer();
             openTrack(track);
-        });
+        }));
     }
 
     private void openTrack(Track track) throws IOException {
@@ -521,7 +723,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private void rebuildPath() {
         path.getChildren().clear();
-        Button root = new Button(editor.track().name());
+        path.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        Button root = new Button(editor.track().name(), io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 16));
+        root.getStyleClass().add("track-name");
         root.setOnAction(e -> {
             editor.open(null);
             showLevel(true);
@@ -565,23 +769,30 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             collectPath(editor.track().cards(), editor.parent());
         }
         TreeItem<Entry> root = new TreeItem<>();
+        String search = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(java.util.Locale.ROOT);
         for (Track track : vault.tracks()) {
             TreeItem<Entry> item = new TreeItem<>(new Entry(track, null, null));
             item.setExpanded(true);
-            addCards(item, track, null, track.cards());
-            root.getChildren().add(item);
+            addCards(item, track, null, track.cards(), search);
+            if (search.isEmpty() || !item.getChildren().isEmpty()) {
+                root.getChildren().add(item);
+            }
         }
         explorer.setRoot(root);
     }
 
-    private void addCards(TreeItem<Entry> into, Track track, Card parent, List<Card> cards) {
+    /** While searching, every card whose title matches shows, with the cards above it, at any depth. */
+    private void addCards(TreeItem<Entry> into, Track track, Card parent, List<Card> cards, String search) {
         for (Card card : new ArrayList<>(cards)) {
             TreeItem<Entry> item = new TreeItem<>(new Entry(track, card, parent));
             item.setExpanded(true);
-            if (showInnerCards || openPath.contains(card)) {
-                addCards(item, track, card, card.innerCards());
+            if (!search.isEmpty() || showInnerCards || openPath.contains(card)) {
+                addCards(item, track, card, card.innerCards(), search);
             }
-            into.getChildren().add(item);
+            if (search.isEmpty() || !item.getChildren().isEmpty()
+                    || card.title().toLowerCase(java.util.Locale.ROOT).contains(search)) {
+                into.getChildren().add(item);
+            }
         }
     }
 

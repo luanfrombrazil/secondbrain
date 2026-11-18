@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.calendar;
 
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -69,9 +70,12 @@ public final class CalendarView extends BorderPane {
         getStyleClass().add("calendar");
         setTop(header());
         side.setPadding(new Insets(12));
-        side.setPrefWidth(220);
+        side.setPrefWidth(228);
+        side.setMaxHeight(Region.USE_PREF_SIZE);
         side.getStyleClass().add("calendar-side");
-        setLeft(side);
+        BorderPane.setMargin(side, new Insets(56, 24, 24, 0));
+        BorderPane.setAlignment(side, Pos.TOP_RIGHT);
+        setRight(side);
     }
 
     public void setSource(CalendarSource source) {
@@ -110,21 +114,25 @@ public final class CalendarView extends BorderPane {
         side();
         if (mode == Mode.MONTH) {
             YearMonth yearMonth = YearMonth.from(shown);
-            String name = yearMonth.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, PT_BR);
+            String name = capitalized(yearMonth.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, PT_BR));
             period.setText(name + " de " + yearMonth.getYear());
-            setCenter(monthGrid(yearMonth));
+            setCenter(withMargin(monthGrid(yearMonth)));
         } else {
-            LocalDate monday = monday(shown);
+            LocalDate monday = weekStart(shown);
             DateTimeFormatter format = DateTimeFormatter.ofPattern("d MMM", PT_BR);
             period.setText(monday.format(format) + " – " + monday.plusDays(6).format(format) + " de " + monday.getYear());
-            setCenter(weekGrid(monday));
+            setCenter(withMargin(weekGrid(monday)));
         }
     }
 
     private Node header() {
-        Button previous = new Button("‹");
+        Button previous = new Button();
+        previous.setGraphic(Icons.icon("chevron-left", 16));
+        previous.getStyleClass().add("icon-button");
         previous.setOnAction(e -> step(-1));
-        Button next = new Button("›");
+        Button next = new Button();
+        next.setGraphic(Icons.icon("chevron-right", 16));
+        next.getStyleClass().add("icon-button");
         next.setOnAction(e -> step(1));
         Button today = new Button("Hoje");
         today.setOnAction(e -> showDay(LocalDate.now()));
@@ -149,11 +157,16 @@ public final class CalendarView extends BorderPane {
         modes.getStyleClass().add("view-tabs");
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox header = new HBox(8, today, previous, next, period, space, modes);
+        HBox header = new HBox(6, period, previous, next, today, space, modes);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(10, 14, 10, 14));
+        header.setPadding(new Insets(18, 24, 12, 24));
         header.getStyleClass().add("calendar-header");
         return header;
+    }
+
+    private static Node withMargin(Node grid) {
+        BorderPane.setMargin(grid, new Insets(0, 20, 24, 24));
+        return grid;
     }
 
     private void step(int direction) {
@@ -161,22 +174,17 @@ public final class CalendarView extends BorderPane {
         refresh();
     }
 
+    /** At the right, as in the screens: the cards without a date, then one box per track. */
     private void side() {
         side.getChildren().clear();
-        Label calendars = new Label("Calendários");
-        calendars.getStyleClass().add("group-title");
-        side.getChildren().add(calendars);
-        for (CalendarSource.TrackCalendar track : source.tracks()) {
-            CheckBox box = new CheckBox(track.name());
-            box.setSelected(track.visible());
-            box.setGraphic(new Circle(5, track.color()));
-            box.setOnAction(e -> source.trackShown(track.id(), box.isSelected()));
-            side.getChildren().add(box);
-        }
-        Label undated = new Label("Sem data");
-        undated.getStyleClass().add("group-title");
-        side.getChildren().add(undated);
         List<CalendarSource.Undated> cards = source.undated();
+        Label undated = new Label("Sem data");
+        undated.getStyleClass().add("kanban-column-name");
+        Label count = new Label(String.valueOf(cards.size()));
+        count.getStyleClass().add("side-count");
+        HBox title = new HBox(8, undated, count);
+        title.setAlignment(Pos.CENTER_LEFT);
+        side.getChildren().add(title);
         if (cards.isEmpty()) {
             Label none = new Label("Todos os cards deste nível têm data.");
             none.setWrapText(true);
@@ -184,9 +192,22 @@ public final class CalendarView extends BorderPane {
             side.getChildren().add(none);
         }
         for (CalendarSource.Undated card : cards) {
-            Label label = new Label(card.title());
-            label.setGraphic(new Circle(4, card.color()));
-            label.getStyleClass().add("calendar-undated");
+            Region stripe = new Region();
+            stripe.setMinHeight(3);
+            stripe.setStyle("-fx-background-color: " + web(card.color(), 1) + "; -fx-background-radius: 6 6 0 0;");
+            Label name = new Label(card.title());
+            name.getStyleClass().add("kanban-card-title");
+            name.setWrapText(true);
+            VBox body = new VBox(6, name);
+            if (!card.typeName().isEmpty()) {
+                Label type = new Label(card.typeName(), Icons.icon("course", 13));
+                type.getStyleClass().add("card-meta");
+                type.setGraphicTextGap(6);
+                body.getChildren().add(type);
+            }
+            body.setPadding(new Insets(9, 12, 10, 12));
+            VBox label = new VBox(stripe, body);
+            label.getStyleClass().add("kanban-card");
             label.setMaxWidth(Double.MAX_VALUE);
             label.setOnDragDetected(e -> {
                 Dragboard board = label.startDragAndDrop(TransferMode.MOVE);
@@ -202,10 +223,30 @@ public final class CalendarView extends BorderPane {
             });
             side.getChildren().add(label);
         }
+        Label calendars = new Label("Calendários");
+        calendars.getStyleClass().add("kanban-column-name");
+        calendars.setPadding(new Insets(10, 0, 0, 0));
+        side.getChildren().add(calendars);
+        for (CalendarSource.TrackCalendar track : source.tracks()) {
+            CheckBox box = new CheckBox(track.name());
+            box.setSelected(track.visible());
+            box.setGraphic(new Circle(5, track.color()));
+            box.setOnAction(e -> source.trackShown(track.id(), box.isSelected()));
+            side.getChildren().add(box);
+        }
     }
 
-    private static LocalDate monday(LocalDate day) {
-        return day.minusDays(day.getDayOfWeek().getValue() - 1);
+    /** Weeks start on Sunday, as in the screens. */
+    private static LocalDate weekStart(LocalDate day) {
+        return day.minusDays(day.getDayOfWeek().getValue() % 7);
+    }
+
+    private static String shortName(DayOfWeek day) {
+        return day.getDisplayName(TextStyle.SHORT, PT_BR).replace(".", "");
+    }
+
+    private static String capitalized(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     private Map<LocalDate, List<CalendarEntry>> byDay(LocalDate from, LocalDate to) {
@@ -216,7 +257,7 @@ public final class CalendarView extends BorderPane {
     }
 
     private Node monthGrid(YearMonth yearMonth) {
-        LocalDate first = monday(yearMonth.atDay(1));
+        LocalDate first = weekStart(yearMonth.atDay(1));
         LocalDate last = first.plusDays(41);
         Map<LocalDate, List<CalendarEntry>> entries = byDay(first, last);
         GridPane grid = new GridPane();
@@ -226,7 +267,7 @@ public final class CalendarView extends BorderPane {
             constraints.setPercentWidth(100.0 / 7);
             constraints.setHgrow(Priority.ALWAYS);
             grid.getColumnConstraints().add(constraints);
-            Label name = new Label(DayOfWeek.of(column + 1).getDisplayName(TextStyle.SHORT, PT_BR));
+            Label name = new Label(shortName(DayOfWeek.SUNDAY.plus(column)));
             name.getStyleClass().add("calendar-weekday");
             name.setMaxWidth(Double.MAX_VALUE);
             grid.add(name, column, 0);
@@ -378,7 +419,7 @@ public final class CalendarView extends BorderPane {
         for (int column = 0; column < 7; column++) {
             LocalDate day = monday.plusDays(column);
             List<CalendarEntry> ofDay = entries.getOrDefault(day, List.of());
-            Label name = new Label(day.getDayOfWeek().getDisplayName(TextStyle.SHORT, PT_BR) + " " + day.getDayOfMonth());
+            Label name = new Label(shortName(day.getDayOfWeek()) + " " + day.getDayOfMonth());
             name.getStyleClass().add("calendar-weekday");
             if (day.equals(LocalDate.now())) {
                 name.getStyleClass().add("today");

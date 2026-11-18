@@ -20,23 +20,23 @@ import java.util.Map;
 /** Draws the graph in screen coordinates, with one card drawing per zoom level. */
 public final class GraphRenderer {
 
-    public static final Color COLOR_BLOCKED = Color.web("#e0524d");
-    private static final Color COLOR_ERROR_TINT = Color.web("#e0524d", 0.16);
-    public static final Color COLOR_AVAILABLE = Color.web("#e7b53c");
-    public static final Color COLOR_IN_PROGRESS = Color.web("#4f8fea");
-    public static final Color COLOR_DONE = Color.web("#47b26b");
+    public static final Color COLOR_BLOCKED = Color.web("#e5484d");
+    private static final Color COLOR_ERROR_TINT = Color.web("#e5484d", 0.16);
+    public static final Color COLOR_AVAILABLE = Color.web("#b07d12");
+    public static final Color COLOR_IN_PROGRESS = Color.web("#3574f0");
+    public static final Color COLOR_DONE = Color.web("#3a8f5c");
 
-    private static final Color COLOR_SPACE = Color.web("#17181c");
-    private static final Color COLOR_CARD = Color.web("#2a2c33");
-    private static final Color COLOR_BORDER = Color.web("#3c3f48");
-    private static final Color COLOR_SELECTION = Color.web("#f0f1f4");
-    private static final Color COLOR_TEXT = Color.web("#ecedf0");
-    private static final Color COLOR_TEXT_DIM = Color.web("#9ea3ad");
-    private static final Color COLOR_CONNECTION = Color.web("#7d828e");
+    private static final Color COLOR_SPACE = Color.web("#1e1f22");
+    private static final Color COLOR_CARD = Color.web("#2b2d30");
+    private static final Color COLOR_BORDER = Color.web("#43454a");
+    private static final Color COLOR_SELECTION = Color.web("#3574f0");
+    private static final Color COLOR_TEXT = Color.web("#dfe1e5");
+    private static final Color COLOR_TEXT_DIM = Color.web("#9da0a8");
+    private static final Color COLOR_CONNECTION = Color.web("#7a7e86");
     private static final Color COLOR_HIGHLIGHT = Color.web("#d7dae1");
     private static final Color COLOR_LINK = Color.web("#8f7fd1");
-    private static final Color COLOR_TRACK = Color.web("#454852");
-    private static final Color COLOR_PROGRESS = Color.web("#8bb3f0");
+    private static final Color COLOR_TRACK = Color.web("#3a3c41");
+    private static final Color COLOR_PROGRESS = Color.web("#3a8f5c");
     private static final Color COLOR_SHADOW = Color.web("#ffffff", 0.05);
     private static final double NOTE_WIDTH = 150;
     private static final double NOTE_HEIGHT = 40;
@@ -51,6 +51,9 @@ public final class GraphRenderer {
     private static final double BUTTON = 18;
     /** Below this many pixels a control would be too small to hit, so it gets a larger target. */
     private static final double MIN_TARGET = 14;
+
+    /** Inter, as in the screens, when it is installed; otherwise the system font. */
+    private String fontFamily;
 
     private static final double HANDLE_HIT_RADIUS = 12;
     /** The line stops this fraction of the head length before the tip, just inside the head. */
@@ -707,7 +710,7 @@ public final class GraphRenderer {
     private void drawBody(GraphicsContext g, CardData card, double x, double y, double w, double h, double e,
                           boolean selected, boolean bordered) {
         double corner = Math.max(3, 16 * e);
-        double strip = Math.max(2, 8 * e);
+        double strip = Math.max(2, 4 * e);
         // The stripe wraps down the top corners: the body is a rounded card laid over a colored one.
         g.setFill(card.stateColor());
         g.fillRoundRect(x, y, w, strip + 2 * corner, corner, corner);
@@ -877,9 +880,16 @@ public final class GraphRenderer {
         g.fillText(output, x, y);
     }
 
+    private String family() {
+        if (fontFamily == null) {
+            fontFamily = Font.getFamilies().contains("Inter") ? "Inter" : "Segoe UI";
+        }
+        return fontFamily;
+    }
+
     private Font fontFor(double size, boolean bold) {
         int key = (int) Math.round(size * 2);
         return (bold ? boldFonts : fonts).computeIfAbsent(key, k -> Font.font(
-                "Segoe UI", bold ? FontWeight.SEMI_BOLD : FontWeight.NORMAL, k / 2.0));
+                family(), bold ? (family().equals("Inter") ? FontWeight.SEMI_BOLD : FontWeight.BOLD) : FontWeight.NORMAL, k / 2.0));
     }
 }

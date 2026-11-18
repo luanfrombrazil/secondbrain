@@ -13,8 +13,8 @@ public interface CalendarSource {
     record TrackCalendar(String id, String name, Color color, boolean visible) {
     }
 
-    /** A card of the open level with no date yet, listed at the side to be dragged to a day. */
-    record Undated(String id, String title, Color color) {
+    /** A card of the open level with no date yet, listed at the side to be dragged to a day; the color is its state. */
+    record Undated(String id, String title, Color color, String typeName) {
     }
 
     /** The entries of the visible tracks that fall in the period, both days included. */
