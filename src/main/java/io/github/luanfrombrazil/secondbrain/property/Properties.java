@@ -12,7 +12,8 @@ public final class Properties {
             TasksProperty.KIND, TasksProperty::fromData,
             ProgressProperty.KIND, data -> new ProgressProperty(),
             TextProperty.KIND, TextProperty::fromData,
-            SelectionProperty.KIND, SelectionProperty::fromData);
+            SelectionProperty.KIND, SelectionProperty::fromData,
+            DateProperty.KIND, DateProperty::fromData);
 
     private Properties() {
     }

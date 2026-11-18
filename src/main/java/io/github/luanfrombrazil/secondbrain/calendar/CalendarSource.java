@@ -1,0 +1,40 @@
+package io.github.luanfrombrazil.secondbrain.calendar;
+
+import javafx.scene.paint.Color;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+/** What the calendar shows and what the user does on it; the calendar never sees the model's Card. */
+public interface CalendarSource {
+
+    /** One calendar per track, as the Google "Meus calendários" (5.7). */
+    record TrackCalendar(String id, String name, Color color, boolean visible) {
+    }
+
+    /** A card of the open level with no date yet, listed at the side to be dragged to a day. */
+    record Undated(String id, String title, Color color) {
+    }
+
+    /** The entries of the visible tracks that fall in the period, both days included. */
+    List<CalendarEntry> entries(LocalDate from, LocalDate to);
+
+    List<TrackCalendar> tracks();
+
+    List<Undated> undated();
+
+    void trackShown(String trackId, boolean shown);
+
+    /** A date dragged from the day its occurrence starts to another; the name and the time stay. */
+    void moveDate(String cardId, String dateUid, LocalDate from, LocalDate to);
+
+    /** A date dropped on an hour of the week, or on the all-day band with a null time. */
+    void setDateTime(String cardId, String dateUid, LocalTime time);
+
+    /** A card without dates dropped on a day: it gets its first date there. */
+    void addDate(String cardId, LocalDate day, LocalTime time);
+
+    /** A double click on a date. */
+    void openCard(String cardId);
+}

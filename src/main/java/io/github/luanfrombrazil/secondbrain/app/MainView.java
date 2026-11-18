@@ -25,6 +25,9 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import io.github.luanfrombrazil.secondbrain.kanban.KanbanEditor;
+import io.github.luanfrombrazil.secondbrain.calendar.CalendarEntry;
+import io.github.luanfrombrazil.secondbrain.calendar.CalendarSource;
+import io.github.luanfrombrazil.secondbrain.calendar.CalendarView;
 import io.github.luanfrombrazil.secondbrain.kanban.KanbanView;
 import javafx.scene.control.Label;
 import javafx.scene.Scene;
@@ -55,7 +58,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /** The main screen: explorer on the left, the graph of the open level in the middle. */
-final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
+final class MainView extends BorderPane implements GraphEditor, KanbanEditor, CalendarSource {
 
     private static final KeyCombination UNDO = new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN);
     private static final KeyCombination REDO = new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN);
@@ -121,6 +124,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
     private final ToggleButton descending = new ToggleButton("↓");
     private final ToggleButton graphTab = new ToggleButton("Grafo");
     private final ToggleButton kanbanTab = new ToggleButton("Kanban");
+    private final ToggleButton calendarTab = new ToggleButton("Calendário");
+
+    // The calendar shows the dates of every track; each track can be hidden, as in "Meus calendários".
+    private static final String CALENDAR_HIDDEN = "calendarHiddenTracks";
+    private static final String CALENDAR_MODE = "calendarMode";
+    private final CalendarView calendarView = new CalendarView();
+    private final java.util.Set<String> hiddenCalendars = new java.util.HashSet<>();
     private final HBox graphTools = new HBox(8);
     private final HBox kanbanTools = new HBox(8);
     /** Set while the board's controls are filled in by code, so they do not count as the user's choice. */
@@ -143,8 +153,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
                 }
             });
         }
+        if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
+            hidden.forEach(id -> hiddenCalendars.add(String.valueOf(id)));
+        }
+        if ("WEEK".equals(saved.get(CALENDAR_MODE))) {
+            calendarView.setMode(CalendarView.Mode.WEEK);
+        }
         graphView.setEditor(this);
         kanbanView.setEditor(this);
+        calendarView.setSource(this);
+        calendarView.setOnModeChange(this::saveSettings);
         overlay.setPickOnBounds(false);
 
         setTop(topBar());
@@ -187,17 +205,35 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
 
     /** Shows the board or the graph of the open level, as the tabs do. */
     void showKanban(boolean shown) {
-        (shown ? kanbanTab : graphTab).setSelected(true);
-        graphTools.setVisible(!shown);
-        graphTools.setManaged(!shown);
-        kanbanTools.setVisible(shown);
-        kanbanTools.setManaged(shown);
+        showTab(shown ? kanbanTab : graphTab);
+    }
+
+    void showCalendar() {
+        showTab(calendarTab);
+    }
+
+    CalendarView calendarView() {
+        return calendarView;
+    }
+
+    private void showTab(ToggleButton tab) {
+        tab.setSelected(true);
+        graphTools.setVisible(tab == graphTab);
+        graphTools.setManaged(tab == graphTab);
+        kanbanTools.setVisible(tab == kanbanTab);
+        kanbanTools.setManaged(tab == kanbanTab);
+        if (tab == calendarTab) {
+            calendarView.refresh();
+        }
         if (noteEditor == null) {
             setCenter(viewArea());
         }
     }
 
     private javafx.scene.Node viewArea() {
+        if (calendarTab.isSelected()) {
+            return calendarView;
+        }
         return kanbanTab.isSelected() ? kanbanView : graphArea;
     }
 
@@ -205,16 +241,17 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
         ToggleGroup group = new ToggleGroup();
         graphTab.setToggleGroup(group);
         kanbanTab.setToggleGroup(group);
+        calendarTab.setToggleGroup(group);
         graphTab.setSelected(true);
         // A tab cannot be unselected by clicking it again: one view is always showing.
         group.selectedToggleProperty().addListener((o, before, now) -> {
             if (now == null) {
                 before.setSelected(true);
             } else {
-                showKanban(now == kanbanTab);
+                showTab((ToggleButton) now);
             }
         });
-        HBox tabs = new HBox(2, graphTab, kanbanTab);
+        HBox tabs = new HBox(2, graphTab, kanbanTab, calendarTab);
         tabs.getStyleClass().add("view-tabs");
         return tabs;
     }
@@ -466,6 +503,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
         graphView.setGhosts(ghosts());
         fillKanbanTools();
         showBoard();
+        if (calendarTab.isSelected()) {
+            calendarView.refresh();
+        }
         rebuildPath();
         // Later, and only if needed: this may run while the explorer is changing its selection.
         javafx.application.Platform.runLater(this::rebuildExplorerIfLevelChanged);
@@ -658,12 +698,131 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
         return editor.level().stream().filter(c -> c.id().equals(id)).findFirst();
     }
 
-    /** Double click: opens the card's editor. */
+    // The calendar: the dates of every track, edited through the editor of the card's own track.
+
+    /** Where a card of any track lives. */
+    private record Located(Track track, Card card, Card parent) {
+    }
+
+    private java.util.Optional<Located> locate(String cardId) {
+        for (Track track : vault.tracks()) {
+            Located found = locate(track, null, track.cards(), cardId);
+            if (found != null) {
+                return java.util.Optional.of(found);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    private static Located locate(Track track, Card parent, List<Card> cards, String cardId) {
+        for (Card card : cards) {
+            if (card.id().equals(cardId)) {
+                return new Located(track, card, parent);
+            }
+            Located inner = locate(track, card, card.innerCards(), cardId);
+            if (inner != null) {
+                return inner;
+            }
+        }
+        return null;
+    }
+
+    private LevelEditor editorFor(Track track) throws IOException {
+        LevelEditor found = editors.get(track);
+        if (found == null) {
+            found = new LevelEditor(vault, track);
+            editors.put(track, found);
+        }
+        return found;
+    }
+
+    private java.util.Optional<io.github.luanfrombrazil.secondbrain.property.DateProperty> dateOf(Card card, String uid) {
+        return card.properties().stream()
+                .filter(p -> p instanceof io.github.luanfrombrazil.secondbrain.property.DateProperty d && d.uid().equals(uid))
+                .map(p -> (io.github.luanfrombrazil.secondbrain.property.DateProperty) p).findFirst();
+    }
+
+    @Override
+    public List<CalendarEntry> entries(java.time.LocalDate from, java.time.LocalDate to) {
+        return CalendarBridge.entries(vault.tracks(), hiddenCalendars, from, to);
+    }
+
+    @Override
+    public List<CalendarSource.TrackCalendar> tracks() {
+        return CalendarBridge.tracks(vault.tracks(), hiddenCalendars);
+    }
+
+    @Override
+    public List<CalendarSource.Undated> undated() {
+        return editor == null ? List.of() : CalendarBridge.undated(editor.track(), editor.level());
+    }
+
+    @Override
+    public void trackShown(String trackId, boolean shown) {
+        if (shown) {
+            hiddenCalendars.remove(trackId);
+        } else {
+            hiddenCalendars.add(trackId);
+        }
+        saveSettings();
+        calendarView.refresh();
+    }
+
+    /** Moves the whole date, or the whole series of a repeating one, by the days dragged. */
+    @Override
+    public void moveDate(String cardId, String dateUid, java.time.LocalDate from, java.time.LocalDate to) {
+        locate(cardId).ifPresent(found -> dateOf(found.card(), dateUid).ifPresent(date -> attempt(() -> {
+            long days = java.time.temporal.ChronoUnit.DAYS.between(from, to);
+            editorFor(found.track()).updateDate(found.card(), date.movedTo(date.day().plusDays(days)));
+            afterEdit();
+        })));
+    }
+
+    @Override
+    public void setDateTime(String cardId, String dateUid, java.time.LocalTime time) {
+        locate(cardId).ifPresent(found -> dateOf(found.card(), dateUid)
+                .filter(date -> !java.util.Objects.equals(date.time(), time))
+                .ifPresent(date -> attempt(() -> {
+                    editorFor(found.track()).updateDate(found.card(), date.withTime(time));
+                    afterEdit();
+                })));
+    }
+
+    @Override
+    public void addDate(String cardId, java.time.LocalDate day, java.time.LocalTime time) {
+        Card card = cardIn(cardId);
+        if (card == null) {
+            return;
+        }
+        attempt(() -> {
+            editor.addDate(card, time == null
+                    ? io.github.luanfrombrazil.secondbrain.property.DateProperty.onDay("Data", day)
+                    : io.github.luanfrombrazil.secondbrain.property.DateProperty.at("Data", day, time));
+            afterEdit();
+        });
+    }
+
+    /** Double click: opens the card's editor; a card of another level or track is opened where it lives. */
     @Override
     public void openCard(String id) {
         if (vault.elements().containsKey(id)) {
             elementClicked(id);
             return;
+        }
+        if (cardIn(id) == null) {
+            java.util.Optional<Located> found = locate(id);
+            if (found.isEmpty()) {
+                return;
+            }
+            attempt(() -> {
+                if (editor == null || editor.track() != found.get().track()) {
+                    openTrack(found.get().track());
+                }
+                if (editor.parent() != found.get().parent()) {
+                    editor.open(found.get().parent());
+                    showLevel(true);
+                }
+            });
         }
         editor.level().stream().filter(c -> c.id().equals(id)).findFirst().ifPresent(card -> {
             cardEditor = new CardEditorPane(editor, card, new CardEditorPane.Host() {
@@ -989,6 +1148,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor {
             settings.put(SHOW_INNER_CARDS, showInnerCards);
             settings.put(FILE_DROP, fileDrop.name());
             settings.put(KANBAN, new HashMap<>(kanbanChoices));
+            settings.put(CALENDAR_HIDDEN, new ArrayList<>(hiddenCalendars));
+            settings.put(CALENDAR_MODE, calendarView.mode().name());
             vault.saveSettings(settings);
         });
     }

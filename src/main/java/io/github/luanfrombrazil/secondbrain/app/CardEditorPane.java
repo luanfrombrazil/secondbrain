@@ -16,6 +16,8 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import io.github.luanfrombrazil.secondbrain.property.DateProperty;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -104,6 +106,7 @@ final class CardEditorPane extends ScrollPane {
 
         stateSection(track);
         typeSection(track);
+        datesSection();
         tasksSection();
         selectionsSection(track);
         textsSection();
@@ -132,6 +135,74 @@ final class CardEditorPane extends ScrollPane {
             CardType type = editor.createType(name);
             editor.setType(card, type.id());
         })));
+    }
+
+    /** The repetitions the editor offers; any other RRULE written by hand is kept as it is. */
+    private static final List<Choice> REPEATS = List.of(new Choice(null, "Não repete"),
+            new Choice("FREQ=DAILY", "Todo dia"), new Choice("FREQ=WEEKLY", "Toda semana"),
+            new Choice("FREQ=MONTHLY", "Todo mês"), new Choice("FREQ=YEARLY", "Todo ano"));
+
+    /** Each date has a name, a day and an optional time (5.8); an empty time is a whole day. */
+    private void datesSection() {
+        title("Datas");
+        for (Property property : List.copyOf(card.properties())) {
+            if (!(property instanceof DateProperty date)) {
+                continue;
+            }
+            TextField name = new TextField(date.name());
+            name.setPromptText("Nome (prova, entrega...)");
+            commitOnEnterOrLeave(name, text -> {
+                if (!text.strip().equals(date.name())) {
+                    apply(() -> editor.updateDate(card, date.withName(text.strip())));
+                }
+            });
+            box.getChildren().add(rowWithRemove(name, () -> apply(() -> editor.removeDate(card, date.uid()))));
+
+            DatePicker day = new DatePicker(date.day());
+            day.setPrefWidth(140);
+            day.setOnAction(e -> {
+                if (day.getValue() != null && !day.getValue().equals(date.day())) {
+                    apply(() -> editor.updateDate(card, date.movedTo(day.getValue())));
+                }
+            });
+            TextField time = new TextField(date.time() == null ? "" : date.time().toString());
+            time.setPromptText("hh:mm");
+            time.setPrefWidth(70);
+            commitOnEnterOrLeave(time, text -> {
+                java.time.LocalTime parsed = parseTime(text);
+                if (text.isBlank() ? date.time() != null : parsed != null && !parsed.equals(date.time())) {
+                    apply(() -> editor.updateDate(card, date.withTime(text.isBlank() ? null : parsed)));
+                }
+            });
+            List<Choice> repeats = new java.util.ArrayList<>(REPEATS);
+            if (date.recurrence() != null && repeats.stream().noneMatch(c -> date.recurrence().equals(c.id()))) {
+                repeats.add(new Choice(date.recurrence(), date.recurrence()));
+            }
+            ComboBox<Choice> repeat = combo(repeats, date.recurrence(),
+                    rule -> apply(() -> editor.updateDate(card, date.withRecurrence(rule))));
+            HBox when = new HBox(6, day, time, repeat);
+            when.setAlignment(Pos.CENTER_LEFT);
+            box.getChildren().add(when);
+        }
+        Button add = new Button("+ Adicionar data");
+        add.setOnAction(e -> apply(() -> editor.addDate(card, DateProperty.onDay("Data", java.time.LocalDate.now()))));
+        box.getChildren().add(add);
+    }
+
+    /** "14:00", "14h", "9:30" or "9"; null when it is not a time. */
+    static java.time.LocalTime parseTime(String text) {
+        String clean = text.strip().toLowerCase(java.util.Locale.ROOT).replace('h', ':');
+        if (clean.endsWith(":")) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        try {
+            String[] parts = clean.split(":");
+            int hour = Integer.parseInt(parts[0]);
+            int minute = parts.length > 1 && !parts[1].isEmpty() ? Integer.parseInt(parts[1]) : 0;
+            return java.time.LocalTime.of(hour, minute);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     private void tasksSection() {

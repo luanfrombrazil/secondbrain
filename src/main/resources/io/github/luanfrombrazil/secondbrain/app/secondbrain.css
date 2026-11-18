@@ -165,3 +165,98 @@
     -fx-background-color: #2f323a;
     -fx-text-fill: #e6e7ea;
 }
+
+/* Calendar */
+.calendar {
+    -fx-background-color: #17181c;
+}
+
+.calendar-header {
+    -fx-background-color: #1e2025;
+    -fx-border-color: #32353c;
+    -fx-border-width: 0 0 1 0;
+}
+
+.calendar-period {
+    -fx-text-fill: #e6e7ea;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 0 8;
+}
+
+.calendar-side {
+    -fx-background-color: #1e2025;
+    -fx-border-color: #32353c;
+    -fx-border-width: 0 1 0 0;
+}
+
+.calendar-side .check-box {
+    -fx-text-fill: #e6e7ea;
+}
+
+.calendar-undated {
+    -fx-text-fill: #e6e7ea;
+    -fx-background-color: #2a2c33;
+    -fx-background-radius: 6;
+    -fx-padding: 5 8 5 8;
+    -fx-cursor: hand;
+}
+
+.calendar-weekday {
+    -fx-text-fill: #a4a8b1;
+    -fx-padding: 6 8 6 8;
+}
+
+.calendar-weekday.today {
+    -fx-text-fill: #5b8def;
+    -fx-font-weight: bold;
+}
+
+.calendar-day {
+    -fx-border-color: #2c2f36;
+    -fx-border-width: 0 1 1 0;
+    -fx-background-color: #1b1c20;
+}
+
+.calendar-day.outside {
+    -fx-background-color: #151619;
+    -fx-opacity: 0.6;
+}
+
+.calendar-day.drop-target,
+.calendar-hour.drop-target {
+    -fx-background-color: #243049;
+}
+
+.calendar-hour {
+    -fx-border-color: #26282e;
+    -fx-border-width: 0 1 1 0;
+}
+
+.calendar-day-number {
+    -fx-text-fill: #c9ccd3;
+    -fx-padding: 0 0 2 2;
+}
+
+.calendar-day-number.today {
+    -fx-background-color: #5b8def;
+    -fx-text-fill: #ffffff;
+    -fx-background-radius: 10;
+    -fx-padding: 0 6 0 6;
+}
+
+.calendar-entry {
+    -fx-text-fill: #ecedf0;
+    -fx-font-size: 11px;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 2 5 2 5;
+    -fx-cursor: hand;
+}
+
+.calendar-scroll,
+.calendar-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background: #17181c;
+}

@@ -326,6 +326,23 @@ public final class LevelEditor {
         editCard(card, c -> c.properties().add(new TextProperty(name, value)), false);
     }
 
+    /** A new date on the card, such as one dropped on a day of the calendar. */
+    public void addDate(Card card, io.github.luanfrombrazil.secondbrain.property.DateProperty date) throws IOException {
+        editCard(card, c -> c.properties().add(date), false);
+    }
+
+    /** Replaces the card's date that has the same uid: a new name, day or time. */
+    public void updateDate(Card card, io.github.luanfrombrazil.secondbrain.property.DateProperty date) throws IOException {
+        editCard(card, c -> c.properties().replaceAll(p ->
+                p instanceof io.github.luanfrombrazil.secondbrain.property.DateProperty d && d.uid().equals(date.uid())
+                        ? date : p), false);
+    }
+
+    public void removeDate(Card card, String uid) throws IOException {
+        editCard(card, c -> c.properties().removeIf(p ->
+                p instanceof io.github.luanfrombrazil.secondbrain.property.DateProperty d && d.uid().equals(uid)), false);
+    }
+
     public void removeProperty(Card card, Property property) throws IOException {
         int index = card.properties().indexOf(property);
         editCard(card, c -> c.properties().remove(index), false);

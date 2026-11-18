@@ -48,6 +48,16 @@ class MainViewScreenshotTest {
             setup.setTaskDone(first, 0, true);
             setup.addText(first, "Professor", "Ana Souza");
             setup.setProgressShown(first, true);
+            java.time.LocalDate today = java.time.LocalDate.now();
+            var exam = io.github.luanfrombrazil.secondbrain.property.DateProperty.onDay("Prova", today.plusDays(3));
+            setup.addDate(second, exam);
+            setup.addDate(first, io.github.luanfrombrazil.secondbrain.property.DateProperty
+                    .at("Aula", today, java.time.LocalTime.of(10, 0)).withRecurrence("FREQ=WEEKLY"));
+            Track languages = vault.createTrack("Idiomas");
+            LevelEditor other = new LevelEditor(vault, languages);
+            Card french = other.createCard("Francês", null);
+            other.addDate(french, io.github.luanfrombrazil.secondbrain.property.DateProperty
+                    .at("Conversação", today.plusDays(1), java.time.LocalTime.of(19, 0)));
             Files.writeString(vault.notePath(first), io.github.luanfrombrazil.secondbrain.note.NoteDocument.compose(
                     track.preamble(), first.title(), "\\begin{document}\n\\section{Limites}\n\\section{Derivadas}\n\\end{document}"));
 
@@ -108,6 +118,26 @@ class MainViewScreenshotTest {
                     }
                     // Without a window there is no pulse, and the scroll pane would show its old cached picture.
                     write(view.kanbanView().getContent().snapshot(null, null), folder.resolve("kanban-moved.png"));
+
+                    // The calendar: the dates of both tracks; a drag moves the exam one day later.
+                    view.showCalendar();
+                    view.applyCss();
+                    view.layout();
+                    write(scene.snapshot(null), folder.resolve("calendar-month.png"));
+                    view.moveDate(second.id(), exam.uid(), today.plusDays(3), today.plusDays(4));
+                    boolean moved = view.entries(today, today.plusDays(10)).stream()
+                            .anyMatch(e -> e.dateUid().equals(exam.uid()) && e.day().equals(today.plusDays(4)));
+                    if (!moved) {
+                        throw new AssertionError("The drag did not move the exam to the next day");
+                    }
+                    if (view.entries(today, today.plusDays(10)).stream().noneMatch(e -> e.label().equals("Conversação · Francês"))) {
+                        throw new AssertionError("The other track's date is missing");
+                    }
+                    view.calendarView().setMode(io.github.luanfrombrazil.secondbrain.calendar.CalendarView.Mode.WEEK);
+                    view.applyCss();
+                    view.layout();
+                    write(scene.snapshot(null), folder.resolve("calendar-week.png"));
+                    view.calendarView().setMode(io.github.luanfrombrazil.secondbrain.calendar.CalendarView.Mode.MONTH);
                     view.showKanban(false);
                     @SuppressWarnings({"rawtypes", "unchecked"}) javafx.scene.control.TreeView tree = (javafx.scene.control.TreeView) view.explorer();
                     tree.getSelectionModel().select(((javafx.scene.control.TreeItem) tree.getRoot().getChildren().getFirst()).getChildren().getFirst());
