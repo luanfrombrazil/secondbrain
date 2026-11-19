@@ -828,3 +828,10 @@
 .tex-code .lineno {
     -fx-padding: 0 12 0 12;
 }
+
+/* The tree fills its space with empty rows: they must not light up under the mouse. */
+.tree-cell:empty,
+.tree-cell:empty:hover,
+.tree-cell:empty:selected {
+    -fx-background-color: transparent;
+}

@@ -114,6 +114,13 @@ public final class GraphRenderer {
                 continue;
             }
             if (t.levelTransition < 1) {
+                // Both levels draw the same card: it stays solid and only what is inside fades.
+                if (!card.isFile() && t.level != ZoomLevel.FARTHEST && t.previousLevel != ZoomLevel.FARTHEST) {
+                    double e = c.scale();
+                    double w = Node.WIDTH * e;
+                    double h = Node.HEIGHT * e;
+                    drawBody(g, card, c.screenX(v.x) - w / 2, c.screenY(v.y) - h / 2, w, h, e, false, false);
+                }
                 g.setGlobalAlpha(1 - t.levelTransition);
                 drawCard(t, g, c, card, v, t.previousLevel);
                 g.setGlobalAlpha(t.levelTransition);
@@ -707,15 +714,60 @@ public final class GraphRenderer {
     }
 
     /** The card's shape: the state stripe, the body, the border and the error marks. */
+    private static final int ARC_STEPS = 6;
+    private final double[] bandX = new double[2 * ARC_STEPS + 6];
+    private final double[] bandY = new double[2 * ARC_STEPS + 6];
+
+    /**
+     * The top band of a rounded card, of the given height, following the rounded corners.
+     * Drawn as a polygon so no clip is needed, which would slow down a graph with many cards.
+     */
+    private void fillTopBand(GraphicsContext g, double x, double y, double w, double height, double radius) {
+        double bottom = y + height;
+        int n = 0;
+        // Left corner, from the band's bottom edge up to the top, then the right corner down again.
+        bandX[n] = x + cornerInset(radius, height);
+        bandY[n++] = bottom;
+        for (int i = 0; i <= ARC_STEPS; i++) {
+            double angle = Math.PI + Math.PI / 2 * i / ARC_STEPS;
+            double py = y + radius + radius * Math.sin(angle);
+            if (py <= bottom) {
+                bandX[n] = x + radius + radius * Math.cos(angle);
+                bandY[n++] = py;
+            }
+        }
+        for (int i = 0; i <= ARC_STEPS; i++) {
+            double angle = -Math.PI / 2 + Math.PI / 2 * i / ARC_STEPS;
+            double py = y + radius + radius * Math.sin(angle);
+            if (py <= bottom) {
+                bandX[n] = x + w - radius + radius * Math.cos(angle);
+                bandY[n++] = py;
+            }
+        }
+        bandX[n] = x + w - cornerInset(radius, height);
+        bandY[n++] = bottom;
+        g.fillPolygon(bandX, bandY, n);
+    }
+
+    /** How far in from the side the rounded corner is, at that height below the top. */
+    private static double cornerInset(double radius, double height) {
+        if (height >= radius) {
+            return 0;
+        }
+        double up = radius - height;
+        return radius - Math.sqrt(radius * radius - up * up);
+    }
+
     private void drawBody(GraphicsContext g, CardData card, double x, double y, double w, double h, double e,
                           boolean selected, boolean bordered) {
         double corner = Math.max(3, 16 * e);
         double strip = Math.max(2, 4 * e);
-        // The stripe wraps down the top corners: the body is a rounded card laid over a colored one.
-        g.setFill(card.stateColor());
-        g.fillRoundRect(x, y, w, strip + 2 * corner, corner, corner);
+        // The body first, then only the band of the stripe over it. Laying the body over a colored
+        // card would show the color through the body while the card fades between zoom levels.
         g.setFill(COLOR_CARD);
-        g.fillRoundRect(x, y + strip, w, h - strip, corner, corner);
+        g.fillRoundRect(x, y, w, h, corner, corner);
+        g.setFill(card.stateColor());
+        fillTopBand(g, x, y, w, strip, corner / 2);
 
         if (selected || bordered) {
             g.setStroke(selected ? COLOR_SELECTION : COLOR_BORDER);

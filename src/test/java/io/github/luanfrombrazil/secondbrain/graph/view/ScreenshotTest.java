@@ -67,6 +67,7 @@ class ScreenshotTest {
         capture(folder, new DependencyLayout(), 10, 1.0, "zoom-near");
         dragFromHandleCreatesConnection();
         captureLinkedElements(folder);
+        captureLevelTransition(folder);
         benchmark();
     }
 
@@ -124,6 +125,26 @@ class ScreenshotTest {
         }
         view.drawNow();
         ImageIO.write(toBuffered(view.canvas().snapshot(null, null)), "png", folder.resolve("linked-elements.png").toFile());
+    }
+
+    /** Halfway between the near and the medium level, both drawings of each card show at half strength. */
+    private void captureLevelTransition(Path folder) throws IOException {
+        GraphView view = new GraphView(new ViewParameters(), new DependencyLayout());
+        view.stopAnimation();
+        new Scene(view, WIDTH, HEIGHT);
+        view.resize(WIDTH, HEIGHT);
+        view.layout();
+        Samples.Sample sample = Samples.generate(6);
+        view.show(sample.graph(), sample.cards(), sample.pointNotes());
+        view.settle();
+        view.camera().zoomAtCursor(WIDTH / 2.0, HEIGHT / 2.0, 0.9 / view.camera().scale());
+        view.settle();
+        view.previousLevel = io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel.NEAR;
+        view.level = io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel.MEDIUM;
+        view.levelTransition = 0.5;
+        view.drawNow();
+        ImageIO.write(toBuffered(view.canvas().snapshot(null, null)), "png", folder.resolve("level-transition.png").toFile());
+        view.levelTransition = 1;
     }
 
     private void dragFromHandleCreatesConnection() {
