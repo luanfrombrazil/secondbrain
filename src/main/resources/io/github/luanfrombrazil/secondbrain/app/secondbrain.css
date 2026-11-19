@@ -908,3 +908,25 @@
     -fx-border-width: 0 0 1 0;
     -fx-padding: 6 10 6 12;
 }
+
+/* Views as a browser's tabs: the × shows under the mouse. */
+.view-tab {
+    -fx-background-radius: 6;
+}
+
+.view-tab:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.view-tab .tab-close {
+    -fx-opacity: 0;
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 20;
+    -fx-padding: 4;
+}
+
+.view-tab:hover .tab-close {
+    -fx-opacity: 1;
+}

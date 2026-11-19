@@ -78,6 +78,11 @@ class MainViewScreenshotTest {
                     view.graphView().drawNow();
                     write(scene.snapshot(null), folder.resolve("main-view.png"));
 
+                    view.setViewHidden("calendar", true);
+                    if (view.visibleViews().contains("calendar")) {
+                        throw new AssertionError("The x did not hide the calendar tab");
+                    }
+                    view.setViewHidden("calendar", false);
                     int cardsBefore = track.cards().size();
                     view.createCardAt(0, 0, 300, 300);
                     javafx.event.Event.fireEvent(view.graphView().canvas(), new javafx.scene.input.MouseEvent(

@@ -154,6 +154,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             });
         }
+        if (saved.get(HIDDEN_VIEWS) instanceof List<?> views) {
+            views.forEach(view -> hiddenViews.add(String.valueOf(view)));
+        }
         if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
             hidden.forEach(id -> hiddenCalendars.add(String.valueOf(id)));
         }
@@ -269,10 +272,85 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 showTab((ToggleButton) now);
             }
         });
-        HBox tabs = new HBox(2, graphTab, kanbanTab, calendarTab);
-        tabs.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        tabs.getStyleClass().add("view-tabs");
+        tabsBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        tabsBox.getStyleClass().add("view-tabs");
+        rebuildTabs();
+        // The graph opens first, unless it was taken out of the bar.
+        if (hiddenViews.contains("graph")) {
+            allTabs().entrySet().stream().filter(t -> !hiddenViews.contains(t.getKey())).findFirst()
+                    .ifPresent(t -> t.getValue().setSelected(true));
+        }
+        return tabsBox;
+    }
+
+    // The views work like a browser's tabs: an × hides one from the bar, and the + after the
+    // last one shows or hides them. Hiding only cleans the bar; nothing of the view is lost.
+    private static final String HIDDEN_VIEWS = "hiddenViews";
+    private final HBox tabsBox = new HBox(2);
+    private final java.util.Set<String> hiddenViews = new java.util.LinkedHashSet<>();
+
+    private java.util.LinkedHashMap<String, ToggleButton> allTabs() {
+        java.util.LinkedHashMap<String, ToggleButton> tabs = new java.util.LinkedHashMap<>();
+        tabs.put("graph", graphTab);
+        tabs.put("kanban", kanbanTab);
+        tabs.put("calendar", calendarTab);
         return tabs;
+    }
+
+    private void rebuildTabs() {
+        tabsBox.getChildren().clear();
+        for (var tab : allTabs().entrySet()) {
+            if (hiddenViews.contains(tab.getKey())) {
+                continue;
+            }
+            Button close = new Button();
+            close.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("close", 11));
+            close.getStyleClass().addAll("icon-button", "tab-close");
+            close.setTooltip(new javafx.scene.control.Tooltip("Tirar " + tab.getValue().getText() + " da barra"));
+            close.setOnAction(e -> setViewHidden(tab.getKey(), true));
+            HBox holder = new HBox(0, tab.getValue(), close);
+            holder.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            holder.getStyleClass().add("view-tab");
+            tabsBox.getChildren().add(holder);
+        }
+        Button add = iconButton("plus", "Mostrar ou esconder visualizações");
+        add.setOnAction(e -> {
+            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Visualizações na barra")));
+            for (var tab : allTabs().entrySet()) {
+                javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(tab.getValue().getText());
+                item.setSelected(!hiddenViews.contains(tab.getKey()));
+                item.setOnAction(a -> setViewHidden(tab.getKey(), !item.isSelected()));
+                items.add(item);
+            }
+            showMenu(add, items);
+        });
+        tabsBox.getChildren().add(add);
+    }
+
+    /** Hides a view from the bar or shows it again; the last one shown always stays. */
+    void setViewHidden(String view, boolean hidden) {
+        if (hidden && hiddenViews.size() >= allTabs().size() - 1) {
+            status.setText("Pelo menos uma visualização fica na barra.");
+            rebuildTabs();
+            return;
+        }
+        if (hidden) {
+            hiddenViews.add(view);
+        } else {
+            hiddenViews.remove(view);
+        }
+        ToggleButton tab = allTabs().get(view);
+        if (hidden && tab.isSelected()) {
+            allTabs().entrySet().stream().filter(t -> !hiddenViews.contains(t.getKey())).findFirst()
+                    .ifPresent(t -> showTab(t.getValue()));
+        }
+        rebuildTabs();
+        saveSettings();
+    }
+
+    /** For tests: the views shown in the bar. */
+    List<String> visibleViews() {
+        return allTabs().keySet().stream().filter(v -> !hiddenViews.contains(v)).toList();
     }
 
     private void kanbanTools() {
@@ -1636,6 +1714,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(KANBAN, new HashMap<>(kanbanChoices));
             settings.put(CALENDAR_HIDDEN, new ArrayList<>(hiddenCalendars));
             settings.put(CALENDAR_MODE, calendarView.mode().name());
+            settings.put(HIDDEN_VIEWS, new ArrayList<>(hiddenViews));
             vault.saveSettings(settings);
         });
     }
