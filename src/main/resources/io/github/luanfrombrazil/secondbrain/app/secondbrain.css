@@ -859,3 +859,9 @@
     -fx-padding: 12;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0, 0, 4);
 }
+
+.tree-cell.drop-target {
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 6;
+}

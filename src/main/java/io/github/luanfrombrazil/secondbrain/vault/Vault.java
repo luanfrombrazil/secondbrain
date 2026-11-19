@@ -408,6 +408,31 @@ public final class Vault implements AutoCloseable {
         return cacheFolder(card).resolve(name);
     }
 
+    /**
+     * Moves a card without an inner graph to the root of another track: the note goes to that
+     * track's folder, keeping its name when it is free.
+     *
+     * @param noteName the file name to use without ".tex", or null for the card's own
+     */
+    public void moveCard(Track from, Card parent, Card card, Track to, String noteName) throws IOException {
+        if (!card.innerCards().isEmpty()) {
+            throw new IOException("Card has an inner graph: " + card.id());
+        }
+        Path folder = root.resolve(to.folder());
+        Files.createDirectories(folder);
+        String wanted = noteName != null ? noteName : baseName(card);
+        String slug = Slug.unique(wanted, s -> Files.exists(folder.resolve(s + ".tex")));
+        Path target = folder.resolve(slug + ".tex");
+        Path note = root.resolve(card.notePath());
+        if (Files.exists(note)) {
+            Files.move(note, target);
+        }
+        level(from, parent).remove(card);
+        card.setNotePath(root.relativize(target).toString().replace('\\', '/'));
+        to.cards().add(card);
+        saveCard(to, card, null);
+    }
+
     /** Puts a deleted card back, with its note. */
     public void restoreCard(Track track, Card parent, Card card, byte[] noteContent) throws IOException {
         Path note = root.resolve(card.notePath());

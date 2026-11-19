@@ -39,6 +39,36 @@ class LevelEditorTest {
         vault.close();
     }
 
+    @Test
+    void aCardMovesToAnotherTrackRelinkingTheChainAndUndoBringsItBack() throws IOException {
+        Card first = editor.createCard("A", null);
+        Card middle = editor.createCard("B", null);
+        Card last = editor.createCard("C", null);
+        editor.connect(first.id(), middle.id());
+        editor.connect(middle.id(), last.id());
+        Track other = vault.createTrack("Outra");
+        Path oldNote = vault.notePath(middle);
+
+        assertTrue(editor.moveToTrack(null, middle, other));
+
+        assertTrue(other.cards().contains(middle));
+        assertFalse(editor.track().cards().contains(middle));
+        assertEquals(Set.of(first.id()), last.dependencies());
+        assertTrue(middle.dependencies().isEmpty());
+        assertTrue(Files.exists(vault.notePath(middle)));
+        assertTrue(vault.notePath(middle).startsWith(root.resolve(other.folder())));
+        assertTrue(other.option(state(middle)).isPresent());
+
+        assertTrue(editor.undo());
+
+        assertTrue(editor.track().cards().contains(middle));
+        assertFalse(other.cards().contains(middle));
+        assertEquals(Set.of(middle.id()), last.dependencies());
+        assertEquals(Set.of(first.id()), middle.dependencies());
+        assertEquals(oldNote, vault.notePath(middle));
+        assertTrue(Files.exists(oldNote));
+    }
+
     private static String state(Card card) {
         return card.property(StateProperty.class).orElseThrow().optionId();
     }

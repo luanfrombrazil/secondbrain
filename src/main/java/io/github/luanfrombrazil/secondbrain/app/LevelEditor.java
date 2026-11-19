@@ -255,6 +255,96 @@ public final class LevelEditor {
         return true;
     }
 
+    /**
+     * Moves a card of this track, from the given level, to the root of another track (2.4): its
+     * connections leave with it and the chain is relinked, its prerequisites passing to its
+     * dependents. The state keeps its category, and a type or selection the other track does not
+     * have is matched by name or left out. Undo puts everything back.
+     *
+     * @return false for a card with an inner graph, which cannot move yet
+     */
+    public boolean moveToTrack(Card owner, Card card, Track to) throws IOException {
+        if (!card.innerCards().isEmpty() || to == track) {
+            return false;
+        }
+        List<Card> from = owner == null ? track.cards() : owner.innerCards();
+        Map<Card, Set<String>> dependenciesBefore = new HashMap<>();
+        from.forEach(c -> dependenciesBefore.put(c, new java.util.LinkedHashSet<>(c.dependencies())));
+        String typeBefore = card.typeId();
+        // Kept as data, because the state property is changed in place when the card moves.
+        List<StoredProperty> propertiesBefore = new ArrayList<>();
+        card.properties().forEach(p -> propertiesBefore.add(new StoredProperty(p.kind(), p.toData())));
+        String noteBefore = Vault.baseName(card);
+        double[] fixedBefore = card.fixedPoint();
+        perform(new Edit(
+                () -> {
+                    Connections.removeKeepingChain(from, card);
+                    adoptTrackValues(card, to);
+                    card.setFixedPoint(null);
+                    vault.moveCard(track, owner, card, to, null);
+                    StateRules.reevaluate(to, null).forEach(change -> {
+                        try {
+                            vault.saveCards(to, List.of(change.card()));
+                        } catch (IOException e) {
+                            throw new java.io.UncheckedIOException(e);
+                        }
+                    });
+                    vault.saveCards(track, from);
+                },
+                () -> {
+                    vault.moveCard(to, null, card, track, noteBefore);
+                    // moveCard puts it at the root; an inner card goes back inside its owner.
+                    if (owner != null) {
+                        track.cards().remove(card);
+                        owner.innerCards().add(card);
+                    }
+                    card.setTypeId(typeBefore);
+                    card.properties().clear();
+                    propertiesBefore.forEach(p -> Properties.fromData(p.kind(), p.data()).ifPresent(card.properties()::add));
+                    card.setFixedPoint(fixedBefore);
+                    dependenciesBefore.forEach((c, deps) -> {
+                        c.dependencies().clear();
+                        c.dependencies().addAll(deps);
+                    });
+                    vault.saveCards(track, from);
+                },
+                snapshot(), null));
+        return true;
+    }
+
+    /** States by category, types and selections by name: what the other track calls the same thing. */
+    private void adoptTrackValues(Card card, Track to) {
+        card.property(StateProperty.class).ifPresent(state -> {
+            var category = track.option(state.optionId()).map(io.github.luanfrombrazil.secondbrain.track.StateOption::category);
+            var target = to.option(state.optionId()).or(() -> category.flatMap(to::firstOption));
+            if (target.isPresent()) {
+                state.setOptionId(target.get().id());
+            } else {
+                card.properties().remove(state);
+            }
+        });
+        if (card.typeId() != null && to.types().stream().noneMatch(t -> t.id().equals(card.typeId()))) {
+            String name = track.types().stream().filter(t -> t.id().equals(card.typeId()))
+                    .map(CardType::name).findFirst().orElse(null);
+            card.setTypeId(to.types().stream().filter(t -> t.name().equals(name)).map(CardType::id)
+                    .findFirst().orElse(null));
+        }
+        card.properties().replaceAll(property -> {
+            if (!(property instanceof SelectionProperty selection)) {
+                return property;
+            }
+            var mine = track.selections().stream().filter(s -> s.id().equals(selection.selectionId())).findFirst();
+            var theirs = mine.flatMap(m -> to.selections().stream().filter(s -> s.name().equals(m.name())).findFirst());
+            var optionName = mine.flatMap(m -> m.options().stream()
+                    .filter(o -> o.id().equals(selection.optionId())).map(Selection.Option::name).findFirst());
+            var option = theirs.flatMap(t -> optionName.flatMap(n -> t.options().stream()
+                    .filter(o -> o.name().equals(n)).findFirst()));
+            return theirs.isPresent() && option.isPresent()
+                    ? new SelectionProperty(theirs.get().id(), option.get().id()) : null;
+        });
+        card.properties().removeIf(Objects::isNull);
+    }
+
     /** The title renames the note too, and the links to it in the other notes are rewritten (D-49). */
     public void setTitle(Card card, String title) throws IOException {
         String oldTitle = card.title();

@@ -550,6 +550,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     setGraphic(empty || entry == null ? null : explorerRow(entry));
                 }
             };
+            dragBetweenTracks(cell);
             return cell;
         });
         // Writing is the center of the app: a double click on a card opens the card and its note together.
@@ -643,6 +644,73 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private javafx.scene.Node expandedExplorer;
     private boolean showsConnections = true;
     private boolean showsLinks = true;
+
+    private static final String MOVE_DRAG = "secondbrain-move:";
+
+    /** A card dragged in the explorer onto a row of another track moves to the root of that track. */
+    private void dragBetweenTracks(TreeCell<Entry> cell) {
+        cell.setOnDragDetected(e -> {
+            Entry entry = cell.getItem();
+            if (entry == null || entry.card() == null) {
+                return;
+            }
+            javafx.scene.input.Dragboard board = cell.startDragAndDrop(javafx.scene.input.TransferMode.MOVE);
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(MOVE_DRAG + entry.card().id());
+            board.setContent(content);
+            e.consume();
+        });
+        cell.setOnDragOver(e -> {
+            Track target = cell.getItem() == null ? null : cell.getItem().track();
+            String id = draggedCard(e.getDragboard());
+            if (target != null && id != null && locate(id).map(found -> found.track() != target).orElse(false)) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.MOVE);
+            }
+            e.consume();
+        });
+        cell.setOnDragEntered(e -> {
+            if (cell.getItem() != null && draggedCard(e.getDragboard()) != null) {
+                cell.getStyleClass().add("drop-target");
+            }
+        });
+        cell.setOnDragExited(e -> cell.getStyleClass().remove("drop-target"));
+        cell.setOnDragDropped(e -> {
+            String id = draggedCard(e.getDragboard());
+            boolean moved = id != null && cell.getItem() != null && moveCardToTrack(id, cell.getItem().track());
+            e.setDropCompleted(moved);
+            e.consume();
+        });
+    }
+
+    private static String draggedCard(javafx.scene.input.Dragboard board) {
+        return board.hasString() && board.getString().startsWith(MOVE_DRAG)
+                ? board.getString().substring(MOVE_DRAG.length()) : null;
+    }
+
+    /** Moves the card to the root of the track; Ctrl Z in the card's old track puts it back. */
+    boolean moveCardToTrack(String cardId, Track target) {
+        java.util.Optional<Located> found = locate(cardId);
+        if (found.isEmpty() || found.get().track() == target) {
+            return false;
+        }
+        boolean[] moved = {false};
+        attempt(() -> {
+            Located from = found.get();
+            if (cardEditor != null && cardEditor.card() == from.card()) {
+                closeNoteEditor();
+                closeCardEditor();
+            }
+            moved[0] = editorFor(from.track()).moveToTrack(from.parent(), from.card(), target);
+            if (moved[0]) {
+                afterEdit();
+                status.setText("“" + from.card().title() + "” foi para " + target.name()
+                        + ". Ctrl Z em " + from.track().name() + " desfaz.");
+            } else {
+                status.setText("Ainda não dá para mover um card com grafo interno.");
+            }
+        });
+        return moved[0];
+    }
 
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
     void createCardInTrack(Track track) {
