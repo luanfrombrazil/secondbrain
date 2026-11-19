@@ -167,6 +167,9 @@ class MainViewScreenshotTest {
                     if (languages.cards().size() != before + 1) {
                         throw new AssertionError("The + of the track did not create a card in it");
                     }
+                    if (!languages.cards().getLast().id().equals(view.graphView().selectedCard())) {
+                        throw new AssertionError("The new card is not selected in the graph");
+                    }
                     view.openCard(second.id());
                     view.showKanban(false);
                     view.selectionChanged(java.util.Set.of(second.id(), third.id()));

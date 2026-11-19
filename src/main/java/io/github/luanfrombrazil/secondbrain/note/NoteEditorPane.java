@@ -176,6 +176,91 @@ public final class NoteEditorPane extends BorderPane {
         }
     }
 
+    private HBox findBar;
+    private javafx.scene.control.TextField findField;
+    private final Label findCount = new Label();
+
+    /** Ctrl F while writing: a bar over the code that finds text in the note. */
+    public void showFind() {
+        if (findBar == null) {
+            findField = new javafx.scene.control.TextField();
+            findField.setPromptText("Buscar na nota");
+            findField.setPrefWidth(260);
+            findField.textProperty().addListener((o, before, now) -> findNext(false, true));
+            findField.setOnKeyPressed(e -> {
+                if (e.getCode() == KeyCode.ENTER) {
+                    findNext(e.isShiftDown(), false);
+                    e.consume();
+                } else if (e.getCode() == KeyCode.ESCAPE) {
+                    hideFind();
+                    e.consume();
+                }
+            });
+            findCount.getStyleClass().add("row-detail");
+            Button close = toolButton(Icons.icon("close", 12), "Fechar a busca (Esc)");
+            close.setOnAction(e -> hideFind());
+            findBar = new HBox(8, Icons.icon("search", 14), findField, findCount, close);
+            findBar.setAlignment(Pos.CENTER_LEFT);
+            findBar.getStyleClass().add("find-bar");
+        }
+        if (!editorColumn.getChildren().contains(findBar)) {
+            editorColumn.getChildren().add(2, findBar);
+        }
+        String selected = code.getSelectedText();
+        if (!selected.isEmpty() && !selected.contains("\n")) {
+            findField.setText(selected);
+        }
+        findField.requestFocus();
+        findField.selectAll();
+    }
+
+    private void hideFind() {
+        editorColumn.getChildren().remove(findBar);
+        code.requestFocus();
+    }
+
+    /**
+     * Selects the next match, ignoring case; Shift goes back. Typing searches again from the
+     * start of the current selection, so the match grows with the word.
+     */
+    private void findNext(boolean backwards, boolean fromSelection) {
+        String query = findField.getText();
+        if (query.isEmpty()) {
+            findCount.setText("");
+            return;
+        }
+        String text = code.getText().toLowerCase(java.util.Locale.ROOT);
+        String wanted = query.toLowerCase(java.util.Locale.ROOT);
+        int count = 0;
+        for (int i = text.indexOf(wanted); i >= 0; i = text.indexOf(wanted, i + 1)) {
+            count++;
+        }
+        if (count == 0) {
+            findCount.setText("nada encontrado");
+            return;
+        }
+        int from = fromSelection ? code.getSelection().getStart() : code.getSelection().getEnd();
+        int found;
+        if (backwards) {
+            found = text.lastIndexOf(wanted, Math.max(0, code.getSelection().getStart() - 1));
+            if (found < 0) {
+                found = text.lastIndexOf(wanted);
+            }
+        } else {
+            found = text.indexOf(wanted, from);
+            if (found < 0) {
+                found = text.indexOf(wanted);
+            }
+        }
+        code.selectRange(found, found + wanted.length());
+        code.requestFollowCaret();
+        int index = 0;
+        for (int i = text.indexOf(wanted); i >= 0 && i <= found; i = text.indexOf(wanted, i + 1)) {
+            index++;
+        }
+        findCount.setText(index + " de " + count);
+    }
+
     private static Button toolButton(javafx.scene.Node graphic, String tip) {
         Button button = new Button();
         button.setGraphic(graphic);

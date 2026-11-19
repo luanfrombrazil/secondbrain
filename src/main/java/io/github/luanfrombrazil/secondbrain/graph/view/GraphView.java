@@ -707,6 +707,22 @@ public final class GraphView extends Region {
         return expanded.contains(id);
     }
 
+    /** Expands the card and brings the camera up close to it, where the expanded card shows. */
+    public void showExpanded(String id) {
+        Visual visual = visuals.get(id);
+        if (visual == null) {
+            return;
+        }
+        expanded.add(id);
+        focusCard(id);
+        double nearScale = parameters.zoomThresholds[2] * 1.25;
+        if (camera.scale() < nearScale) {
+            camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, nearScale / camera.scale());
+        }
+        camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());
+        dirty = true;
+    }
+
     public void setExpanded(String id, boolean value) {
         if (value) {
             expanded.add(id);

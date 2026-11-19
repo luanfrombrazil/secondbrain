@@ -62,6 +62,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private static final KeyCombination UNDO = new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN);
     private static final KeyCombination REDO = new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN);
+    private static final KeyCombination FIND = new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
 
     /** A row of the explorer. */
     private record Entry(Track track, Card card, Card parent) {
@@ -437,7 +438,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 setValue(card, by, columnId);
             }
             afterEdit();
-            openCard(card.id());
+            showNewCard(card);
         });
     }
 
@@ -613,7 +614,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         searchField.setPromptText("Buscar");
         searchField.getStyleClass().add("search-field");
         searchField.textProperty().addListener((o, before, now) -> rebuildExplorer());
-        Label shortcut = new Label("Ctrl Space");
+        Label shortcut = new Label("Ctrl F");
         shortcut.getStyleClass().add("shortcut-hint");
         javafx.scene.Node searchIcon = io.github.luanfrombrazil.secondbrain.ui.Icons.icon("search", 14);
         StackPane search = new StackPane(searchField, searchIcon, shortcut);
@@ -722,6 +723,22 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return moved[0];
     }
 
+    /** The expand button of a row: the graph shows that card expanded, up close. */
+    void expandInGraph(Entry entry) {
+        showKanban(false);
+        reveal(entry);
+        graphView.showExpanded(entry.card().id());
+    }
+
+    /** A card just created: selected in the graph, with its title ready to be typed. */
+    private void showNewCard(Card card) {
+        graphView.focusCard(card.id());
+        openCard(card.id());
+        if (cardEditor != null) {
+            cardEditor.focusTitle();
+        }
+    }
+
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
     void createCardInTrack(Track track) {
         attempt(() -> {
@@ -734,7 +751,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
             Card card = editor.createCard("Novo card", null);
             afterEdit();
-            openCard(card.id());
+            showNewCard(card);
         });
     }
 
@@ -763,8 +780,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             add.setOnAction(e -> createCardInTrack(entry.track()));
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count, add);
         } else {
+            // Shown under the mouse: opens this card expanded in the graph, up close.
+            Button expand = iconButton("chevron-down", "Expandir no grafo");
+            expand.getStyleClass().add("row-expand");
+            expand.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            expand.setOnAction(e -> expandInGraph(entry));
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
-                    TrackGraphBridge.color(entry.track(), entry.card())), name);
+                    TrackGraphBridge.color(entry.track(), entry.card())), name, expand);
         }
         return row;
     }
@@ -948,7 +970,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             overlay.getChildren().clear();
             if (!text.isEmpty()) {
                 attempt(() -> {
-                    editor.createCard(text, new double[]{worldX, worldY});
+                    Card created = editor.createCard(text, new double[]{worldX, worldY});
+                    javafx.application.Platform.runLater(() -> graphView.focusCard(created.id()));
                     afterEdit();
                 });
             }
@@ -1459,6 +1482,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void onKey(KeyEvent event) {
+        if (FIND.match(event)) {
+            // Ctrl F: in the note, find in its text; anywhere else, search the cards in the explorer.
+            if (noteEditor != null && getCenter() == noteArea) {
+                noteEditor.showFind();
+            } else {
+                setExplorerCollapsed(false);
+                searchField.requestFocus();
+                searchField.selectAll();
+            }
+            event.consume();
+            return;
+        }
         if (event.getTarget() instanceof TextField || editor == null) {
             return;
         }

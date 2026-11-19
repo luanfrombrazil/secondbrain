@@ -97,6 +97,16 @@ final class CardEditorPane extends BorderPane {
     private final Host host;
     private final VBox box = new VBox();
     private final Region stripe = new Region();
+    private TextField titleField;
+
+    /** A card just created: the title is ready to be typed over. */
+    void focusTitle() {
+        javafx.application.Platform.runLater(() -> {
+            titleField.requestFocus();
+            titleField.selectAll();
+        });
+    }
+
     /** The date whose fields are open for editing, or null. */
     private String editingDate;
 
@@ -140,6 +150,7 @@ final class CardEditorPane extends BorderPane {
 
     private Node header(Track track) {
         TextField title = new TextField(card.title());
+        titleField = title;
         title.getStyleClass().add("card-title-field");
         commitOnEnterOrLeave(title, text -> {
             if (!text.isBlank() && !text.equals(card.title())) {
