@@ -785,8 +785,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             expand.getStyleClass().add("row-expand");
             expand.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             expand.setOnAction(e -> expandInGraph(entry));
+            Button inner = iconButton("maximize", "Abrir o grafo interno");
+            inner.getStyleClass().add("row-expand");
+            inner.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            inner.setOnAction(e -> {
+                showKanban(false);
+                reveal(entry);
+                openInnerGraph(entry.card().id());
+            });
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
-                    TrackGraphBridge.color(entry.track(), entry.card())), name, expand);
+                    TrackGraphBridge.color(entry.track(), entry.card())), name, expand, inner);
         }
         return row;
     }
