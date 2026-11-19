@@ -78,6 +78,16 @@ class MainViewScreenshotTest {
                     view.graphView().drawNow();
                     write(scene.snapshot(null), folder.resolve("main-view.png"));
 
+                    int cardsBefore = track.cards().size();
+                    view.createCardAt(0, 0, 300, 300);
+                    javafx.event.Event.fireEvent(view.graphView().canvas(), new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_PRESSED, 900, 700, 900, 700,
+                            javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                            true, false, false, false, false, true, null));
+                    if (view.creatingCard() || track.cards().size() != cardsBefore) {
+                        throw new AssertionError("A click outside did not cancel the new card");
+                    }
+
                     // Up close: the arrow expands the card, and a checkbox only visible expanded ticks a task.
                     var graph = view.graphView();
                     while (graph.camera().scale() < 1.3) {

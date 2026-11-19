@@ -165,6 +165,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         calendarView.setSource(this);
         calendarView.setOnModeChange(this::saveSettings);
         overlay.setPickOnBounds(false);
+        // The name field of a new card closes, and nothing is created, at any click outside it:
+        // the canvas never takes the focus, so losing it is not enough.
+        addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> {
+            if (!overlay.getChildren().isEmpty() && !(e.getTarget() instanceof javafx.scene.Node node && isInside(node, overlay))) {
+                overlay.getChildren().clear();
+            }
+        });
 
         setTop(topBar());
         setLeft(explorerPanel());
@@ -190,6 +197,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** For tests: whether a note and a card are open for editing. */
     boolean editingNoteWithCard() {
         return noteEditor != null && cardEditor != null && getCenter() == noteArea;
+    }
+
+    /** For tests: whether the name field of a new card is open. */
+    boolean creatingCard() {
+        return !overlay.getChildren().isEmpty();
     }
 
     TreeView<?> explorer() {
@@ -728,6 +740,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         showKanban(false);
         reveal(entry);
         graphView.showExpanded(entry.card().id());
+    }
+
+    private static boolean isInside(javafx.scene.Node node, javafx.scene.Node container) {
+        for (javafx.scene.Node n = node; n != null; n = n.getParent()) {
+            if (n == container) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A card just created: selected in the graph, with its title ready to be typed. */
