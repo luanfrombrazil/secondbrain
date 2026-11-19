@@ -281,7 +281,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name(editor.track()));
                 item.setToggleGroup(choices);
                 item.setSelected(option.equals(grouping.getValue()));
-                item.setOnAction(a -> grouping.setValue(option));
+                item.setOnAction(a -> {
+                    grouping.setValue(option);
+                    kanbanChoiceChanged();
+                });
                 items.add(item);
             }
             showMenu(group, items);
@@ -294,7 +297,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.toString());
                 item.setToggleGroup(by);
                 item.setSelected(option == sorting.getValue());
-                item.setOnAction(a -> sorting.setValue(option));
+                item.setOnAction(a -> {
+                    sorting.setValue(option);
+                    kanbanChoiceChanged();
+                });
                 items.add(item);
             }
             items.add(new javafx.scene.control.SeparatorMenuItem());
@@ -314,6 +320,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         kanbanTools.getChildren().setAll(group, sort);
         kanbanTools.setVisible(false);
         kanbanTools.setManaged(false);
+    }
+
+    private Backdrop currentBackdrop = Backdrops.DEFAULT;
+
+    /** The menu of the bar applies the choice at once, without a combo box in between. */
+    void chooseLayout(Layout layout) {
+        if (layout != graphView.currentLayout()) {
+            graphView.reorganize(layout);
+        }
+    }
+
+    void chooseBackdrop(Backdrop backdrop) {
+        currentBackdrop = backdrop;
+        graphView.setBackdrop(backdrop);
     }
 
     /** A square button with one of the screens' icons and a tooltip. */
@@ -422,17 +442,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private HBox topBar() {
-        ComboBox<Layout> layout = new ComboBox<>();
-        layout.getItems().addAll(layouts);
-        layout.setValue(layouts.getFirst());
-        layout.setConverter(named(Layout::name));
-        layout.setOnAction(e -> graphView.reorganize(layout.getValue()));
-
-        ComboBox<Backdrop> backdrop = new ComboBox<>();
-        backdrop.getItems().addAll(Backdrops.ALL);
-        backdrop.setValue(Backdrops.DEFAULT);
-        backdrop.setConverter(named(Backdrop::name));
-        backdrop.setOnAction(e -> graphView.setBackdrop(backdrop.getValue()));
 
         Button arrange = iconButton("sliders", "Disposição e fundo");
         arrange.setOnAction(e -> {
@@ -441,8 +450,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             for (Layout option : layouts) {
                 javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
                 item.setToggleGroup(layoutGroup);
-                item.setSelected(option == layout.getValue());
-                item.setOnAction(a -> layout.setValue(option));
+                item.setSelected(option == graphView.currentLayout());
+                item.setOnAction(a -> chooseLayout(option));
                 items.add(item);
             }
             items.add(new javafx.scene.control.SeparatorMenuItem());
@@ -451,8 +460,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             for (Backdrop option : Backdrops.ALL) {
                 javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
                 item.setToggleGroup(backdropGroup);
-                item.setSelected(option == backdrop.getValue());
-                item.setOnAction(a -> backdrop.setValue(option));
+                item.setSelected(option == currentBackdrop);
+                item.setOnAction(a -> chooseBackdrop(option));
                 items.add(item);
             }
             showMenu(arrange, items);
@@ -584,13 +593,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         StackPane.setMargin(shortcut, new Insets(0, 10, 0, 0));
         shortcut.setMouseTransparent(true);
 
-        Button newTrack = new Button("Nova trilha", io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 14,
-                javafx.scene.paint.Color.WHITE));
-        newTrack.getStyleClass().add("primary-button");
-        newTrack.setMaxWidth(Double.MAX_VALUE);
-        newTrack.setOnAction(e -> createTrack());
-
-        VBox panel = new VBox(8, header, search, explorer, newTrack);
+        // The + of the header already creates tracks, so there is no big button at the bottom.
+        VBox panel = new VBox(8, header, search, explorer);
         panel.setPadding(new Insets(8, 12, 12, 12));
         panel.setPrefWidth(280);
         panel.setMinWidth(280);
@@ -621,6 +625,22 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private boolean showsConnections = true;
     private boolean showsLinks = true;
 
+    /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
+    void createCardInTrack(Track track) {
+        attempt(() -> {
+            if (editor == null || editor.track() != track) {
+                openTrack(track);
+            }
+            if (editor.parent() != null) {
+                editor.open(null);
+                showLevel(true);
+            }
+            Card card = editor.createCard("Novo card", null);
+            afterEdit();
+            openCard(card.id());
+        });
+    }
+
     /** The explorer turns into a bar of icons; only the room on screen changes. */
     private void setExplorerCollapsed(boolean collapsed) {
         setLeft(collapsed ? collapsedExplorer : expandedExplorer);
@@ -638,7 +658,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             name.getStyleClass().add("explorer-track");
             Label count = new Label(String.valueOf(countCards(entry.track().cards())));
             count.getStyleClass().add("explorer-count");
-            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count);
+            Button add = iconButton("plus", "Novo card em " + entry.track().name());
+            add.getStyleClass().add("explorer-add");
+            add.setOnAction(e -> createCardInTrack(entry.track()));
+            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count, add);
         } else {
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
                     TrackGraphBridge.color(entry.track(), entry.card())), name);

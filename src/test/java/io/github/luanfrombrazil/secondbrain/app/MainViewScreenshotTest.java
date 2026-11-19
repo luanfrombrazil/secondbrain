@@ -155,6 +155,11 @@ class MainViewScreenshotTest {
                     if (view.editingNoteWithCard() || view.getCenter() != view.kanbanView()) {
                         throw new AssertionError("Choosing a view while writing did not show it");
                     }
+                    int before = languages.cards().size();
+                    view.createCardInTrack(languages);
+                    if (languages.cards().size() != before + 1) {
+                        throw new AssertionError("The + of the track did not create a card in it");
+                    }
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);

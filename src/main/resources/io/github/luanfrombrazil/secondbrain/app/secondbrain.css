@@ -835,3 +835,17 @@
 .tree-cell:empty:selected {
     -fx-background-color: transparent;
 }
+
+/* The + of a track in the explorer: small, and only strong under the mouse. */
+.explorer-add {
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 20;
+    -fx-padding: 2;
+    -fx-opacity: 0.6;
+}
+
+.explorer-add:hover {
+    -fx-opacity: 1;
+}
