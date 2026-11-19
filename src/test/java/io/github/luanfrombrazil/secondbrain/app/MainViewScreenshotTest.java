@@ -139,6 +139,12 @@ class MainViewScreenshotTest {
                     view.layout();
                     write(scene.snapshot(null), folder.resolve("calendar-week.png"));
                     view.calendarView().setMode(io.github.luanfrombrazil.secondbrain.calendar.CalendarView.Mode.MONTH);
+                    int beforeCreate = track.cards().size();
+                    view.createCard("Lista 5", today.plusDays(2), java.time.LocalTime.of(14, 0));
+                    if (track.cards().size() != beforeCreate + 1 || view.entries(today, today.plusDays(5)).stream()
+                            .noneMatch(e -> e.label().equals("Lista 5") && e.day().equals(today.plusDays(2)))) {
+                        throw new AssertionError("The double click on the calendar did not create a dated card");
+                    }
                     view.showKanban(false);
                     @SuppressWarnings({"rawtypes", "unchecked"}) javafx.scene.control.TreeView tree = (javafx.scene.control.TreeView) view.explorer();
                     tree.getSelectionModel().select(((javafx.scene.control.TreeItem) tree.getRoot().getChildren().getFirst()).getChildren().getFirst());

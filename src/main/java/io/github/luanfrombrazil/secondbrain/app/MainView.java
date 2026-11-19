@@ -1061,6 +1061,22 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
+    /** A double click on the calendar: the card goes to the open level, with a date on that day. */
+    @Override
+    public void createCard(String title, java.time.LocalDate day, java.time.LocalTime time) {
+        if (editor == null) {
+            status.setText("Crie uma trilha antes de criar cards.");
+            return;
+        }
+        attempt(() -> {
+            Card card = editor.createCard(title, null);
+            editor.addDate(card, time == null
+                    ? io.github.luanfrombrazil.secondbrain.property.DateProperty.onDay("", day)
+                    : io.github.luanfrombrazil.secondbrain.property.DateProperty.at("", day, time));
+            afterEdit();
+        });
+    }
+
     /** Double click: opens the card's editor; a card of another level or track is opened where it lives. */
     @Override
     public void openCard(String id) {

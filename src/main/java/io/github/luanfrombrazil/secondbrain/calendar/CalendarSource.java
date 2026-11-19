@@ -35,6 +35,9 @@ public interface CalendarSource {
     /** A card without dates dropped on a day: it gets its first date there. */
     void addDate(String cardId, LocalDate day, LocalTime time);
 
+    /** A double click on an empty day or hour: a new card in the open level, with that date. */
+    void createCard(String title, LocalDate day, LocalTime time);
+
     /** A double click on a date. */
     void openCard(String cardId);
 }

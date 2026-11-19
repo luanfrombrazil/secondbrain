@@ -849,3 +849,13 @@
 .explorer-add:hover {
     -fx-opacity: 1;
 }
+
+/* The small window that creates a card from a double click on the calendar. */
+.creator-popup {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0, 0, 4);
+}

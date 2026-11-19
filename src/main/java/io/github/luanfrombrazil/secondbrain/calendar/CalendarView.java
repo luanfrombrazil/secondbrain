@@ -328,8 +328,52 @@ public final class CalendarView extends BorderPane {
             if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) {
                 source.openCard(entry.cardId());
             }
+            e.consume();
         });
         return label;
+    }
+
+    private javafx.stage.Popup creator;
+
+    /** The small window of a new card: its title, then Enter creates it with the date shown. */
+    private void showCreator(Node owner, LocalDate day, LocalTime hour, double screenX, double screenY) {
+        if (creator != null) {
+            creator.hide();
+        }
+        Label when = new Label("Novo card · " + day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                + (hour == null ? " · dia todo" : " · " + hour));
+        when.getStyleClass().add("row-detail");
+        javafx.scene.control.TextField title = new javafx.scene.control.TextField();
+        title.setPromptText("Título do card");
+        title.setPrefWidth(240);
+        Label hint = new Label("Enter cria · Esc cancela");
+        hint.getStyleClass().add("shortcut-hint");
+        VBox box = new VBox(8, when, title, hint);
+        box.getStyleClass().add("creator-popup");
+        box.getStylesheets().addAll(getScene().getStylesheets());
+        javafx.stage.Popup popup = new javafx.stage.Popup();
+        popup.setAutoHide(true);
+        popup.getContent().add(box);
+        title.setOnAction(e -> {
+            String text = title.getText().strip();
+            popup.hide();
+            if (!text.isEmpty()) {
+                source.createCard(text, day, hour);
+            }
+        });
+        title.setOnKeyPressed(e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                popup.hide();
+            }
+        });
+        creator = popup;
+        popup.show(owner, screenX, screenY);
+        title.requestFocus();
+    }
+
+    /** For tests: the window of a new card, while it is open. */
+    public javafx.stage.Popup creator() {
+        return creator;
     }
 
     /**
@@ -339,6 +383,13 @@ public final class CalendarView extends BorderPane {
      * @param clearTime the all-day band: a date dropped there loses its time
      */
     private void acceptDrops(Region target, LocalDate day, LocalTime hour, boolean clearTime) {
+        // A double click on an empty spot creates a card on that day, and at that hour in the week.
+        target.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) {
+                showCreator(target, day, hour, e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
         target.setOnDragOver(e -> {
             if (dragged(e) != null) {
                 e.acceptTransferModes(TransferMode.MOVE);
