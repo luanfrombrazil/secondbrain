@@ -52,7 +52,7 @@ public final class GraphRenderer {
     /** Below this many pixels a control would be too small to hit, so it gets a larger target. */
     private static final double MIN_TARGET = 14;
 
-    /** Inter, as in the screens, when it is installed; otherwise the system font. */
+    /** Roboto, which travels inside the app; the system font when it is missing. */
     private String fontFamily;
 
     private static final double HANDLE_HIT_RADIUS = 12;
@@ -937,7 +937,7 @@ public final class GraphRenderer {
 
     private String family() {
         if (fontFamily == null) {
-            fontFamily = Font.getFamilies().contains("Inter") ? "Inter" : "Segoe UI";
+            fontFamily = Font.getFamilies().contains("Roboto") ? "Roboto" : "Segoe UI";
         }
         return fontFamily;
     }
@@ -945,8 +945,8 @@ public final class GraphRenderer {
     private Font fontFor(double size, boolean bold) {
         int key = (int) Math.round(size * 2);
         return (bold ? boldFonts : fonts).computeIfAbsent(key, k -> Font.font(
-                // Inter SemiBold is a family of its own; without Inter, the system font in bold.
-                bold && family().equals("Inter") ? "Inter SemiBold" : family(),
-                bold && !family().equals("Inter") ? FontWeight.BOLD : FontWeight.NORMAL, k / 2.0));
+                // Roboto Medium is a family of its own; without Roboto, the system font in bold.
+                bold && family().equals("Roboto") ? "Roboto Medium" : family(),
+                bold && !family().equals("Roboto") ? FontWeight.BOLD : FontWeight.NORMAL, k / 2.0));
     }
 }

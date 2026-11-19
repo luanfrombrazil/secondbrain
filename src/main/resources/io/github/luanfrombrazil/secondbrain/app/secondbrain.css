@@ -28,7 +28,7 @@
     -fx-faint-focus-color: transparent;
     -fx-selection-bar: -sb-selected;
     -fx-selection-bar-non-focused: -sb-selected;
-    -fx-font-family: "Inter";
+    -fx-font-family: "Roboto";
     -fx-font-size: 13px;
     -fx-text-fill: -sb-text;
 }
@@ -39,7 +39,7 @@
 }
 
 .group-title {
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-text-fill: -sb-text;
     -fx-padding: 10 0 2 0;
 }
@@ -194,7 +194,7 @@
     -fx-background-color: -sb-accent;
     -fx-border-color: -sb-accent;
     -fx-text-fill: white;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-padding: 8 12 8 12;
     -fx-graphic-text-gap: 8;
 }
@@ -225,7 +225,7 @@
 .track-name {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-graphic-text-gap: 10;
     -fx-padding: 6 8 6 4;
 }
@@ -258,7 +258,7 @@
 .view-tabs .toggle-button:selected {
     -fx-background-color: -sb-panel;
     -fx-text-fill: -sb-text;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
 }
 
 /* Explorer */
@@ -304,7 +304,7 @@
 }
 
 .explorer-track {
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
 }
 
 .explorer-count {
@@ -372,7 +372,7 @@
 }
 
 .kanban-column-name {
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-text-fill: -sb-text;
 }
 
@@ -422,7 +422,7 @@
 .kanban-card-title {
     -fx-text-fill: -sb-text;
     -fx-font-size: 13px;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
 }
 
 .card-meta {
@@ -464,7 +464,7 @@
 .calendar-period {
     -fx-text-fill: -sb-text;
     -fx-font-size: 18px;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-padding: 0 8 0 0;
 }
 
@@ -485,7 +485,7 @@
 
 .calendar-weekday.today {
     -fx-text-fill: -sb-accent;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
 }
 
 .calendar-grid {
@@ -523,7 +523,7 @@
     -fx-background-color: -sb-accent;
     -fx-text-fill: white;
     -fx-background-radius: 10;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-padding: 0 6 0 6;
 }
 
@@ -573,7 +573,7 @@
     -fx-background-color: transparent;
     -fx-border-color: transparent;
     -fx-font-size: 20px;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-padding: 0 4 0 4;
 }
 
@@ -605,7 +605,7 @@
 .section-title {
     -fx-text-fill: -sb-text-2;
     -fx-font-size: 12px;
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
     -fx-padding: 0 0 4 0;
 }
 
@@ -746,7 +746,7 @@
 }
 
 .tool-bold {
-    -fx-font-family: "Inter SemiBold";
+    -fx-font-family: "Roboto Medium";
 }
 
 .tool-italic {

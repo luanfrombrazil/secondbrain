@@ -7,13 +7,13 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Inter and JetBrains Mono, the fonts of the Telas v2, travel inside the app (both under the
- * SIL Open Font License, next to the files), so they look the same on any machine.
+ * Roboto and JetBrains Mono travel inside the app (under the Apache and the
+ * SIL Open Font licenses, next to the files), so they look the same on any machine.
  */
 public final class Fonts {
 
-    private static final List<String> FILES = List.of("Inter-Regular.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf",
-            "Inter-Italic.ttf", "JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf");
+    private static final List<String> FILES = List.of("Roboto-Regular.ttf", "Roboto-Medium.ttf", "Roboto-Bold.ttf",
+            "Roboto-Italic.ttf", "JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf");
     private static boolean loaded;
 
     private Fonts() {
