@@ -138,6 +138,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     MainView(Vault vault) throws IOException {
         io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
+        getStyleClass().add("app-frame");
         this.vault = vault;
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
@@ -584,7 +585,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
             settings.setOnAction(a -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting, explorerOption()));
-            showMenu(more, List.of(preamble, settings));
+            // No close button on the window: leaving the app is here, in red.
+            javafx.scene.control.MenuItem quit = new javafx.scene.control.MenuItem("Sair");
+            quit.getStyleClass().add("danger-item");
+            quit.setOnAction(a -> javafx.application.Platform.exit());
+            showMenu(more, List.of(preamble, settings, new javafx.scene.control.SeparatorMenuItem(), quit));
         });
 
         Pane space = new Pane();
@@ -596,14 +601,35 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         kanbanTools();
         javafx.scene.layout.Region divider = new javafx.scene.layout.Region();
         divider.getStyleClass().add("bar-divider");
-        HBox bar = new HBox(6, path, divider, tabs(), space, graphTools, kanbanTools, more);
+        HBox bar = new HBox(6, path, divider, tabs(), space, graphTools, kanbanTools, more, windowButtons());
         bar.setFillHeight(false);
         bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         bar.setPadding(new Insets(0, 12, 0, 12));
         bar.setMinHeight(48);
         bar.setPrefHeight(48);
         bar.getStyleClass().add("track-bar");
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(bar);
         return bar;
+    }
+
+    /** Minimize and maximize, set apart from the rest of the bar; there is no close button. */
+    static HBox windowButtons() {
+        Button minimize = iconButton("minus", "Minimizar");
+        minimize.setOnAction(e -> {
+            if (minimize.getScene().getWindow() instanceof Stage stage) {
+                stage.setIconified(true);
+            }
+        });
+        Button maximize = iconButton("square", "Maximizar ou restaurar");
+        maximize.setOnAction(e -> {
+            if (maximize.getScene().getWindow() instanceof Stage stage) {
+                io.github.luanfrombrazil.secondbrain.ui.WindowFrame.toggleMaximize(stage);
+            }
+        });
+        HBox buttons = new HBox(2, minimize, maximize);
+        buttons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        HBox.setMargin(buttons, new Insets(0, 0, 0, 28));
+        return buttons;
     }
 
     private void editPreamble() {

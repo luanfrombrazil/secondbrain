@@ -33,8 +33,12 @@ public class SecondBrainApp extends Application {
     public void start(Stage stage) {
         io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
         window = stage;
+        // The app draws its own title bar (as VS Code and Obsidian do); WindowFrame moves,
+        // resizes and snaps the window in its place.
+        window.initStyle(javafx.stage.StageStyle.UNDECORATED);
         Scene scene = new Scene(startScreen(), 1500, 900);
         scene.getStylesheets().add(getClass().getResource("secondbrain.css").toExternalForm());
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeResizable(window, scene);
         window.setTitle("SecondBrain");
         window.setScene(scene);
         window.show();
@@ -55,7 +59,23 @@ public class SecondBrainApp extends Application {
         message.getStyleClass().add("label-text");
         VBox box = new VBox(12, title, create, open, message);
         box.setAlignment(Pos.CENTER);
-        return box;
+
+        // Before a vault is open the window still needs its bar: drag, minimize, maximize, Sair.
+        Label name = new Label("SecondBrain");
+        name.getStyleClass().add("label-text");
+        javafx.scene.layout.Pane space = new javafx.scene.layout.Pane();
+        javafx.scene.layout.HBox.setHgrow(space, javafx.scene.layout.Priority.ALWAYS);
+        Button quit = new Button("Sair");
+        quit.getStyleClass().add("danger-button");
+        quit.setOnAction(e -> javafx.application.Platform.exit());
+        javafx.scene.layout.HBox bar = new javafx.scene.layout.HBox(6, name, space, quit, MainView.windowButtons());
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().addAll("track-bar", "start-bar");
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(bar);
+        javafx.scene.layout.BorderPane screen = new javafx.scene.layout.BorderPane(box);
+        screen.setTop(bar);
+        screen.getStyleClass().add("app-frame");
+        return screen;
     }
 
     private void chooseFolder(String title) {
