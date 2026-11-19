@@ -76,14 +76,14 @@ A solução para editar as informações da nota que não são texto.
 - **Abre no lugar do card**, sobre o grafo escurecido, com um clique duplo num card existente ou ao criar um card novo. **Pronto** ou Esc fecha.
 - **Conteúdo do painel:**
   - nome editável;
-  - tipo e estado;
-  - as propriedades do card, com a opção de adicionar novas. O **título do card** pode ser curto (Cálculo II), e o nome completo, se houver, fica numa propriedade;
+  - chips do tipo, do estado e das seleções, só os que o card tem;
+  - as propriedades do card e um único **+** ao lado de "Propriedades", que escolhe o que adicionar: tipo, estado, tarefas, data, seleção, texto ou barra de progresso. Um card novo nasce só com o estado: tipo, tarefas e datas vêm quando o usuário quiser (decidido em 19/11/2026). O **título do card** pode ser curto (Cálculo II), e o nome completo, se houver, fica numa propriedade de texto;
   - **datas**, cada uma com nome, dia e hora opcional, e "+ Adicionar data";
   - **tarefas**, com alça para reordenar, caixa para marcar, edição no lugar, remover e "+ Adicionar tarefa";
   - **bibliografia**, com a ★ para principal ou complementar, busca por título, autor, ISBN ou DOI, e resultados que mostram o que já está na lista;
   - **vídeos** (colar o link do YouTube) e **relacionados** (vincular nota, livro ou repositório);
   - rodapé com **Excluir card** (ou Descartar, no card novo) e **Pronto**.
-- **No card novo:** o título vem focado, a escolha do tipo aparece em destaque e as seções vêm vazias.
+- **No card novo:** ele fica selecionado no grafo e o título vem selecionado, pronto para digitar o nome; não há seções até o usuário adicionar propriedades pelo **+**.
 - **Com o PDF:** o PDF da nota aparece à direita, com abas para editar o LaTeX ou recolher, o zoom (− e +) e o botão **Salvar PDF**.
 - **Nota Markdown:** o editor `.md` à esquerda e o papel à direita, feito de HTML no WebView e atualizado a cada pausa, sem compilação. Clique duplo no papel leva o cursor ao trecho correspondente.
 - **Interface única:** editor do card à esquerda, editor `.tex` no centro e PDF à direita, tudo na mesma tela.

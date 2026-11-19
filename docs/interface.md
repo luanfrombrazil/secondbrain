@@ -49,7 +49,7 @@ Uma aba das configurações com os ajustes do grafo que vieram do laboratório. 
 
 ## Explorador e nova trilha
 
-- **Explorador em árvore à esquerda,** colapsável. Mostra trilhas, pastas, cards (com a cor do estado), notas `.tex` e arquivos. Tem busca (Ctrl Space). O **+** do topo, ao lado do botão de recolher, cria uma trilha nova; cada trilha tem, ao lado da contagem de cards, um **+** que cria um card na raiz dela e abre o editor do card. Não há botão grande de nova trilha no rodapé (decidido em 19/11/2026). Arquivo guardado só pelo caminho mostra ↗; caminho quebrado aparece riscado em vermelho com ⚠.
+- **Explorador em árvore à esquerda,** colapsável. Mostra trilhas, pastas, cards (com a cor do estado), notas `.tex` e arquivos. Tem busca (Ctrl F). O **+** do topo, ao lado do botão de recolher, cria uma trilha nova; cada trilha tem, ao lado da contagem de cards, um **+** que cria um card na raiz dela e abre o editor do card. Não há botão grande de nova trilha no rodapé (decidido em 19/11/2026). Arquivo guardado só pelo caminho mostra ↗; caminho quebrado aparece riscado em vermelho com ⚠.
 - **Explorador recolhido:** uma barra de ícones de 52 px.
 - **Nova trilha sem diálogo:** o **+** do topo cria a trilha na hora, como uma linha nova na árvore com o campo de nome aberto, e o espaço vazio da trilha abre ao lado.
 
@@ -68,7 +68,7 @@ A página **Telas v2** do Figma é a versão atual. Cada interação dela, com o
 - **Visualizações:** kanban agrupado por estado e por outra seleção, lista, grafo com filtros, calendário em mês e em semana.
 - **Grafo:** criar conexão arrastando, notas fantasmas, zoom próximo com elementos, adicionar arquivo, link automático, buscar arquivo e soltar num card.
 - **Notas, bibliografia e LaTeX:** compilando, erro, biblioteca e compor documento.
-- **App:** primeira abertura, troca rápida (Ctrl Space), paleta de comandos (Ctrl P) e as configurações, incluindo a aba **Grafo** com os ajustes da física e do zoom.
+- **App:** primeira abertura, troca rápida (Ctrl F), paleta de comandos (Ctrl P) e as configurações, incluindo a aba **Grafo** com os ajustes da física e do zoom.
 - **Explorador recolhido, card expandido, níveis de zoom, disposição radial, prévia do PDF e edição do card.**
 
 ## Quadro de ideias
