@@ -182,6 +182,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         status.getStyleClass().add("label-text");
         status.setPadding(new Insets(4, 10, 4, 10));
         setBottom(status);
+        // The status bar only takes room while it has something to say: the views reach the bottom.
+        status.visibleProperty().bind(status.textProperty().isNotEmpty());
+        status.managedProperty().bind(status.visibleProperty());
 
         addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         externalPause.setOnFinished(e -> applyExternalChanges());
