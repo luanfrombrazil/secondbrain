@@ -954,6 +954,8 @@ Regras que valem para todas as linhas:
 |---|---|---|
 | **Abas** Grafo, Kanban, Lista, Calendário, Baralho | Troca a visualização da trilha aberta. Funcionam como as abas de um navegador. | Os dados são os mesmos; cada aba tem o seu próprio filtro (2.3). |
 | **× da aba** (aparece ao passar o mouse) | Tira a visualização da barra do topo. | Só esconde (decidido em 19/11/2026): propriedades, posições no kanban e datas no calendário continuam iguais. Pelo menos uma aba fica sempre na barra. Esconder a aba aberta abre a primeira que sobrou. |
+| **A barra é a da janela** | A janela não tem a moldura do Windows (decidido em 19/11/2026): arrastar a barra move a janela, o duplo clique maximiza, as bordas redimensionam, e soltar no topo da tela maximiza ou num lado ocupa metade. | Como no VS Code e no Obsidian. O encaixe imita o do Windows, sem o painel de layouts do Windows 11. |
+| **Minimizar e Maximizar** | À direita da barra, afastados dos outros botões. | Não há botão de fechar: **Sair**, em vermelho, fica no menu **···**. |
 | **+ depois das abas** | Lista as visualizações, cada uma com uma caixa: marcar mostra a aba de novo, desmarcar esconde. | Uma aba é uma `Visualizacao` salva da trilha, com nome, tipo e filtro. **Salvar como visualização** no popup de filtros também cria uma aba nova (proposta). |
 | **Primeiro botão da direita** (o ícone muda com a aba) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
 | **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é da aba aberta. O botão fica aceso enquanto essa aba tem filtro. |
