@@ -151,6 +151,10 @@ class MainViewScreenshotTest {
                     view.applyCss();
                     view.layout();
                     write(scene.snapshot(null), folder.resolve("card-and-note.png"));
+                    view.showKanban(true);
+                    if (view.editingNoteWithCard() || view.getCenter() != view.kanbanView()) {
+                        throw new AssertionError("Choosing a view while writing did not show it");
+                    }
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);

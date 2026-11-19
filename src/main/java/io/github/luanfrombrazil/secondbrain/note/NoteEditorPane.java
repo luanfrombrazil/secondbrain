@@ -66,6 +66,8 @@ public final class NoteEditorPane extends BorderPane {
     private final AtomicLong latestCompile = new AtomicLong();
     private boolean compiling;
     private boolean compileAgain;
+    private VBox editorColumn;
+    private StackPane paper;
 
     /** @param cacheFolder where the compiled PDF goes; it only leaves the cache on export (D-53) */
     public NoteEditorPane(Supplier<Path> texFile, Path cacheFolder, Supplier<String> preamble, Supplier<String> title,
@@ -151,20 +153,20 @@ public final class NoteEditorPane extends BorderPane {
         tools.setAlignment(Pos.CENTER_LEFT);
         tools.getStyleClass().add("note-toolbar");
 
-        VBox editor = new VBox(tabs, tools, codeScroll);
+        editorColumn = new VBox(tabs, tools, codeScroll);
         VBox.setVgrow(codeScroll, Priority.ALWAYS);
-        editor.getStyleClass().add("note-editor");
+        editorColumn.getStyleClass().add("note-editor");
 
         // The state of the compilation floats over the paper, at its top left.
         status.getStyleClass().add("status-pill");
-        StackPane paper = new StackPane(pdf, status);
+        paper = new StackPane(pdf, status);
         StackPane.setAlignment(status, Pos.TOP_LEFT);
         StackPane.setMargin(status, new Insets(16, 0, 0, 24));
         status.setMouseTransparent(true);
         status.visibleProperty().bind(status.textProperty().isNotEmpty());
 
         split.setOrientation(Orientation.HORIZONTAL);
-        split.getItems().addAll(editor, paper);
+        split.getItems().addAll(editorColumn, paper);
         split.getStyleClass().add("note-split");
         setCenter(split);
 
@@ -266,11 +268,13 @@ public final class NoteEditorPane extends BorderPane {
         }
     }
 
+    /** Reading shows the paper alone, saved and compiled from what is in the editor now. */
     private void setReading(boolean reading) {
         if (reading) {
-            split.getItems().setAll(pdf);
+            split.getItems().setAll(paper);
+            saveAndCompile();
         } else {
-            split.getItems().setAll(codeScroll, pdf);
+            split.getItems().setAll(editorColumn, paper);
         }
     }
 

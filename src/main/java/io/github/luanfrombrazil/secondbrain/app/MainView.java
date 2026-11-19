@@ -225,9 +225,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (tab == calendarTab) {
             calendarView.refresh();
         }
-        if (noteEditor == null) {
-            setCenter(viewArea());
+        // A tab chosen while writing saves the note and shows that view right away.
+        if (noteEditor != null) {
+            closeNoteEditor();
         }
+        setCenter(viewArea());
     }
 
     private javafx.scene.Node viewArea() {
