@@ -31,6 +31,7 @@ public class SecondBrainApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
         window = stage;
         Scene scene = new Scene(startScreen(), 1500, 900);
         scene.getStylesheets().add(getClass().getResource("secondbrain.css").toExternalForm());

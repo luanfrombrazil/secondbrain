@@ -890,6 +890,8 @@ public final class GraphRenderer {
     private Font fontFor(double size, boolean bold) {
         int key = (int) Math.round(size * 2);
         return (bold ? boldFonts : fonts).computeIfAbsent(key, k -> Font.font(
-                family(), bold ? (family().equals("Inter") ? FontWeight.SEMI_BOLD : FontWeight.BOLD) : FontWeight.NORMAL, k / 2.0));
+                // Inter SemiBold is a family of its own; without Inter, the system font in bold.
+                bold && family().equals("Inter") ? "Inter SemiBold" : family(),
+                bold && !family().equals("Inter") ? FontWeight.BOLD : FontWeight.NORMAL, k / 2.0));
     }
 }

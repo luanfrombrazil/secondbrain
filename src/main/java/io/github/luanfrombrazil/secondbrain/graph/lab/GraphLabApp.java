@@ -9,6 +9,7 @@ public class GraphLabApp extends Application {
 
     @Override
     public void start(Stage window) {
+        io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
         Scene scene = new Scene(new GraphLab(), 1500, 900);
         scene.getStylesheets().add(getClass()
                 .getResource("/io/github/luanfrombrazil/secondbrain/app/secondbrain.css").toExternalForm());

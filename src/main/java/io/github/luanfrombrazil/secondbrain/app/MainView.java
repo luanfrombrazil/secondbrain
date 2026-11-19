@@ -136,6 +136,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private boolean fillingKanbanTools;
 
     MainView(Vault vault) throws IOException {
+        io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
         this.vault = vault;
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
