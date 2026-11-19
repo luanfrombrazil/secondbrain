@@ -952,8 +952,9 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Abas** Grafo, Kanban, Lista, Calendário | Troca a visualização da trilha aberta. | Os dados são os mesmos; cada aba tem o seu próprio filtro (2.3). |
-| **+ depois das abas** | Cria uma visualização nova numa aba. | Uma aba é uma `Visualizacao` salva da trilha, com nome, tipo e filtro. Também nasce de **Salvar como visualização** no popup de filtros. |
+| **Abas** Grafo, Kanban, Lista, Calendário, Baralho | Troca a visualização da trilha aberta. Funcionam como as abas de um navegador. | Os dados são os mesmos; cada aba tem o seu próprio filtro (2.3). |
+| **× da aba** (aparece ao passar o mouse) | Tira a visualização da barra do topo. | Só esconde (decidido em 19/11/2026): propriedades, posições no kanban e datas no calendário continuam iguais. Pelo menos uma aba fica sempre na barra. Esconder a aba aberta abre a primeira que sobrou. |
+| **+ depois das abas** | Lista as visualizações, cada uma com uma caixa: marcar mostra a aba de novo, desmarcar esconde. | Uma aba é uma `Visualizacao` salva da trilha, com nome, tipo e filtro. **Salvar como visualização** no popup de filtros também cria uma aba nova (proposta). |
 | **Primeiro botão da direita** (o ícone muda com a aba) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
 | **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é da aba aberta. O botão fica aceso enquanto essa aba tem filtro. |
 | **Ordenar** (só no kanban) | Escolhe a propriedade e a direção. | Ordena os cards dentro de cada coluna. Não aparece no grafo, na lista nem no calendário (2.3). |
