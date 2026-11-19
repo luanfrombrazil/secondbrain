@@ -42,6 +42,7 @@ class VaultTest {
             Card second = vault.createCard(track, null, "Cálculo II");
             second.dependencies().add(first.id());
             second.setFixedPoint(new double[]{10.5, -3});
+            second.properties().add(new TasksProperty());
             second.property(TasksProperty.class).orElseThrow().tasks().add(new TasksProperty.Task("Lista 1", true));
             vault.saveCard(track, second, null);
             firstId = first.id();

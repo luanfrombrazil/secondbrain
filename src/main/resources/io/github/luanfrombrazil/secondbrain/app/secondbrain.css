@@ -865,3 +865,25 @@
     -fx-border-color: -sb-accent;
     -fx-border-radius: 6;
 }
+
+/* The + and the trash at the right of a section's title. */
+.section-add {
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-pref-width: 24;
+    -fx-pref-height: 24;
+    -fx-padding: 4;
+}
+
+/* A value edited in place: plain text until it has the focus. */
+.inline-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 1 0 1 0;
+}
+
+.inline-field:focused {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-accent;
+    -fx-padding: 1 4 1 4;
+}

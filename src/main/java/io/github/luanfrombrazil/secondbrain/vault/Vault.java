@@ -116,8 +116,7 @@ public final class Vault implements AutoCloseable {
         Card card = new Card(UUID.randomUUID().toString(), title, root.relativize(note).toString().replace('\\', '/'));
         track.firstOption(StateOption.Category.AVAILABLE)
                 .ifPresent(option -> card.properties().add(new StateProperty(option.id())));
-        card.properties().add(new TasksProperty());
-        card.properties().add(new ProgressProperty());
+        // Only the state: tasks, dates, a type and the rest come when the user adds them.
         (parent == null ? track.cards() : parent.innerCards()).add(card);
         saveCard(track, card, parent);
         return card;

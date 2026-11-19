@@ -416,6 +416,37 @@ public final class LevelEditor {
         editCard(card, c -> c.properties().add(new TextProperty(name, value)), false);
     }
 
+    /** The value of one of the card's texts, edited in place. */
+    public void setTextValue(Card card, TextProperty text, String value) throws IOException {
+        int index = card.properties().indexOf(text);
+        if (index < 0) {
+            return;
+        }
+        editCard(card, c -> c.properties().set(index, new TextProperty(text.name(), value)), false);
+    }
+
+    /** The checklist, empty, added from the + of Propriedades, with its progress bar. */
+    public void addTasks(Card card) throws IOException {
+        if (card.property(TasksProperty.class).isEmpty()) {
+            editCard(card, c -> {
+                c.properties().add(new TasksProperty());
+                if (c.property(ProgressProperty.class).isEmpty()) {
+                    c.properties().add(new ProgressProperty());
+                }
+            }, false);
+        }
+    }
+
+    /** Takes a kind of property off the card: the checklist with its progress bar, or every date. */
+    public void removeAll(Card card, Class<? extends Property> kind) throws IOException {
+        editCard(card, c -> {
+            c.properties().removeIf(kind::isInstance);
+            if (kind == TasksProperty.class) {
+                c.properties().removeIf(ProgressProperty.class::isInstance);
+            }
+        }, false);
+    }
+
     /** A new date on the card, such as one dropped on a day of the calendar. */
     public void addDate(Card card, io.github.luanfrombrazil.secondbrain.property.DateProperty date) throws IOException {
         editCard(card, c -> c.properties().add(date), false);

@@ -144,6 +144,7 @@ class LevelEditorTest {
         Card a = editor.createCard("A", null);
         Card b = editor.createCard("B", null);
         editor.connect(a.id(), b.id());
+        editor.addTasks(a);
         editor.addTask(a, "Lista 1");
         editor.addTask(a, "Lista 2");
         editor.setTaskDone(a, 0, true);

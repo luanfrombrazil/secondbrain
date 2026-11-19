@@ -547,7 +547,17 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 protected void updateItem(Entry entry, boolean empty) {
                     super.updateItem(entry, empty);
                     setText(null);
-                    setGraphic(empty || entry == null ? null : explorerRow(entry));
+                    if (empty || entry == null) {
+                        setGraphic(null);
+                        return;
+                    }
+                    // The row fits the panel, so a long name shortens instead of pushing the + away.
+                    HBox row = (HBox) explorerRow(entry);
+                    int depth = explorer.getTreeItemLevel(getTreeItem());
+                    row.setMinWidth(0);
+                    row.prefWidthProperty().bind(explorer.widthProperty().subtract(28 + 18 * depth));
+                    row.maxWidthProperty().bind(row.prefWidthProperty());
+                    setGraphic(row);
                 }
             };
             dragBetweenTracks(cell);
