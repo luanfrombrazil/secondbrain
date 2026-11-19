@@ -598,6 +598,56 @@ A parte de calendário segue o **iCalendar** (RFC 5545), o padrão que o Google 
 - **Recorrência:** arrastar uma ocorrência pergunta se muda só aquela ou todas (proposta, como nos apps de calendário). Uma exceção vira `EXDATE` mais uma ocorrência própria (`RECURRENCE-ID`).
 - **Exportar e importar `.ics`** fica possível sem nenhuma conta: o arquivo do card já tem tudo o que um `.ics` pede.
 
+#### 2.3.3 Flashcards e repetição espaçada (decidido em 19/11/2026)
+
+Qualquer card pode virar flashcard, como no Anki, sem sair do grafo. **A trilha não é um baralho:** ela só contém cards, e alguns deles têm a propriedade **Flashcard**. A visualização **Baralho** (5.11) junta esses cards do nível aberto.
+
+```mermaid
+classDiagram
+    class Flashcard {
+        <<propriedade>>
+        modo: frenteEVerso | frenteEVersoNosDoisSentidos | cloze | digitarResposta | oclusaoDeImagem
+        frente (texto; vazio = título do card)
+        verso (texto; vazio = o PDF da nota)
+        cloze (texto com c1, c2...)
+        imagem e áreas (oclusão)
+    }
+    class ItemDeRevisao {
+        chave (sentido, número do cloze ou área)
+        fase: novo | aprendendo | revisao | reaprendendo
+        vencimento
+        intervalo
+        facilidade
+        passoDeAprendizado
+        revisoes
+        lapsos
+        sepultadoAte (opcional)
+    }
+    class Agendador {
+        <<interface>>
+        proximo(item, resposta, agora)
+        previsao(item, agora)
+    }
+    class SM2
+    class FSRS
+    Flashcard "1" *-- "1..*" ItemDeRevisao : um por pergunta gerada
+    Agendador <|.. SM2
+    Agendador <|.. FSRS
+```
+
+- **Modos (subpropriedades):**
+  - **Frente e verso:** a frente é o texto da frente (ou o título do card) e o verso é o texto do verso (ou o PDF da nota).
+  - **Frente e verso nos dois sentidos:** gera dois itens de revisão, um em cada sentido.
+  - **Cloze:** o texto tem trechos marcados `{{c1::resposta}}` ou `{{c1::resposta::dica}}`; cada número vira um item, e na pergunta o trecho aparece como `[...]` (ou a dica).
+  - **Digitar a resposta:** a frente pergunta, o usuário digita, e o app compara com o verso, letra por letra, marcando o que faltou e o que sobrou.
+  - **Oclusão de imagem:** uma imagem do card com áreas tapadas; cada área vira um item.
+- **O `.tex` continua padrão (D-28):** frente, verso e cloze ficam na propriedade, no arquivo do card em `.secondbrain/`, e não no texto da nota. LaTeX em linha (`$x^2$`) vale nesses campos.
+- **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil**. Cada botão mostra o próximo intervalo antes do clique.
+- **Fases:** **novo** (nunca estudado), **aprendendo** (passos curtos, 1 min e 10 min), **revisão** (intervalos em dias) e **reaprendendo** (depois de um De novo numa revisão). De novo na revisão conta um **lapso**.
+- **Sepultar:** esconde o item até o dia seguinte, sem mexer no agendamento.
+- **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **SM-2** é o padrão; o **FSRS** entra depois pela mesma interface, com a retenção desejada nas configurações.
+- **O estado do card não muda pelo estudo:** estudar não conclui o card. A fase de cada item é própria do flashcard.
+
 ### 2.4 Como o modelo aparece no disco
 
 Acima de tudo existe o **acervo**: um local no disco onde ficam todas as trilhas e notas. A estrutura de pastas espelha o modelo: a **trilha** é uma pasta dentro do acervo, cada **card** é uma nota, e a **pasta com o mesmo nome da nota** encapsula o grafo interno dela, com as notas internas e os arquivos relacionados.
@@ -1026,6 +1076,20 @@ Regras que valem para todas as linhas:
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
 | **Aparência** | Só o tema escuro por enquanto. | |
 | **Atalhos** | Todos editáveis: clicar numa tecla grava a combinação nova. | Conflitos aparecem marcados. |
+
+### 5.11 Baralho (decidido em 19/11/2026)
+
+Uma visualização como o kanban, só com os cards que têm a propriedade **Flashcard** no nível aberto (2.3.3).
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo, quantos itens tem e quando vence o próximo. | Um card com vários itens aparece na coluna do item que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
+| **Para hoje** | No topo: quantos novos, quantos aprendendo e quantas revisões vencem hoje. | Limite diário de novos (20) e de revisões (200), nas configurações (proposta). |
+| **Estudar** | Abre a sessão: a pergunta, **Mostrar resposta** (Espaço), e os quatro botões com o próximo intervalo de cada um (1, 2, 3, 4). | A ordem: aprendendo vencidos, depois revisões vencidas, depois novos. |
+| **Digitar a resposta** | Um campo abaixo da pergunta; Enter mostra a comparação, letra por letra. | Depois da comparação, os quatro botões aparecem como sempre. |
+| **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
+| **Clique duplo num cartão** | Abre o editor do card, na seção Flashcard. | |
+| **Estudar um card** | O menu do cartão estuda só os itens dele. | |
 
 ---
 
