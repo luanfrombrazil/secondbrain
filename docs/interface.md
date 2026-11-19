@@ -49,9 +49,9 @@ Uma aba das configurações com os ajustes do grafo que vieram do laboratório. 
 
 ## Explorador e nova trilha
 
-- **Explorador em árvore à esquerda,** colapsável. Mostra trilhas, pastas, cards (com a cor do estado), notas `.tex` e arquivos. Tem busca (Ctrl Space) e o botão **+**, que cria um card novo na mesma pasta do card selecionado. Arquivo guardado só pelo caminho mostra ↗; caminho quebrado aparece riscado em vermelho com ⚠.
+- **Explorador em árvore à esquerda,** colapsável. Mostra trilhas, pastas, cards (com a cor do estado), notas `.tex` e arquivos. Tem busca (Ctrl Space). O **+** do topo, ao lado do botão de recolher, cria uma trilha nova; cada trilha tem, ao lado da contagem de cards, um **+** que cria um card na raiz dela e abre o editor do card. Não há botão grande de nova trilha no rodapé (decidido em 19/11/2026). Arquivo guardado só pelo caminho mostra ↗; caminho quebrado aparece riscado em vermelho com ⚠.
 - **Explorador recolhido:** uma barra de ícones de 52 px.
-- **Nova trilha sem diálogo:** o botão cria a trilha na hora, como uma linha nova na árvore com o campo de nome aberto, e o espaço vazio da trilha abre ao lado.
+- **Nova trilha sem diálogo:** o **+** do topo cria a trilha na hora, como uma linha nova na árvore com o campo de nome aberto, e o espaço vazio da trilha abre ao lado.
 
 ## Editor do card
 
