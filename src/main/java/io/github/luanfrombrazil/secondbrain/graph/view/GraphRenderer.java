@@ -105,6 +105,8 @@ public final class GraphRenderer {
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
             if (v == null || offScreen(c, v, width, height)) {
+                // A card that leaves the screen closes.
+                t.expanded.remove(card.id());
                 continue;
             }
             drawn++;
@@ -164,7 +166,8 @@ public final class GraphRenderer {
     }
 
     private static boolean showsExpanded(GraphView t, CardData card) {
-        return t.level == ZoomLevel.NEAR && !card.isFile() && t.expanded.contains(card.id());
+        // An open card keeps its open shape while zooming out; only the dots close it.
+        return t.level != ZoomLevel.FARTHEST && !card.isFile() && t.expanded.contains(card.id());
     }
 
     /** Height of the expanded card, in world units: header, every task, the other properties and the footer. */

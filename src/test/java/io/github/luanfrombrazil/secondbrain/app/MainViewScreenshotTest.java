@@ -103,6 +103,20 @@ class MainViewScreenshotTest {
                     if (graph.isExpanded(first.id())) {
                         throw new AssertionError("The arrow did not collapse the card");
                     }
+                    graph.setExpanded(first.id(), true);
+                    graph.camera().zoomAtCursor(700, 450, 0.7 / graph.camera().scale());
+                    graph.settle();
+                    graph.drawNow();
+                    if (!graph.isExpanded(first.id())) {
+                        throw new AssertionError("Zooming out to the medium level closed the open card");
+                    }
+                    write(scene.snapshot(null), folder.resolve("expanded-card-medium.png"));
+                    graph.camera().zoomAtCursor(700, 450, 0.08 / graph.camera().scale());
+                    graph.settle();
+                    graph.drawNow();
+                    if (graph.isExpanded(first.id())) {
+                        throw new AssertionError("The dots did not close the open card");
+                    }
 
                     // The board: the same cards, one column per state; a move changes the state.
                     view.showKanban(true);

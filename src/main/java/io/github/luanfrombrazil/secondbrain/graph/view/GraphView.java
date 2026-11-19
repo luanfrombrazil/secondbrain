@@ -531,6 +531,9 @@ public final class GraphView extends Region {
         if (next != level) {
             previousLevel = level;
             level = next;
+            if (level == ZoomLevel.FARTHEST) {
+                expanded.clear();
+            }
             // Fading draws every card twice, which is not worth it with this many on screen.
             levelTransition = drawn > MAX_CARDS_TO_FADE ? 1 : 0;
             dirty = true;
@@ -720,6 +723,9 @@ public final class GraphView extends Region {
             camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, nearScale / camera.scale());
         }
         camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());
+        // At once: on the way the card could be off the screen, and that closes it.
+        camera.jumpToTarget();
+        updateLevel();
         dirty = true;
     }
 
