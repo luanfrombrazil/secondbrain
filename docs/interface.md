@@ -4,7 +4,7 @@ O que já está desenhado no Figma, seção por seção.
 
 ## Diretrizes visuais
 
-- **Tema escuro**, com as cores e os estilos de texto do arquivo (Inter na interface, JetBrains Mono no código-fonte das notas).
+- **Tema escuro**, com as cores e os estilos de texto do arquivo (Roboto na interface, com a Roboto Medium nos títulos, e JetBrains Mono no código-fonte das notas; a Inter foi trocada pela Roboto em 19/11/2026 por parecer esticada).
 - **Fundo do espaço:** liso, pautado, pontilhado ou quadriculado, à escolha. Os três últimos usam uma grade dinâmica de dois níveis: ao aproximar, quadrinhos 5 vezes menores surgem aos poucos; ao afastar, os menores somem e os maiores assumem.
 - **Cards opacos,** com uma sombra branca bem leve. Nada translúcido.
 - **Estado só pela cor da faixa,** sem rótulo de texto.
