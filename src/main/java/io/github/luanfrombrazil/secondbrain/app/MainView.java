@@ -180,12 +180,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         setTop(topBar());
         setLeft(explorerPanel());
         setCenter(graphArea);
-        status.getStyleClass().add("label-text");
-        status.setPadding(new Insets(4, 10, 4, 10));
-        setBottom(status);
-        // The status bar only takes room while it has something to say: the views reach the bottom.
-        status.visibleProperty().bind(status.textProperty().isNotEmpty());
-        status.managedProperty().bind(status.visibleProperty());
+        // No status or warning text on screen (the interface stays minimal): what is not allowed
+        // is simply not offered. Real errors still go to the log.
+        status.textProperty().addListener((o, before, now) -> {
+            if (now != null && now.startsWith("Erro")) {
+                System.err.println(now);
+            }
+        });
 
         addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         externalPause.setOnFinished(e -> applyExternalChanges());
@@ -312,7 +313,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             close.getStyleClass().addAll("icon-button", "tab-close");
             close.setTooltip(new javafx.scene.control.Tooltip("Tirar " + tab.getValue().getText() + " da barra"));
             close.setOnAction(e -> setViewHidden(tab.getKey(), true));
-            HBox holder = new HBox(0, tab.getValue(), close);
+            // The last tab in the bar has no close button: one view always stays.
+            HBox holder = visibleViews().size() > 1 ? new HBox(0, tab.getValue(), close) : new HBox(0, tab.getValue());
             holder.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             holder.getStyleClass().add("view-tab");
             tabsBox.getChildren().add(holder);
@@ -323,6 +325,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             for (var tab : allTabs().entrySet()) {
                 javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(tab.getValue().getText());
                 item.setSelected(!hiddenViews.contains(tab.getKey()));
+                // The only view left cannot be unchecked.
+                item.setDisable(item.isSelected() && visibleViews().size() == 1);
                 item.setOnAction(a -> setViewHidden(tab.getKey(), !item.isSelected()));
                 items.add(item);
             }
@@ -334,7 +338,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** Hides a view from the bar or shows it again; the last one shown always stays. */
     void setViewHidden(String view, boolean hidden) {
         if (hidden && hiddenViews.size() >= allTabs().size() - 1) {
-            status.setText("Pelo menos uma visualização fica na barra.");
             rebuildTabs();
             return;
         }
