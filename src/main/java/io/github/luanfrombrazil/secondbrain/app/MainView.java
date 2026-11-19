@@ -317,6 +317,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             HBox holder = visibleViews().size() > 1 ? new HBox(0, tab.getValue(), close) : new HBox(0, tab.getValue());
             holder.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             holder.getStyleClass().add("view-tab");
+            // The whole tab, button and close together, carries the background, as in a browser.
+            javafx.css.PseudoClass open = javafx.css.PseudoClass.getPseudoClass("open");
+            holder.pseudoClassStateChanged(open, tab.getValue().isSelected());
+            tab.getValue().selectedProperty().addListener((o, was, now) -> holder.pseudoClassStateChanged(open, now));
             tabsBox.getChildren().add(holder);
         }
         Button add = iconButton("plus", "Mostrar ou esconder visualizações");

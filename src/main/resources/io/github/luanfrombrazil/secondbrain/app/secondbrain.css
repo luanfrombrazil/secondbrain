@@ -946,3 +946,41 @@
     -fx-min-height: 40;
     -fx-padding: 0 12 0 16;
 }
+
+/* The tab as one piece: the button never paints its own background, the tab does,
+   and the close button sits inside it, centered, in a fixed slot. */
+.view-tabs .view-tab .toggle-button,
+.view-tabs .view-tab .toggle-button:hover,
+.view-tabs .view-tab .toggle-button:selected {
+    -fx-background-color: transparent;
+    -fx-padding: 6 6 6 10;
+}
+
+.view-tab {
+    -fx-padding: 0 6 0 0;
+    -fx-background-radius: 6;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-max-height: 32;
+}
+
+.view-tab:hover,
+.view-tab:open {
+    -fx-background-color: -sb-panel;
+}
+
+.view-tab .tab-close {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent;
+    -fx-min-width: 18;
+    -fx-min-height: 18;
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+    -fx-max-height: 18;
+    -fx-padding: 0;
+}
+
+.view-tab .tab-close:hover {
+    -fx-background-color: -sb-hover;
+}
