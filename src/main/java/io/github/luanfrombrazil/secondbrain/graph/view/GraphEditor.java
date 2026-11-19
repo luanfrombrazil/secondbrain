@@ -28,6 +28,10 @@ public interface GraphEditor {
     default void taskToggled(String cardId, int index) {
     }
 
+    /** Ctrl and a click changed the set of selected cards. */
+    default void selectionChanged(java.util.Set<String> ids) {
+    }
+
     /** A click on the card's maximize button: shows its inner graph. */
     default void openInnerGraph(String cardId) {
     }

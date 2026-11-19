@@ -69,6 +69,7 @@ class MainViewScreenshotTest {
                     scene.getStylesheets().add(MainView.class.getResource("secondbrain.css").toExternalForm());
                     view.connect(second.id(), third.id());
                     view.connect(first.id(), third.id());
+                    assertEquals(2, third.dependencies().size());
                     view.applyCss();
                     view.layout();
                     view.graphView().camera().zoomAtCursor(700, 300, 1.6);
@@ -160,13 +161,23 @@ class MainViewScreenshotTest {
                     if (languages.cards().size() != before + 1) {
                         throw new AssertionError("The + of the track did not create a card in it");
                     }
+                    view.openCard(second.id());
+                    view.showKanban(false);
+                    view.selectionChanged(java.util.Set.of(second.id(), third.id()));
+                    if (view.explorer().getSelectionModel().getSelectedItems().size() != 2) {
+                        throw new AssertionError("The explorer did not follow the selection of the graph");
+                    }
+                    int cards = track.cards().size();
+                    view.deleteSelected(java.util.List.of(second.id(), third.id()));
+                    if (track.cards().size() != cards - 2) {
+                        throw new AssertionError("Deleting the selection did not delete both cards");
+                    }
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);
                 }
             });
             done.get(60, TimeUnit.SECONDS);
-            assertEquals(2, third.dependencies().size());
         }
     }
 

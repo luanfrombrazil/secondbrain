@@ -565,10 +565,29 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         });
         explorer.getSelectionModel().selectedItemProperty().addListener((o, a, item) -> {
-            if (item != null && item.getValue() != null) {
+            if (item != null && item.getValue() != null && !syncingSelection) {
                 reveal(item.getValue());
             }
         });
+        // Ctrl and a click pick several rows; the graph shows the same cards selected.
+        explorer.getSelectionModel().setSelectionMode(javafx.scene.control.SelectionMode.MULTIPLE);
+        explorer.getSelectionModel().getSelectedItems().addListener(
+                (javafx.collections.ListChangeListener<TreeItem<Entry>>) change -> {
+                    if (syncingSelection || editor == null) {
+                        return;
+                    }
+                    List<String> ids = new ArrayList<>();
+                    for (TreeItem<Entry> item : List.copyOf(explorer.getSelectionModel().getSelectedItems())) {
+                        if (item != null && item.getValue() != null && item.getValue().card() != null
+                                && cardIn(item.getValue().card().id()) != null) {
+                            ids.add(item.getValue().card().id());
+                        }
+                    }
+                    if (ids.size() > 1) {
+                        // After the row's own reveal, which focuses only the last card.
+                        javafx.application.Platform.runLater(() -> graphView.setSelection(ids));
+                    }
+                });
         VBox.setVgrow(explorer, Priority.ALWAYS);
 
         Button add = iconButton("plus", "Nova trilha");
@@ -658,8 +677,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             name.getStyleClass().add("explorer-track");
             Label count = new Label(String.valueOf(countCards(entry.track().cards())));
             count.getStyleClass().add("explorer-count");
+            // The name gives way first: the count and the + always show whole.
+            count.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             Button add = iconButton("plus", "Novo card em " + entry.track().name());
             add.getStyleClass().add("explorer-add");
+            add.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             add.setOnAction(e -> createCardInTrack(entry.track()));
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count, add);
         } else {
@@ -1360,21 +1382,76 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             });
             event.consume();
-        } else if (event.getCode() == KeyCode.DELETE && selectedCard() != null) {
-            String selected = selectedCard();
-            attempt(() -> {
-                if (vault.elements().containsKey(selected)) {
-                    editor.forgetFile(selected);
-                    afterEdit();
-                } else if (editor.deleteCard(selected)) {
-                    afterEdit();
-                } else {
-                    status.setText("Ainda não dá para excluir um card com grafo interno.");
-                }
-            });
+        } else if (event.getCode() == KeyCode.DELETE && !selectedCards().isEmpty()) {
+            deleteSelected(selectedCards());
             event.consume();
         }
     }
+
+    /** Deletes every selected card and file; each one can be undone with Ctrl Z. */
+    void deleteSelected(List<String> ids) {
+        attempt(() -> {
+            int kept = 0;
+            for (String id : ids) {
+                if (cardIn(id) == null && !vault.elements().containsKey(id)) {
+                    continue;
+                }
+                if (vault.elements().containsKey(id)) {
+                    editor.forgetFile(id);
+                } else if (!editor.deleteCard(id)) {
+                    kept++;
+                }
+            }
+            closeCardEditorIfGone();
+            afterEdit();
+            graphView.setSelection(List.of());
+            if (kept > 0) {
+                status.setText(kept == 1 ? "Um card com grafo interno não foi excluído."
+                        : kept + " cards com grafo interno não foram excluídos.");
+            } else if (ids.size() > 1) {
+                status.setText(ids.size() + " itens excluídos. Ctrl Z desfaz um por vez.");
+            }
+        });
+    }
+
+    private void closeCardEditorIfGone() {
+        if (cardEditor != null && !editor.level().contains(cardEditor.card())) {
+            closeNoteEditor();
+            closeCardEditor();
+        }
+    }
+
+    /** The cards selected in the view that is showing: several in the graph with Ctrl. */
+    private List<String> selectedCards() {
+        if (kanbanTab.isSelected()) {
+            return kanbanView.selectedCard() == null ? List.of() : List.of(kanbanView.selectedCard());
+        }
+        return List.copyOf(graphView.selection());
+    }
+
+    /** Ctrl and a click in the graph: the explorer selects the same cards. */
+    @Override
+    public void selectionChanged(java.util.Set<String> ids) {
+        syncingSelection = true;
+        try {
+            explorer.getSelectionModel().clearSelection();
+            selectRows(explorer.getRoot(), ids);
+        } finally {
+            syncingSelection = false;
+        }
+    }
+
+    private void selectRows(TreeItem<Entry> item, java.util.Set<String> ids) {
+        if (item == null) {
+            return;
+        }
+        if (item.getValue() != null && item.getValue().card() != null && ids.contains(item.getValue().card().id())) {
+            explorer.getSelectionModel().select(item);
+        }
+        item.getChildren().forEach(child -> selectRows(child, ids));
+    }
+
+    private boolean syncingSelection;
 
     /** The card selected in the view that is showing. */
     private String selectedCard() {

@@ -71,6 +71,7 @@ public final class GraphView extends Region {
     /** Cards opened with the arrow; they show everything they hold, up close only. */
     final java.util.Set<String> expanded = new java.util.HashSet<>();
     String selected;
+    final java.util.Set<String> multiSelected = new java.util.LinkedHashSet<>();
     String hovered;
     String focus;
     double focusProgress;
@@ -281,10 +282,46 @@ public final class GraphView extends Region {
         return selected;
     }
 
+    /** Cards picked together with Ctrl, plus the one selected last. */
+    public java.util.Set<String> selection() {
+        java.util.Set<String> all = new java.util.LinkedHashSet<>(multiSelected);
+        if (selected != null) {
+            all.add(selected);
+        }
+        return all;
+    }
+
+    /** Shows these cards as selected, as the explorer asks when several rows are picked there. */
+    public void setSelection(java.util.Collection<String> ids) {
+        multiSelected.clear();
+        multiSelected.addAll(ids);
+        selected = ids.isEmpty() ? null : ids.iterator().next();
+        dirty = true;
+    }
+
+    boolean isSelected(String id) {
+        return id.equals(selected) || multiSelected.contains(id);
+    }
+
+    /** Ctrl and a click add the card to the selection, or take it out. */
+    private void toggleInSelection(String id) {
+        if (selected != null) {
+            multiSelected.add(selected);
+        }
+        if (!multiSelected.remove(id)) {
+            multiSelected.add(id);
+        }
+        selected = multiSelected.isEmpty() ? null : multiSelected.iterator().next();
+        if (editor != null) {
+            editor.selectionChanged(selection());
+        }
+    }
+
     /** Selects a card and moves the camera to it. */
     public void focusCard(String id) {
         Visual visual = visuals.get(id);
         if (visual != null) {
+            multiSelected.clear();
             selected = id;
             followed = id;
             camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());
@@ -609,6 +646,12 @@ public final class GraphView extends Region {
             } else if (e.getClickCount() == 2 && editor != null) {
                 editor.openCard(clicked);
             } else if (e.getClickCount() == 1) {
+                if (e.isShortcutDown() && clicked != null) {
+                    toggleInSelection(clicked);
+                    dirty = true;
+                    return;
+                }
+                multiSelected.clear();
                 selected = clicked;
                 if (editor != null) {
                     editor.cardSelected(clicked);

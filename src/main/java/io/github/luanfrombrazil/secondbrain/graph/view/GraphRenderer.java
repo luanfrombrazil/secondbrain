@@ -620,7 +620,7 @@ public final class GraphRenderer {
                               GraphView.Visual v, ZoomLevel renderLevel) {
         double cx = c.screenX(v.x);
         double cy = c.screenY(v.y);
-        boolean selected = card.id().equals(t.selected);
+        boolean selected = t.isSelected(card.id());
         if (renderLevel == ZoomLevel.FARTHEST) {
             double r = dotRadius(card);
             g.setFill(card.stateColor());
@@ -684,7 +684,7 @@ public final class GraphRenderer {
         double corner = Math.max(3, 16 * e);
         g.setFill(COLOR_EXPANDED_SHADOW);
         g.fillRoundRect(x - 3, y + 2, w + 6, h + 8, corner + 6, corner + 6);
-        drawBody(g, card, x, y, w, h, e, card.id().equals(t.selected), true);
+        drawBody(g, card, x, y, w, h, e, t.isSelected(card.id()), true);
 
         double margin = 14 * e;
         drawFullCard(t, g, card, x, y, w, margin, e, true, true);
