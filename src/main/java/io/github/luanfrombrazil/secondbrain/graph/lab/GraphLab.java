@@ -97,13 +97,18 @@ public final class GraphLab extends BorderPane {
         reorganize.setOnAction(e -> view.reorganize(layout.getValue()));
         Button recenter = new Button("Centralizar");
         recenter.setOnAction(e -> view.recenter());
+        Button shapes = new Button("Formas");
+        shapes.setOnAction(e -> {
+            Samples.Sample sample = Samples.shapes();
+            view.show(sample.graph(), sample.cards(), sample.pointNotes());
+        });
         Button copy = new Button("Copiar valores");
         copy.setOnAction(e -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(settingsAsText());
             Clipboard.getSystemClipboard().setContent(content);
         });
-        HBox buttons = new HBox(6, reorganize, recenter, copy);
+        HBox buttons = new HBox(6, reorganize, recenter, shapes, copy);
         buttons.setStyle("-fx-padding: 8 0 0 0;");
         controls.getChildren().add(buttons);
 

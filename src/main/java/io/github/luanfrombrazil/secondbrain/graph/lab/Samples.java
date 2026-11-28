@@ -3,6 +3,7 @@ package io.github.luanfrombrazil.secondbrain.graph.lab;
 import io.github.luanfrombrazil.secondbrain.graph.view.GraphRenderer;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
+import io.github.luanfrombrazil.secondbrain.graph.view.data.Look;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
@@ -87,6 +88,63 @@ public final class Samples {
             pointNotes.add(new PointNote("Artigo " + (i + 1) + ".pdf", List.of(id)));
         }
         return new Sample(new Graph(nodes, connections, links), cards, pointNotes);
+    }
+
+
+    /** One card of each shape (D-82), and a note with each tape, to compare them side by side. */
+    public static Sample shapes() {
+        List<Node> nodes = new ArrayList<>();
+        Map<String, CardData> cards = new LinkedHashMap<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        Color deckBlue = Color.web("#3574f0");
+        List<Look.Dot> inner = List.of(new Look.Dot(GraphRenderer.COLOR_DONE, 0), new Look.Dot(GraphRenderer.COLOR_DONE, 0),
+                new Look.Dot(GraphRenderer.COLOR_IN_PROGRESS, 1), new Look.Dot(GraphRenderer.COLOR_AVAILABLE, 1),
+                new Look.Dot(GraphRenderer.COLOR_AVAILABLE, 1), new Look.Dot(GraphRenderer.COLOR_BLOCKED, 2),
+                new Look.Dot(GraphRenderer.COLOR_BLOCKED, 3));
+        add(nodes, cards, shaped("container", "Cálculo II", GraphRenderer.COLOR_IN_PROGRESS, List.of(), true,
+                new Look.Container(inner, 2, 7)));
+        add(nodes, cards, shaped("topic", "Limites", GraphRenderer.COLOR_DONE,
+                List.of(new CardData.Task("Lista 1", true), new CardData.Task("Lista 2", true)), false, Look.TOPIC));
+        add(nodes, cards, shaped("task", "Entregar a lista 3", GraphRenderer.COLOR_IN_PROGRESS,
+                List.of(new CardData.Task("Questões 1 a 5", true), new CardData.Task("Passar a limpo", false)), false,
+                new Look.Task(today.plusDays(4), false)));
+        add(nodes, cards, shaped("task-done", "Prova 1", GraphRenderer.COLOR_DONE, List.of(), false,
+                new Look.Task(today.minusDays(6), true)));
+        Look.Tape[] tapes = Look.Tape.values();
+        String[] colors = {"#F2D16B", "#F29BB5", "#7FC890", "#8EC5F2", "#C3A6F2", null};
+        String[] titles = {"Ideia para o TCC", "Dúvida da aula", "Citação boa", "Lembrar de revisar", "Leitura",
+                "Rascunho"};
+        double[] angles = {-2.5, 1.5, 3, -1, 2, -3};
+        for (int i = 0; i < colors.length; i++) {
+            add(nodes, cards, shaped("note-" + i, titles[i], GraphRenderer.COLOR_AVAILABLE,
+                    i == 0 ? List.of(new CardData.Task("Comparar com o artigo", false)) : List.of(), false,
+                    new Look.Note(colors[i] == null ? null : Color.web(colors[i]), tapes[i % tapes.length], angles[i])));
+        }
+        add(nodes, cards, shaped("deck", "Cálculo · fórmulas", GraphRenderer.COLOR_IN_PROGRESS, List.of(), false,
+                new Look.Deck(12, 5, 30)));
+        add(nodes, cards, shaped("flashcard", "Derivada", GraphRenderer.COLOR_AVAILABLE, List.of(), false,
+                new Look.Flashcard("Cálculo · fórmulas", deckBlue, "d/dx sen(x) = ?", "cos(x)", 3)));
+        add(nodes, cards, shaped("file-pdf", "Stewart - Cálculo.pdf", Color.web("#8f7fd1"), List.of(), false,
+                new Look.File("pdf", null)));
+        add(nodes, cards, shaped("file-epub", "O Andar do Bêbado.epub", Color.web("#8f7fd1"), List.of(), false,
+                new Look.File("epub", null)));
+        return new Sample(new Graph(nodes, List.of(), List.of()), cards, List.of());
+    }
+
+    /** Loose cards, each fixed in its place of a grid of four columns. */
+    private static void add(List<Node> nodes, Map<String, CardData> cards, CardData card) {
+        int i = nodes.size();
+        nodes.add(new Node(card.id(), null, new io.github.luanfrombrazil.secondbrain.graph.Point(
+                (i % 4 - 1.5) * (Node.WIDTH + 70), (i / 4 - 1) * (Node.HEIGHT + 70))));
+        cards.put(card.id(), card);
+    }
+
+    private static CardData shaped(String id, String title, Color color, List<CardData.Task> tasks, boolean inner,
+                                   Look look) {
+        int done = (int) tasks.stream().filter(CardData.Task::done).count();
+        boolean file = look instanceof Look.File;
+        return new CardData(id, title, color, tasks.isEmpty() ? 0 : (double) done / tasks.size(), 0.6, tasks,
+                List.of(), inner, !tasks.isEmpty() && look == Look.TOPIC, false, file, look);
     }
 
     private static String pickParent(List<String> candidates, Map<String, Integer> childCount, Random random) {
