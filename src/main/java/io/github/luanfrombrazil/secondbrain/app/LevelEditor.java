@@ -1,7 +1,9 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.card.CardShape;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
+import io.github.luanfrombrazil.secondbrain.card.NoteColor;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.Properties;
 import io.github.luanfrombrazil.secondbrain.property.Property;
@@ -381,6 +383,22 @@ public final class LevelEditor {
         editCard(card, c -> c.setTypeId(typeId), false);
     }
 
+    /** The shape belongs to the type, so every card of the type changes with it (D-82). */
+    public void setTypeShape(String typeId, CardShape shape) throws IOException {
+        List<CardType> types = track.types();
+        for (int i = 0; i < types.size(); i++) {
+            if (types.get(i).id().equals(typeId)) {
+                types.set(i, types.get(i).withShape(shape));
+            }
+        }
+        vault.saveTrack(track);
+    }
+
+    /** @param color the note's color, or null for grey */
+    public void setNoteColor(Card card, NoteColor color) throws IOException {
+        editCard(card, c -> c.setNoteColor(color), false);
+    }
+
     /** @param optionId the new state, or null for a card with no state */
     public void setState(Card card, String optionId) throws IOException {
         editCard(card, c -> {
@@ -535,6 +553,7 @@ public final class LevelEditor {
     private void editCard(Card card, Consumer<Card> change, boolean stateChosenByUser) throws IOException {
         String title = card.title();
         String typeId = card.typeId();
+        var noteColor = card.noteColor();
         java.util.Set<String> refused = new java.util.LinkedHashSet<>(card.refusedSections());
         List<StoredProperty> properties = new ArrayList<>();
         card.properties().forEach(p -> properties.add(new StoredProperty(p.kind(), p.toData())));
@@ -547,6 +566,7 @@ public final class LevelEditor {
                 () -> {
                     card.setTitle(title);
                     card.setTypeId(typeId);
+                    card.setNoteColor(noteColor);
                     card.refusedSections().clear();
                     card.refusedSections().addAll(refused);
                     card.properties().clear();

@@ -21,6 +21,9 @@ public final class Card {
     private final List<Card> innerCards = new ArrayList<>();
     private double[] fixedPoint;
     private final Set<String> refusedSections = new LinkedHashSet<>();
+    private NoteColor noteColor;
+    private NoteTape tape;
+    private double tapeAngle;
 
     public Card(String id, String title, String notePath) {
         this.id = id;
@@ -91,5 +94,34 @@ public final class Card {
 
     public void setFixedPoint(double[] fixedPoint) {
         this.fixedPoint = fixedPoint;
+    }
+
+    /** The color chosen for a note-shaped card, or null for grey. */
+    public NoteColor noteColor() {
+        return noteColor;
+    }
+
+    public void setNoteColor(NoteColor noteColor) {
+        this.noteColor = noteColor;
+    }
+
+    /** The tape drawn when the card was created; a card from before that gets one from its id. */
+    public NoteTape tape() {
+        return tape != null ? tape : NoteTape.forId(id);
+    }
+
+    /** Whether the tape was drawn and stored, rather than taken from the id. */
+    public boolean hasStoredTape() {
+        return tape != null;
+    }
+
+    /** The tape's tilt, in degrees. */
+    public double tapeAngle() {
+        return tapeAngle;
+    }
+
+    public void setTape(NoteTape tape, double angle) {
+        this.tape = tape;
+        this.tapeAngle = angle;
     }
 }
