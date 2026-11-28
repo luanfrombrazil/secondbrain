@@ -1,12 +1,16 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.card.CardShape;
+import io.github.luanfrombrazil.secondbrain.card.CardType;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
 import io.github.luanfrombrazil.secondbrain.graph.Point;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
+import io.github.luanfrombrazil.secondbrain.graph.view.data.Look;
 import io.github.luanfrombrazil.secondbrain.note.NoteLinks;
+import io.github.luanfrombrazil.secondbrain.property.DateProperty;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.SelectionProperty;
 import io.github.luanfrombrazil.secondbrain.property.TextProperty;
@@ -65,7 +69,7 @@ final class TrackGraphBridge {
             double[] point = file.point();
             nodes.add(new Node(file.id(), null, point == null ? null : new Point(point[0], point[1])));
             cards.put(file.id(), new CardData(file.id(), file.name(), FILE_COLOR, 0, 0.3, List.of(), List.of(),
-                    false, false, !file.exists(), true));
+                    false, false, !file.exists(), true, new Look.File(Look.File.extensionOf(file.name()), null)));
         }
         for (Card card : level) {
             double[] fixed = card.fixedPoint();
@@ -102,7 +106,68 @@ final class TrackGraphBridge {
         return new CardData(card.id(), card.title(), color(track, card), progress(track, card, tasks.size(), done),
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
                 tasks, details(track, card), !card.innerCards().isEmpty(),
-                card.property(ProgressProperty.class).isPresent(), inError(track, card, noteText), false);
+                card.property(ProgressProperty.class).isPresent(), inError(track, card, noteText), false,
+                look(track, card));
+    }
+
+    /** The shape of the card's type (D-82), with what only that shape shows. */
+    static Look look(Track track, Card card) {
+        CardShape shape = track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
+                .map(CardType::shape).orElse(CardShape.TOPIC);
+        return switch (shape) {
+            case TOPIC -> Look.TOPIC;
+            case CONTAINER -> container(track, card);
+            case TASK -> new Look.Task(due(card), isDone(track, card));
+            case NOTE -> new Look.Note(card.noteColor() == null ? null : Color.web(card.noteColor().hex()),
+                    Look.Tape.valueOf(card.tape().name()), card.tapeAngle());
+        };
+    }
+
+    /** The inner cards as dots, each in the column of its longest chain of prerequisites inside. */
+    private static Look.Container container(Track track, Card card) {
+        Map<String, Card> inner = new LinkedHashMap<>();
+        card.innerCards().forEach(c -> inner.put(c.id(), c));
+        Map<String, Integer> columns = new java.util.HashMap<>();
+        List<Look.Dot> dots = new ArrayList<>();
+        int done = 0;
+        for (Card c : inner.values()) {
+            dots.add(new Look.Dot(color(track, c), column(c, inner, columns, new HashSet<>())));
+            done += isDone(track, c) ? 1 : 0;
+        }
+        return new Look.Container(dots, done, inner.size());
+    }
+
+    private static int column(Card card, Map<String, Card> level, Map<String, Integer> known, Set<String> visiting) {
+        Integer column = known.get(card.id());
+        if (column != null) {
+            return column;
+        }
+        if (!visiting.add(card.id())) {
+            return 0;
+        }
+        int deepest = 0;
+        for (String id : card.dependencies()) {
+            Card prerequisite = level.get(id);
+            if (prerequisite != null) {
+                deepest = Math.max(deepest, column(prerequisite, level, known, visiting) + 1);
+            }
+        }
+        known.put(card.id(), deepest);
+        return deepest;
+    }
+
+    /** The next date of the card from today on or, when all have passed, the last one. */
+    static java.time.LocalDate due(Card card) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<java.time.LocalDate> days = card.properties().stream().filter(DateProperty.class::isInstance)
+                .map(p -> ((DateProperty) p).day()).sorted().toList();
+        return days.stream().filter(day -> !day.isBefore(today)).findFirst()
+                .orElse(days.isEmpty() ? null : days.getLast());
+    }
+
+    private static boolean isDone(Track track, Card card) {
+        return card.property(StateProperty.class).flatMap(state -> track.option(state.optionId()))
+                .filter(option -> option.category() == StateOption.Category.DONE).isPresent();
     }
 
     /** What the expanded card lists besides the tasks: type, state, selections and texts, in the card's order. */

@@ -1,0 +1,81 @@
+package io.github.luanfrombrazil.secondbrain.graph.view.data;
+
+import javafx.scene.image.Image;
+import javafx.scene.paint.Color;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * The shape a card is drawn with, and what only that shape shows (D-82). The shape changes the
+ * drawing only: every card keeps its state, tasks and connections.
+ */
+public sealed interface Look {
+
+    Topic TOPIC = new Topic();
+
+    /** The plain card, with the state stripe. */
+    record Topic() implements Look {
+    }
+
+    /**
+     * A binder: a tab in the state's color, a pile of cards behind and the inner graph as dots.
+     *
+     * @param preview the inner cards, each with its state color and its column in the inner graph
+     * @param done    finished inner cards
+     */
+    record Container(List<Dot> preview, int done, int total) implements Look {
+    }
+
+    /** One inner card in the binder's preview. */
+    record Dot(Color color, int column) {
+    }
+
+    /**
+     * A ticket: a stub with the deadline's day, a perforation, the tasks and a countdown.
+     *
+     * @param due  the day of the deadline, or null
+     * @param done whether the activity is finished
+     */
+    record Task(LocalDate due, boolean done) implements Look {
+    }
+
+    /**
+     * A sheet of glass in the note's color, held by translucent tape.
+     *
+     * @param color     the chosen color, or null for grey
+     * @param tapeAngle the tape's tilt, in degrees
+     */
+    record Note(Color color, Tape tape, double tapeAngle) implements Look {
+    }
+
+    /** Where the tape holds the note. */
+    enum Tape { CENTER, OFFSET, TWO_CORNERS, ONE_CORNER }
+
+    /** A deck of flashcards: its cover, a ring with today's cards and the counts. */
+    record Deck(int newCards, int learning, int review) implements Look {
+    }
+
+    /**
+     * One flashcard, only inside its deck. The answer stays blurred until it is revealed.
+     *
+     * @param dueInDays days until the next review
+     */
+    record Flashcard(String deck, Color deckColor, String question, String answer, int dueInDays) implements Look {
+    }
+
+    /**
+     * A file placed in the graph.
+     *
+     * @param extension such as "pdf", without the dot; empty for none
+     * @param thumbnail the page, cover or picture, or null while there is none
+     */
+    record File(String extension, Image thumbnail) implements Look {
+
+        /** The extension of a file name, in lower case. */
+        public static String extensionOf(String name) {
+            int dot = name.lastIndexOf('.');
+            return dot <= 0 || dot == name.length() - 1 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+}

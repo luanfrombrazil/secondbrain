@@ -70,6 +70,8 @@ public final class GraphView extends Region {
     double levelTransition = 1;
     /** Cards opened with the arrow; they show everything they hold, up close only. */
     final java.util.Set<String> expanded = new java.util.HashSet<>();
+    /** Flashcards whose answer shows. */
+    final java.util.Set<String> revealed = new java.util.HashSet<>();
     String selected;
     final java.util.Set<String> multiSelected = new java.util.LinkedHashSet<>();
     String hovered;
@@ -688,6 +690,11 @@ public final class GraphView extends Region {
                     toggleTaskHere(id, control.index());
                 }
             }
+            case REVEAL -> {
+                if (!revealed.remove(id)) {
+                    revealed.add(id);
+                }
+            }
         }
     }
 
@@ -699,7 +706,8 @@ public final class GraphView extends Region {
         tasks.set(index, new CardData.Task(task.text(), !task.done()));
         long done = tasks.stream().filter(CardData.Task::done).count();
         cards.put(id, new CardData(id, card.title(), card.stateColor(), (double) done / tasks.size(), card.weight(),
-                tasks, card.details(), card.hasInnerGraph(), card.showsProgress(), card.inError(), card.isFile()));
+                tasks, card.details(), card.hasInnerGraph(), card.showsProgress(), card.inError(), card.isFile(),
+                card.look()));
     }
 
     public CardData card(String id) {
