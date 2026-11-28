@@ -5,7 +5,10 @@ import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layouts;
 import io.github.luanfrombrazil.secondbrain.graph.layout.dependency.DependencyLayout;
 import io.github.luanfrombrazil.secondbrain.graph.lab.Samples;
+import io.github.luanfrombrazil.secondbrain.graph.Edge;
+import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
+import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
 import javafx.application.Platform;
 import javafx.event.Event;
 import javafx.event.EventType;
@@ -66,6 +69,7 @@ class ScreenshotTest {
         capture(folder, new DependencyLayout(), 10, 0.72, "zoom-medium");
         capture(folder, new DependencyLayout(), 10, 1.0, "zoom-near");
         dragFromHandleCreatesConnection();
+        dragSidewaysChoosesColumn(folder);
         captureLinkedElements(folder);
         captureLevelTransition(folder);
         benchmark();
@@ -181,6 +185,71 @@ class ScreenshotTest {
         if (!view.graph.dependenciesOf("loose-1").equals(java.util.List.of("loose-3"))) {
             failure = new AssertionError("Right drag did not connect: " + view.graph.connections());
         }
+    }
+
+    /** D-83: a card dragged sideways snaps to a column, and only keeps it between its prerequisites and dependents. */
+    private void dragSidewaysChoosesColumn(Path folder) throws IOException {
+        DependencyLayout layout = new DependencyLayout();
+        GraphView view = new GraphView(new ViewParameters(), layout);
+        view.stopAnimation();
+        new Scene(view, WIDTH, HEIGHT);
+        view.resize(WIDTH, HEIGHT);
+        view.layout();
+        java.util.Map<String, CardData> cards = new java.util.LinkedHashMap<>();
+        for (String id : java.util.List.of("a", "b", "c", "x")) {
+            cards.put(id, new CardData(id, "Card " + id, GraphRenderer.COLOR_AVAILABLE, 0, 0.5,
+                    java.util.List.of(), java.util.List.of(), false, false, false, false));
+        }
+        Graph graph = new Graph(java.util.List.of(new Node("a", null, null), new Node("b", null, null),
+                new Node("c", null, null), new Node("x", null, null)),
+                java.util.List.of(new Edge("a", "b"), new Edge("b", "c")), java.util.List.of());
+        view.show(graph, cards, java.util.List.of());
+        view.settle();
+        double step = layout.columnX(1);
+
+        dragCard(view, "c", step, folder.resolve("column-drag.png"));
+        // Past c, which depends on it: b slides back.
+        dragCard(view, "b", 3 * step, null);
+        double bAfterRefusal = view.visuals.get("b").targetX;
+        dragCard(view, "a", -3 * step, null);
+        // The loose card leaves the strip, which starts under the leftmost column.
+        int stripColumn = layout.columnAt(view.visuals.get("x").targetX);
+        dragCard(view, "x", step, null);
+        if (!java.util.Objects.equals(view.graph.node("c").column(), 3)
+                || view.graph.node("b").column() != null || bAfterRefusal != step
+                || !java.util.Objects.equals(view.graph.node("a").column(), -3)
+                || !java.util.Objects.equals(view.graph.node("x").column(), stripColumn + 1)) {
+            failure = new AssertionError("Sideways drag chose the wrong columns: "
+                    + view.graph.nodes() + " b at " + bAfterRefusal);
+        }
+
+        Camera c = view.camera();
+        double before = c.screenX(0);
+        fire(view, MouseEvent.MOUSE_PRESSED, 5, 5);
+        fire(view, MouseEvent.MOUSE_DRAGGED, 105, 5);
+        fire(view, MouseEvent.MOUSE_RELEASED, 105, 5);
+        view.settle();
+        if (Math.abs(c.screenX(0) - before - 100) > 1) {
+            failure = new AssertionError("Dragging empty space no longer pans the camera");
+        }
+    }
+
+    private void dragCard(GraphView view, String id, double byWorldX, Path capture) throws IOException {
+        Camera c = view.camera();
+        GraphView.Visual visual = view.visuals.get(id);
+        double x = c.screenX(visual.x);
+        double y = c.screenY(visual.y);
+        double toX = c.screenX(visual.x + byWorldX);
+        fire(view, MouseEvent.MOUSE_PRESSED, x, y);
+        fire(view, MouseEvent.MOUSE_DRAGGED, (x + toX) / 2, y + 40);
+        fire(view, MouseEvent.MOUSE_DRAGGED, toX, y + 80);
+        if (capture != null) {
+            view.settle();
+            view.drawNow();
+            ImageIO.write(toBuffered(view.canvas().snapshot(null, null)), "png", capture.toFile());
+        }
+        fire(view, MouseEvent.MOUSE_RELEASED, toX, y + 80);
+        view.settle();
     }
 
     private void fire(GraphView view, EventType<MouseEvent> type, double x, double y) {

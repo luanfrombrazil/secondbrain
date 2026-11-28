@@ -35,4 +35,8 @@ public interface GraphEditor {
     /** A click on the card's maximize button: shows its inner graph. */
     default void openInnerGraph(String cardId) {
     }
+
+    /** A card dragged sideways and dropped in a column it is allowed to take (D-83). */
+    default void columnChosen(String cardId, int column) {
+    }
 }

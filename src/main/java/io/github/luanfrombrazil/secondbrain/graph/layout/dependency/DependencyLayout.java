@@ -4,7 +4,7 @@ import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
 import io.github.luanfrombrazil.secondbrain.graph.Point;
-import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
+import io.github.luanfrombrazil.secondbrain.graph.layout.ColumnLayout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Tunable;
 import io.github.luanfrombrazil.secondbrain.graph.layout.common.Forest;
 import io.github.luanfrombrazil.secondbrain.graph.layout.common.LooseCards;
@@ -16,10 +16,11 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Columns by depth: each card sits to the right of everything it depends on.
+ * Columns by depth: each card sits to the right of everything it depends on, in the column
+ * the user chose or else the first one its chain allows (see {@link Columns}).
  * A parent is centered between its children; with a single child, both share a row.
  */
-public final class DependencyLayout implements Layout {
+public final class DependencyLayout implements ColumnLayout {
 
     private double columnGap = 130;
     private double rowGap = 40;
@@ -46,10 +47,31 @@ public final class DependencyLayout implements Layout {
 
     @Override
     public Map<String, Point> compute(Graph graph) {
-        return LooseCards.place(graph, arrange(graph, new Forest(graph)), rowGap);
+        Map<String, Integer> columns = Columns.assign(graph);
+        return LooseCards.place(graph, arrange(graph, columns, new Forest(graph, columns)), rowGap);
     }
 
-    private Map<String, Point> arrange(Graph graph, Forest f) {
+    @Override
+    public Map<String, Integer> columns(Graph graph) {
+        return Columns.assign(graph);
+    }
+
+    @Override
+    public double columnX(int column) {
+        return column * (Node.WIDTH + columnGap);
+    }
+
+    @Override
+    public int columnAt(double x) {
+        return (int) Math.round(x / (Node.WIDTH + columnGap));
+    }
+
+    @Override
+    public boolean allows(Graph graph, String id, int column) {
+        return Columns.allows(graph, Columns.assign(graph), id, column);
+    }
+
+    private Map<String, Point> arrange(Graph graph, Map<String, Integer> columns, Forest f) {
         double stepX = Node.WIDTH + columnGap;
         double stepY = Node.HEIGHT + rowGap;
 
@@ -62,12 +84,12 @@ public final class DependencyLayout implements Layout {
             reorder(graph, f, ys);
         }
 
-        centerMergesAndSeparate(graph, f, stepY, ys);
-        clearSkippingConnections(graph, f, ys);
-        centerMergesAndSeparate(graph, f, stepY, ys);
+        centerMergesAndSeparate(graph, columns, f, stepY, ys);
+        clearSkippingConnections(graph, columns, f, ys);
+        centerMergesAndSeparate(graph, columns, f, stepY, ys);
 
         Map<String, Point> positions = new HashMap<>();
-        ys.forEach((id, y) -> positions.put(id, new Point(graph.layer(id) * stepX, y)));
+        ys.forEach((id, y) -> positions.put(id, new Point(columns.get(id) * stepX, y)));
         return positions;
     }
 
@@ -75,13 +97,13 @@ public final class DependencyLayout implements Layout {
      * A connection that skips columns must not pass behind the cards in between: a card
      * in its way steps aside, taking along the cards that hang from it.
      */
-    private void clearSkippingConnections(Graph graph, Forest f, Map<String, Double> ys) {
+    private void clearSkippingConnections(Graph graph, Map<String, Integer> layers, Forest f, Map<String, Double> ys) {
         TreeMap<Integer, List<String>> columns = new TreeMap<>();
         ys.keySet().stream().sorted().forEach(id ->
-                columns.computeIfAbsent(graph.layer(id), k -> new ArrayList<>()).add(id));
+                columns.computeIfAbsent(layers.get(id), k -> new ArrayList<>()).add(id));
         for (Edge edge : graph.connections()) {
-            int from = graph.layer(edge.source());
-            int to = graph.layer(edge.target());
+            int from = layers.get(edge.source());
+            int to = layers.get(edge.target());
             for (int layer = from + 1; layer < to; layer++) {
                 double progress = (double) (layer - from) / (to - from);
                 for (String id : columns.getOrDefault(layer, List.of())) {
@@ -99,9 +121,10 @@ public final class DependencyLayout implements Layout {
      * Column by column: a card with several parents moves to the middle of them, taking its
      * subtree along, and cards that end up too close are pushed apart.
      */
-    private void centerMergesAndSeparate(Graph graph, Forest f, double stepY, Map<String, Double> ys) {
+    private void centerMergesAndSeparate(Graph graph, Map<String, Integer> layers, Forest f, double stepY,
+                                         Map<String, Double> ys) {
         TreeMap<Integer, List<String>> columns = new TreeMap<>();
-        ys.keySet().forEach(id -> columns.computeIfAbsent(graph.layer(id), k -> new ArrayList<>()).add(id));
+        ys.keySet().forEach(id -> columns.computeIfAbsent(layers.get(id), k -> new ArrayList<>()).add(id));
         for (List<String> column : columns.values()) {
             for (String id : column) {
                 List<String> parents = graph.dependenciesOf(id);

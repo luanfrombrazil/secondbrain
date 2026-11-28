@@ -2,6 +2,7 @@ package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
+import io.github.luanfrombrazil.secondbrain.graph.layout.dependency.Columns;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.Properties;
 import io.github.luanfrombrazil.secondbrain.property.Property;
@@ -214,20 +215,49 @@ public final class LevelEditor {
         }
         double[] prerequisitePoint = prerequisite.fixedPoint();
         double[] dependentPoint = dependent.fixedPoint();
-        List<Card> touched = List.of(prerequisite, dependent);
+        // The new prerequisite goes right before the dependent, and its chain steps left with it (D-83).
+        Map<Card, Integer> columnsAfter = new HashMap<>();
+        Columns.forConnection(TrackGraphBridge.build(track, level, c -> "").graph(), prerequisiteId, dependentId)
+                .forEach((id, column) -> columnsAfter.put(find(level, id), column));
+        Map<Card, Integer> columnsBefore = new HashMap<>();
+        columnsAfter.keySet().forEach(card -> columnsBefore.put(card, card.column()));
+        Set<Card> touchedSet = new java.util.LinkedHashSet<>(List.of(prerequisite, dependent));
+        touchedSet.addAll(columnsAfter.keySet());
+        List<Card> touched = List.copyOf(touchedSet);
         perform(new Edit(
                 () -> {
                     Connections.connect(level, prerequisite, dependent);
+                    columnsAfter.forEach(Card::setColumn);
                     vault.saveCards(track, touched);
                 },
                 () -> {
                     Connections.disconnect(prerequisite, dependent);
                     prerequisite.setFixedPoint(prerequisitePoint);
                     dependent.setFixedPoint(dependentPoint);
+                    columnsBefore.forEach(Card::setColumn);
                     vault.saveCards(track, touched);
                 },
                 snapshot(), null));
         return true;
+    }
+
+    /** The column the user dragged the card to in the dependency layout; null lets the layout choose (D-83). */
+    public void setColumn(Card card, Integer column) throws IOException {
+        Integer before = card.column();
+        if (Objects.equals(before, column)) {
+            return;
+        }
+        List<Card> touched = List.of(card);
+        perform(new Edit(
+                () -> {
+                    card.setColumn(column);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    card.setColumn(before);
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
     }
 
     /** @return false for a card that has an inner graph, which cannot be deleted yet */
@@ -276,11 +306,13 @@ public final class LevelEditor {
         card.properties().forEach(p -> propertiesBefore.add(new StoredProperty(p.kind(), p.toData())));
         String noteBefore = Vault.baseName(card);
         double[] fixedBefore = card.fixedPoint();
+        Integer columnBefore = card.column();
         perform(new Edit(
                 () -> {
                     Connections.removeKeepingChain(from, card);
                     adoptTrackValues(card, to);
                     card.setFixedPoint(null);
+                    card.setColumn(null);
                     vault.moveCard(track, owner, card, to, null);
                     StateRules.reevaluate(to, null).forEach(change -> {
                         try {
@@ -302,6 +334,7 @@ public final class LevelEditor {
                     card.properties().clear();
                     propertiesBefore.forEach(p -> Properties.fromData(p.kind(), p.data()).ifPresent(card.properties()::add));
                     card.setFixedPoint(fixedBefore);
+                    card.setColumn(columnBefore);
                     dependenciesBefore.forEach((c, deps) -> {
                         c.dependencies().clear();
                         c.dependencies().addAll(deps);

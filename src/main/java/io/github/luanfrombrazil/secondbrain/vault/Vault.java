@@ -157,6 +157,9 @@ public final class Vault implements AutoCloseable {
         if (card.fixedPoint() != null) {
             data.put("fixed", List.of(card.fixedPoint()[0], card.fixedPoint()[1]));
         }
+        if (card.column() != null) {
+            data.put("column", card.column());
+        }
         List<Map<String, Object>> properties = new ArrayList<>();
         for (Property property : card.properties()) {
             Map<String, Object> entry = new LinkedHashMap<>(property.toData());
@@ -573,6 +576,9 @@ public final class Vault implements AutoCloseable {
         List<Number> fixed = (List<Number>) data.get("fixed");
         if (fixed != null) {
             card.setFixedPoint(new double[]{fixed.get(0).doubleValue(), fixed.get(1).doubleValue()});
+        }
+        if (data.get("column") instanceof Number column) {
+            card.setColumn(column.intValue());
         }
         for (Map<String, Object> entry : (List<Map<String, Object>>) data.getOrDefault("properties", List.of())) {
             Properties.fromData((String) entry.get("kind"), entry).ifPresent(card.properties()::add);
