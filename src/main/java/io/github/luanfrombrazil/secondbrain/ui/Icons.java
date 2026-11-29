@@ -20,6 +20,15 @@ public final class Icons {
 
     public static final Color DEFAULT = Color.web("#9da0a8");
 
+    /** Icons of the bars (tabs, tool buttons), as in IntelliJ's New UI. */
+    public static final double TOOLBAR = 16;
+    /** The glyphs of minimize, maximize, restore and close, as in Windows 11. */
+    public static final double WINDOW_GLYPH = 10;
+    /** The stroke on screen, in pixels, whatever the icon's size: thin, as in IntelliJ. */
+    public static final double STROKE = 1.25;
+    /** The diameter of the dots (··· and the drag handle), larger than the line so they still show. */
+    public static final double DOT = 2;
+
     private static final Map<String, List<String>> PATHS = Map.ofEntries(
             Map.entry("layers", List.of("M12 2L21 7L12 12L3 7L12 2Z", "M3 12L12 17L21 12", "M3 17L12 22L21 17")),
             Map.entry("graph", List.of(
@@ -30,7 +39,7 @@ public final class Icons {
             Map.entry("kanban", List.of(
                     "M19 3H5C3.89543 3 3 3.89543 3 5V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V5C21 3.89543 20.1046 3 19 3Z",
                     "M8 7V14M12 7V11M16 7V16")),
-            Map.entry("list", List.of("M8 6H21M8 12H21M8 18H21M3 6H3.01M3 12H3.01M3 18H3.01")),
+            Map.entry("list", List.of("M8 6H21M8 12H21M8 18H21", "M3 6H3.01M3 12H3.01M3 18H3.01")),
             Map.entry("calendar", List.of(
                     "M19 4H5C3.89543 4 3 4.89543 3 6V20C3 21.1046 3.89543 22 5 22H19C20.1046 22 21 21.1046 21 20V6C21 4.89543 20.1046 4 19 4Z",
                     "M16 2V6M8 2V6M3 10H21")),
@@ -90,7 +99,7 @@ public final class Icons {
         return icon(name, size, DEFAULT);
     }
 
-    /** The icon at that size in pixels; its strokes keep the 2/24 weight of the design. */
+    /** The icon at that size in pixels, drawn with a {@link #STROKE} line whatever the size. */
     public static Node icon(String name, double size, Paint color) {
         // An empty 24 by 24 square keeps every icon on the same grid, whatever its drawing covers.
         javafx.scene.shape.Rectangle grid = new javafx.scene.shape.Rectangle(24, 24, Color.TRANSPARENT);
@@ -100,7 +109,8 @@ public final class Icons {
             shape.setContent(path);
             shape.setFill(Color.TRANSPARENT);
             shape.setStroke(color);
-            shape.setStrokeWidth(2);
+            // A dot is a stroke of no length: with the thin line it would almost vanish.
+            shape.setStrokeWidth((path.matches("(M[0-9.]+ [0-9.]+H[0-9.]+01)+") ? DOT : STROKE) * 24 / size);
             shape.setStrokeLineCap(StrokeLineCap.ROUND);
             shape.setStrokeLineJoin(StrokeLineJoin.ROUND);
             group.getChildren().add(shape);
@@ -116,5 +126,36 @@ public final class Icons {
         box.getStyleClass().add("icon");
         box.setMouseTransparent(true);
         return box;
+    }
+
+    /**
+     * The Windows 11 caption glyphs, {@link #WINDOW_GLYPH} pixels wide with a 1 px line:
+     * "minimize", "maximize", "restore" (two squares, the back one only where it shows) and "close".
+     * Drawn on half pixels so the lines stay sharp; the color comes from the CSS (-fx-stroke).
+     */
+    public static Node windowGlyph(String name) {
+        double s = WINDOW_GLYPH;
+        double e = s - 0.5;
+        String path = switch (name) {
+            case "minimize" -> "M0.5 " + (s / 2 - 0.5) + "H" + e;
+            case "maximize" -> "M0.5 0.5H" + e + "V" + e + "H0.5Z";
+            // Front square at the bottom left; the back one, 2 px up and to the right, shows only
+            // above and to the right of it.
+            case "restore" -> "M0.5 2.5H" + (e - 2) + "V" + e + "H0.5Z"
+                    + "M2.5 2.5V0.5H" + e + "V" + (e - 2) + "H" + (e - 2);
+            case "close" -> "M0.5 0.5L" + e + " " + e + "M" + e + " 0.5L0.5 " + e;
+            default -> throw new IllegalArgumentException(name);
+        };
+        SVGPath shape = new SVGPath();
+        shape.setContent(path);
+        shape.setFill(Color.TRANSPARENT);
+        shape.setStroke(DEFAULT);
+        shape.setStrokeWidth(1);
+        shape.setStrokeLineCap(StrokeLineCap.SQUARE);
+        shape.getStyleClass().add("window-glyph");
+        javafx.scene.shape.Rectangle grid = new javafx.scene.shape.Rectangle(s, s, Color.TRANSPARENT);
+        Group group = new Group(grid, shape);
+        group.setMouseTransparent(true);
+        return group;
     }
 }
