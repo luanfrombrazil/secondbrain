@@ -150,11 +150,15 @@ public final class Graph {
         return new Graph(updated, edges, links);
     }
 
-    /** The same graph with the node's chosen column changed; null makes it automatic again. */
+    /**
+     * The same graph with the node's chosen column changed; null makes it automatic again.
+     * Choosing a column ends the fixed point of a loose card (D-83).
+     */
     public Graph withColumn(String id, Integer column) {
         require(id);
         List<Node> updated = nodes.values().stream()
-                .map(n -> n.id().equals(id) ? n.withColumn(column) : n)
+                .map(n -> !n.id().equals(id) ? n
+                        : column == null ? n.withColumn(null) : n.withoutFixed().withColumn(column))
                 .toList();
         return new Graph(updated, connections, links);
     }

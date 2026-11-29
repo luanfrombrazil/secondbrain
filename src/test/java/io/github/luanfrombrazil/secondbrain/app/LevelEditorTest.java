@@ -120,6 +120,25 @@ class LevelEditorTest {
     }
 
     @Test
+    void aLooseCardDraggedIntoAColumnLeavesItsPointAndUndoPutsItBack() throws IOException {
+        Card loose = editor.createCard("Solto", new double[]{40, 70});
+        editor.setColumn(loose, 2);
+        assertEquals(2, loose.column());
+        assertNull(loose.fixedPoint());
+
+        assertTrue(editor.undo());
+        assertNull(loose.column());
+        assertEquals(40, loose.fixedPoint()[0]);
+        assertEquals(70, loose.fixedPoint()[1]);
+
+        assertTrue(editor.redo());
+        assertEquals(2, columnOnDisk(loose));
+        Card reloaded = vault.tracks().getFirst().cards().stream()
+                .filter(c -> c.id().equals(loose.id())).findFirst().orElseThrow();
+        assertNull(reloaded.fixedPoint());
+    }
+
+    @Test
     void aNewPrerequisiteGoesRightBeforeItsDependentWithItsChain() throws IOException {
         Card first = editor.createCard("A", null);
         Card second = editor.createCard("B", null);

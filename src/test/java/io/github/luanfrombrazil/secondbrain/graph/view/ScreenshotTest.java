@@ -8,6 +8,7 @@ import io.github.luanfrombrazil.secondbrain.graph.lab.Samples;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Graph;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
+import io.github.luanfrombrazil.secondbrain.graph.Point;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -196,12 +197,12 @@ class ScreenshotTest {
         view.resize(WIDTH, HEIGHT);
         view.layout();
         java.util.Map<String, CardData> cards = new java.util.LinkedHashMap<>();
-        for (String id : java.util.List.of("a", "b", "c", "x")) {
+        for (String id : java.util.List.of("a", "b", "c", "x", "f")) {
             cards.put(id, new CardData(id, "Card " + id, GraphRenderer.COLOR_AVAILABLE, 0, 0.5,
                     java.util.List.of(), java.util.List.of(), false, false, false, false));
         }
         Graph graph = new Graph(java.util.List.of(new Node("a", null, null), new Node("b", null, null),
-                new Node("c", null, null), new Node("x", null, null)),
+                new Node("c", null, null), new Node("x", null, null), new Node("f", null, new Point(0, 600))),
                 java.util.List.of(new Edge("a", "b"), new Edge("b", "c")), java.util.List.of());
         view.show(graph, cards, java.util.List.of());
         view.settle();
@@ -215,10 +216,14 @@ class ScreenshotTest {
         // The loose card leaves the strip, which starts under the leftmost column.
         int stripColumn = layout.columnAt(view.visuals.get("x").targetX);
         dragCard(view, "x", step, null);
+        // A loose card pinned where it was created leaves its point for the column.
+        dragCard(view, "f", 2 * step, null);
         if (!java.util.Objects.equals(view.graph.node("c").column(), 3)
                 || view.graph.node("b").column() != null || bAfterRefusal != step
                 || !java.util.Objects.equals(view.graph.node("a").column(), -3)
-                || !java.util.Objects.equals(view.graph.node("x").column(), stripColumn + 1)) {
+                || !java.util.Objects.equals(view.graph.node("x").column(), stripColumn + 1)
+                || !java.util.Objects.equals(view.graph.node("f").column(), 2)
+                || view.graph.node("f").fixed() != null || view.visuals.get("f").targetX != 2 * step) {
             failure = new AssertionError("Sideways drag chose the wrong columns: "
                     + view.graph.nodes() + " b at " + bAfterRefusal);
         }

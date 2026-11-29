@@ -244,17 +244,23 @@ public final class LevelEditor {
     /** The column the user dragged the card to in the dependency layout; null lets the layout choose (D-83). */
     public void setColumn(Card card, Integer column) throws IOException {
         Integer before = card.column();
-        if (Objects.equals(before, column)) {
+        double[] pointBefore = card.fixedPoint();
+        if (Objects.equals(before, column) && (column == null || pointBefore == null)) {
             return;
         }
         List<Card> touched = List.of(card);
         perform(new Edit(
                 () -> {
                     card.setColumn(column);
+                    // A loose card dragged into a column leaves the point where it was created.
+                    if (column != null) {
+                        card.setFixedPoint(null);
+                    }
                     vault.saveCards(track, touched);
                 },
                 () -> {
                     card.setColumn(before);
+                    card.setFixedPoint(pointBefore);
                     vault.saveCards(track, touched);
                 },
                 snapshot(), null));

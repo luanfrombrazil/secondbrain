@@ -53,6 +53,19 @@ class ColumnsTest {
     }
 
     @Test
+    void aLooseCardPinnedToAPointLeavesItWhenPutInAColumn() {
+        Graph g = graph(List.of("a", "b"), "a>b").withNode(new Node("x", null, new Point(900, 900)));
+        assertFalse(Columns.assign(g).containsKey("x"));
+
+        Graph moved = g.withColumn("x", 1);
+        assertEquals(null, moved.node("x").fixed());
+        assertEquals(1, Columns.assign(moved).get("x"));
+        Map<String, Point> pos = new DependencyLayout().compute(moved);
+        assertEquals(pos.get("b").x(), pos.get("x").x(), 1e-9);
+        assertTrue(Math.abs(pos.get("b").y() - pos.get("x").y()) >= Node.HEIGHT);
+    }
+
+    @Test
     void aCardWithoutPrerequisitesPutInAColumnTakesItsDependentsAlong() {
         Map<String, Integer> columns = Columns.assign(graph(List.of("a", "b", "x:2", "y"), "a>b", "x>y"));
         assertEquals(2, columns.get("x"));

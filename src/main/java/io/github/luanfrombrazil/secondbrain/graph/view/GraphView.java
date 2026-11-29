@@ -699,12 +699,11 @@ public final class GraphView extends Region {
         }
     }
 
-    /** Any card can change column except files and loose cards pinned where they were created (D-38). */
+    /** Any card can change column, loose ones too; files placed on the graph cannot. */
     private boolean movable(String id) {
         Node node = graph.node(id);
         CardData card = cards.get(id);
-        return node != null && card != null && !card.isFile() && visuals.containsKey(id)
-                && !(graph.loose(id) && node.fixed() != null);
+        return node != null && card != null && !card.isFile() && visuals.containsKey(id);
     }
 
     /** While dragging, the card jumps to the column under most of it; its height stays. */
