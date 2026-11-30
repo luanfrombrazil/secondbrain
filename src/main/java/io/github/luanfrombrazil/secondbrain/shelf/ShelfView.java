@@ -93,8 +93,8 @@ public final class ShelfView extends BorderPane {
         /** Continuar leitura, or a double click on a cover. */
         void open(String id);
 
-        /** The Biblioteca folder is chosen, or changed. */
-        void chooseFolder();
+        /** Opens the folder of the Biblioteca, inside .secondbrain/ (D-96), to put files there. */
+        void openFolder();
 
         /** Copiar citação: puts the text in the clipboard. */
         void copy(String text);
@@ -223,13 +223,10 @@ public final class ShelfView extends BorderPane {
     }
 
     private void refresh() {
-        if (!hasFolder) {
-            showEmpty("A Biblioteca é uma pasta fora do acervo, para livros, slides e artigos (D-85).",
-                    "Escolher a pasta da Biblioteca");
-            return;
-        }
-        if (books.isEmpty()) {
-            showEmpty("Nenhum PDF ou EPUB na pasta da Biblioteca ainda.", "Trocar a pasta da Biblioteca");
+        if (!hasFolder || books.isEmpty()) {
+            showEmpty("Nenhum livro ainda. Os PDFs, EPUBs, slides e artigos do acervo ficam na pasta da Biblioteca, "
+                    + "dentro de .secondbrain; slides vão na subpasta Slides e artigos na subpasta Artigos.",
+                    "Abrir a pasta da Biblioteca");
             return;
         }
         body.getChildren().getFirst().setVisible(true);
@@ -269,7 +266,7 @@ public final class ShelfView extends BorderPane {
         message.setMaxWidth(380);
         Button choose = new Button(action);
         choose.getStyleClass().add("primary-button");
-        choose.setOnAction(e -> host.chooseFolder());
+        choose.setOnAction(e -> host.openFolder());
         Label title = new Label("Estante");
         title.getStyleClass().add("shelf-title");
         VBox box = new VBox(14, Icons.icon("shelf", 40), title, message, choose);

@@ -292,7 +292,7 @@ classDiagram
     Trilha "1" *-- "*" Elemento : contém
     Trilha "1" *-- "1..*" Visualizacao : ver 2.3
     Trilha "1" *-- "*" Conexao : só dentro da trilha
-    Trilha "*" ..> "1" Biblioteca : todas usam a mesma, fora do acervo
+    Trilha "*" ..> "1" Biblioteca : todas usam a mesma, em .secondbrain/library/
     Elemento <|-- Card
     Card "1" *-- "0..1" Trilha : grafo interno
     Card "1" *-- "1" Nota
@@ -417,7 +417,7 @@ classDiagram
 - **Relacionados** é a propriedade do card que lista elementos ligados a ele sem fazer parte dele. É a versão em lista do que os links mostram no grafo.
 - Cada tipo de arquivo tem **a sua exibição** (Strategy): o PDF é um card comprido com prévia 9:16, a imagem mostra a miniatura, os outros mostram ícone e nome. Um tipo novo é só uma exibição nova.
 - **EPUB** é lido no próprio app. No grafo aparece como o PDF, num card comprido 9:16, mas com a **capa** no lugar da primeira página; expandido mostra autor, capítulos, tamanho e o quanto já foi lido. Ao contrário do PDF, o texto do EPUB **reflui**: não tem página fixa, então o leitor navega por capítulo (sumário) e guarda a **posição de leitura** do usuário, que volta ao abrir de novo. Um livro da biblioteca pode ter um EPUB no lugar do PDF.
-- A **Biblioteca** é uma pasta local só, **fora do acervo e de qualquer repositório git** (D-85): livros, PDFs, EPUBs e arquivos sensíveis moram nela, e as trilhas e os cards só guardam um link para o arquivo. Assim, quem clona uma trilha vê o link sem o arquivo (como um elemento não encontrado), e nenhum livro vai parar num repositório. Ver 2.6.
+- A **Biblioteca** é uma pasta só, **`.secondbrain/library/`, ignorada pelo git** (D-85, D-96): todos os livros, arquivos, PDFs, EPUBs e slides do acervo moram nela, nunca espalhados dentro das trilhas, e as trilhas e os cards só guardam um link para o arquivo. Assim, quem clona uma trilha vê o link sem o arquivo (como um elemento não encontrado), e nenhum livro vai parar num repositório. Ver 2.6.
 - O **livro** existe uma vez só, na Biblioteca. No grafo aparece como livro avulso (LivroNoGrafo), e nos cards como referência bibliográfica.
 - **Tipo e estado são propriedades**, como tarefas ou bibliografia. O valor da propriedade Tipo aponta para um TipoDeCard (nome e ícone), e o da propriedade Estado aponta para uma das opções de estado (nome e cor).
 - O tipo é só um preset: as propriedades são **copiadas** na criação. Por isso TipoDeCard só guarda a lista inicial, e o card fica com as suas.
@@ -742,20 +742,20 @@ Acervo/                                ← local do disco com todas as notas
       Limites.tex
       Derivadas parciais.tex
       Derivadas parciais/              ← grafo interno de um card interno
-        exercicios-resolvidos.pdf
       Integrais duplas.md
-      stewart-cap14.pdf                ← arquivo guardado na pasta
-      Stewart completo.pdf  ⇢ D:\Livros\stewart.pdf   ← só o caminho: aparece aqui, mora lá
-      grafico-sela.png
     Estatística.tex
-    O Andar do Bêbado.pdf              ← arquivo no espaço da trilha
   Idiomas/                             ← outra trilha
+  .secondbrain/
+    .gitignore                         ← "library/": a Biblioteca nunca vai para o git (D-96)
+    library/                           ← a Biblioteca: todos os arquivos do acervo (D-96)
+      stewart-calculo-vol1.pdf         ← as trilhas e os cards só guardam o link
+      grafico-sela.png
+      Leituras/
+        godel-escher-bach.epub
+      Slides/                          ← subpasta Slides: slides na Estante
+      Artigos/                         ← subpasta Artigos: artigos na Estante
 
-Biblioteca/                            ← fora do acervo e de qualquer repositório (D-85)
-  Cálculo/
-    stewart-calculo-vol1.pdf           ← as trilhas só guardam o link
-  Leituras/
-    godel-escher-bach.epub
+D:\Livros\stewart.pdf                  ← arquivo guardado só pelo caminho: aparece no grafo, mora fora
 ```
 
 ```mermaid
@@ -785,10 +785,10 @@ classDiagram
     ArquivoDeNota "1" -- "0..1" Pasta : mesmo nome = grafo interno
 ```
 
-- **Trilha ↔ pasta raiz**, **Card ↔ nota**, **grafo interno ↔ pasta com o nome da nota**, **Arquivo ↔ arquivo dentro da pasta** onde ele aparece.
+- **Trilha ↔ pasta raiz**, **Card ↔ nota**, **grafo interno ↔ pasta com o nome da nota**. **Arquivos** (PDF, imagem, livro, slides) não moram nas trilhas: ficam na Biblioteca, em `.secondbrain/library/`, e aparecem no grafo pelo link (D-96).
 - Assim o acervo continua navegável fora do app, em qualquer gerenciador de arquivos, coerente com o princípio "os arquivos são seus".
 - Renomear um card renomeia a nota e a pasta juntas.
-- **Ao adicionar um arquivo**, o usuário escolhe: **mover** para a pasta, ou **deixar onde está** e o app guarda só o caminho. Nos dois casos o arquivo aparece como se estivesse na pasta.
+- **Ao adicionar um arquivo**, o usuário escolhe: **mover** para a Biblioteca, ou **deixar onde está** e o app guarda só o caminho. Nos dois casos o arquivo aparece no grafo onde foi solto. Assim as trilhas só têm notas, e o `.gitignore` fica simples (D-96).
 - Um arquivo guardado só pelo caminho pode ser apagado ou movido por fora, e os links quebram. Isso é responsabilidade do usuário. O app só precisa mostrar o elemento como "arquivo não encontrado", em vez de sumir com ele ou dar erro.
 - **Montagem (em estudo):** apontar uma pasta externa para uma trilha, como se ela estivesse dentro do acervo. Aceita qualquer pasta, mesmo fora da estrutura nota + pasta com o mesmo nome, e exibe o que conseguir: `.md` e `.tex` viram cards, arquivos conhecidos viram elementos, e o resto é ignorado.
 
@@ -845,7 +845,7 @@ Cuidados:
 
 ### 2.6 Biblioteca, Estante e leitor (decidido em 28/11/2026)
 
-**Biblioteca (D-85).** Uma pasta local escolhida nas configurações, fora do acervo. Guarda livros (PDF e EPUB), slides, artigos e qualquer arquivo sensível. O motivo é o versionamento: as trilhas vão virar repositórios git, e livros dentro delas seriam pirataria ao publicar. As notas só guardam o link para o arquivo; quem não tem o arquivo vê o link como elemento não encontrado.
+**Biblioteca (D-85, D-96).** Uma pasta fixa dentro do acervo, `.secondbrain/library/`, ignorada pelo git por um `.gitignore` em `.secondbrain/`. Guarda todos os livros, arquivos, PDFs, EPUBs, slides e artigos do acervo; nada disso fica espalhado dentro das trilhas, o que complicaria o `.gitignore`. Nas configurações o usuário pode apontar a Biblioteca para uma pasta externa, se quiser; o padrão é a pasta do acervo. A Estante abre direto, sem pedir pasta. A subpasta **Slides** guarda slides e a subpasta **Artigos** guarda artigos; o resto é livro. O motivo é o versionamento: as trilhas vão virar repositórios git, e livros dentro delas seriam pirataria ao publicar. As notas só guardam o link para o arquivo; quem não tem o arquivo vê o link como elemento não encontrado.
 
 **Estante (módulo da barra).** Mostra a Biblioteca como capas, com dois jeitos de ver (a troca fica no canto da tela):
 - **Grade** (Estante A): capas com a barra de progresso e abinhas coloridas das marcações; chips **Todos**, **Lendo**, **Não iniciados**, **Lidos** e o filtro por trilha; busca por título, autor ou trecho. Clicar num livro abre um painel à direita só com os dados dele: formato, páginas, editora, trilha, progresso, **Continuar leitura**, onde está na Biblioteca e em quantos cards está ligado. O painel não mostra marcações nem notas.
@@ -1184,7 +1184,7 @@ Regras que valem para todas as linhas:
 | **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
 | **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
 | **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |
-| **Buscar livro** | Busca e adiciona livros (na Biblioteca e online). | Uma Biblioteca só, fora do acervo, para todas as trilhas e grafos internos (D-85). |
+| **Buscar livro** | Busca e adiciona livros (na Biblioteca e online). | Uma Biblioteca só, em `.secondbrain/library/`, para todas as trilhas e grafos internos (D-85, D-96). |
 
 ### 5.10 Configurações
 
@@ -1198,7 +1198,7 @@ Regras que valem para todas as linhas:
 | **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
 | **Módulos** | Uma caixa por módulo da barra, como no clique direito (D-84). | |
-| **Biblioteca** | A pasta da Biblioteca, fora do acervo (D-85). | Mudar a pasta não move os arquivos; os links passam a apontar para a pasta nova. |
+| **Biblioteca** | Por padrão `.secondbrain/library/`, ignorada pelo git. **Usar uma pasta externa** aponta para outra pasta e **Voltar à pasta do acervo** desfaz (D-96). | Mudar a pasta não move os arquivos; a Estante passa a ler a pasta nova. |
 | **Aparência** | Só o tema escuro por enquanto. | |
 | **Atalhos** | Todos editáveis: clicar numa tecla grava a combinação nova. | Conflitos aparecem marcados. |
 
@@ -1242,7 +1242,7 @@ Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.
 | Interação | O que acontece | Regra |
 |---|---|---|
 | **Salvar versão** | Guarda as mudanças daquela trilha. | Uma linha por trilha, sem termos de git (2.7). |
-| **Baixar** e **Publicar** | Trazem as novidades ou mandam a trilha que só existe neste computador. | A Biblioteca nunca vai junto (D-85). |
+| **Baixar** e **Publicar** | Trazem as novidades ou mandam a trilha que só existe neste computador. | A Biblioteca nunca vai junto (D-85, D-96). |
 | **Sincronizar tudo** | Faz as duas coisas em todas as trilhas. | |
 | **Trilha de um link** | Clona uma trilha de outra pessoa como submódulo. | Os livros dela aparecem como links sem arquivo. |
 

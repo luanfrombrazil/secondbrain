@@ -227,10 +227,11 @@ public final class Vault implements AutoCloseable {
     /**
      * Adds a file to the vault, linked by the caller to a card.
      *
-     * @param move true to move it into the card's folder (created if needed), false to keep only its path
+     * @param move true to move it into the Biblioteca (D-96), false to keep only its path
      */
     public FileElement addFile(Card card, Path file, boolean move) throws IOException {
-        return store(file, move, root.resolve(withoutExtension(card.notePath())), null, null, null);
+        // Files never spread through the tracks: a moved file goes to the Biblioteca (D-96).
+        return store(file, move, move ? libraryFolder() : null, null, null, null);
     }
 
     /**
@@ -239,8 +240,7 @@ public final class Vault implements AutoCloseable {
      * @param parent the card whose inner graph is open, or null for the track's root
      */
     public FileElement placeFile(Track track, Card parent, Path file, boolean move, double[] point) throws IOException {
-        Path folder = parent == null ? root.resolve(track.folder()) : root.resolve(withoutExtension(parent.notePath()));
-        return store(file, move, folder, track.id(), parent == null ? null : parent.id(), point);
+        return store(file, move, move ? libraryFolder() : null, track.id(), parent == null ? null : parent.id(), point);
     }
 
     /** The files placed on their own in this graph. */
@@ -264,12 +264,13 @@ public final class Vault implements AutoCloseable {
                 target = folder.resolve(dot > 0 ? name.substring(0, dot) + "-" + i + name.substring(dot) : name + "-" + i);
             }
             Files.move(file, target);
-            path = root.relativize(target).toString().replace('\\', '/');
             name = target.getFileName().toString();
-        } else {
-            path = file.toAbsolutePath().toString();
+            file = target;
         }
-        FileElement element = new FileElement(UUID.randomUUID().toString(), name, path, move, trackId, parentId, point);
+        // Inside the vault the path is kept relative; an external Biblioteca keeps the whole path.
+        boolean inside = file.toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize());
+        path = move && inside ? root.relativize(file).toString().replace('\\', '/') : file.toAbsolutePath().toString();
+        FileElement element = new FileElement(UUID.randomUUID().toString(), name, path, move && inside, trackId, parentId, point);
         saveElement(element);
         return element;
     }
@@ -413,6 +414,39 @@ public final class Vault implements AutoCloseable {
 
     public Path notePath(Card card) {
         return root.resolve(card.notePath());
+    }
+
+    /**
+     * The Biblioteca (D-96): one fixed folder inside .secondbrain/, never inside a track, so
+     * books never spread through the tracks. A .gitignore beside it keeps it out of git.
+     */
+    public Path libraryFolder() throws IOException {
+        Path external = externalLibrary();
+        if (external != null) {
+            Files.createDirectories(external);
+            return external;
+        }
+        Path app = root.resolve(APP_FOLDER);
+        Path library = app.resolve(LIBRARY_FOLDER);
+        Files.createDirectories(library);
+        Path ignore = app.resolve(".gitignore");
+        List<String> lines = Files.exists(ignore) ? Files.readAllLines(ignore) : List.of();
+        if (lines.stream().map(String::strip).noneMatch(line -> line.equals(LIBRARY_FOLDER + "/") || line.equals(LIBRARY_FOLDER))) {
+            List<String> kept = new ArrayList<>(lines);
+            kept.add(LIBRARY_FOLDER + "/");
+            Files.write(ignore, kept);
+        }
+        return library;
+    }
+
+    private static final String LIBRARY_FOLDER = "library";
+    /** The settings key of an external Biblioteca, chosen in the settings; absent for the default one. */
+    public static final String EXTERNAL_LIBRARY = "externalLibrary";
+
+    /** The folder outside the vault the user pointed the Biblioteca at, or null for the default. */
+    public Path externalLibrary() throws IOException {
+        Object value = readSettings().get(EXTERNAL_LIBRARY);
+        return value instanceof String text && !text.isBlank() ? Path.of(text) : null;
     }
 
     /**

@@ -88,7 +88,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** What to do with a file dropped on a card (D-60). */
     private enum FileDrop {
-        ASK("Perguntar"), MOVE("Mover para o vault"), PATH_ONLY("Copiar caminho");
+        ASK("Perguntar"), MOVE("Mover para a Biblioteca"), PATH_ONLY("Copiar caminho");
 
         private final String label;
 
@@ -211,9 +211,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (saved.get(HIDDEN_MODULES) instanceof List<?> modules) {
             modules.forEach(module -> hiddenModules.add(String.valueOf(module)));
         }
-        if (saved.get(LIBRARY) instanceof String folder && !folder.isBlank()) {
-            libraryFolder = java.nio.file.Path.of(folder);
-        }
+        externalLibrary = vault.externalLibrary();
+        libraryFolder = vault.libraryFolder();
         reading.putAll(vault.readData(READING));
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
@@ -542,7 +541,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     // The Estante (D-85): the Biblioteca is a folder outside the vault, chosen once.
-    private static final String LIBRARY = "libraryFolder";
+    // The Biblioteca (D-96) is a fixed folder inside .secondbrain/, ignored by git.
     private static final String READING = "reading";
     private static final String LIBRARY_CACHE = "library-cache";
     private java.nio.file.Path libraryFolder;
@@ -557,8 +556,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
-                public void chooseFolder() {
-                    chooseLibrary();
+                public void openFolder() {
+                    openLibraryFolder();
                 }
 
                 @Override
@@ -627,18 +626,59 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         shelfView.show(shelfBooks(), libraryFolder != null);
     }
 
-    private void chooseLibrary() {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-        chooser.setTitle("Pasta da Biblioteca");
-        if (libraryFolder != null && Files.isDirectory(libraryFolder)) {
-            chooser.setInitialDirectory(libraryFolder.toFile());
+    /** A folder outside the vault chosen in the settings for the Biblioteca, or null for the default (D-96). */
+    private java.nio.file.Path externalLibrary;
+
+    /**
+     * Configurações › Biblioteca: by default the folder inside .secondbrain/; the user may point
+     * it at a folder outside the vault, and come back to the default.
+     */
+    private javafx.scene.Node libraryOption() {
+        Label title = new Label("Biblioteca");
+        title.getStyleClass().add("label-text");
+        Label where = new Label();
+        where.setWrapText(true);
+        Runnable refresh = () -> where.setText(externalLibrary == null
+                ? "Pasta do acervo (.secondbrain/library), fora do git" : externalLibrary.toString());
+        refresh.run();
+        Button choose = new Button("Usar uma pasta externa…");
+        choose.setOnAction(e -> {
+            javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
+            chooser.setTitle("Pasta externa da Biblioteca");
+            java.io.File folder = chooser.showDialog(choose.getScene().getWindow());
+            if (folder != null) {
+                changeLibrary(folder.toPath());
+                refresh.run();
+            }
+        });
+        Button reset = new Button("Voltar à pasta do acervo");
+        reset.setOnAction(e -> {
+            changeLibrary(null);
+            refresh.run();
+        });
+        return new VBox(6, title, where, new HBox(8, choose, reset));
+    }
+
+    /** Points the Biblioteca at another folder; nothing is moved, the shelf only reads the new one. */
+    private void changeLibrary(java.nio.file.Path external) {
+        externalLibrary = external;
+        saveSettings();
+        attempt(() -> libraryFolder = vault.libraryFolder());
+        libraryItems = List.of();
+        readers.values().forEach(io.github.luanfrombrazil.secondbrain.reader.ReaderView::close);
+        readers.clear();
+        docs.removeIf(Doc::reading);
+        if (activeDoc != null && activeDoc.reading()) {
+            activeDoc = null;
+            showCenter(viewArea());
         }
-        java.io.File folder = chooser.showDialog(getScene().getWindow());
-        if (folder != null) {
-            libraryFolder = folder.toPath();
-            libraryItems = List.of();
-            saveSettings();
-            scanLibrary();
+        scanLibrary();
+    }
+
+    /** The Biblioteca is a fixed folder of the vault (D-96): this opens it so files can be put there. */
+    private void openLibraryFolder() {
+        if (libraryFolder != null) {
+            openOutside(libraryFolder);
         }
     }
 
@@ -1638,7 +1678,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
         Label dropLabel = new Label("Ao adicionar arquivos");
         dropLabel.getStyleClass().add("label-text");
-        return new VBox(6, option, dropLabel, drop);
+        return new VBox(6, option, dropLabel, drop, libraryOption());
     }
 
     /**
@@ -2126,13 +2166,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Asks once; with "do not ask again", the answer becomes the setting. */
     private FileDrop askFileDrop() {
-        ButtonType move = new ButtonType("Mover para a pasta do card");
+        ButtonType move = new ButtonType("Mover para a Biblioteca");
         ButtonType path = new ButtonType("Guardar só o caminho");
         CheckBox remember = new CheckBox("Não perguntar mais");
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", move, path, ButtonType.CANCEL);
         alert.setHeaderText("Adicionar arquivo ao card");
         alert.getDialogPane().setContent(new VBox(10,
-                new Label("Mover o arquivo para dentro do acervo, ou deixar onde está e guardar só o caminho?"),
+                new Label("Mover o arquivo para a Biblioteca, ou deixar onde está e guardar só o caminho?"),
                 remember));
         alert.initOwner(getScene().getWindow());
         ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
@@ -2426,10 +2466,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(HIDDEN_MODULES, new ArrayList<>(moduleBar.hidden()));
             settings.put(BAR_ON_RIGHT, barOnRight);
             settings.put(PANEL_ON_RIGHT, panelOnRight);
-            if (libraryFolder != null) {
-                settings.put(LIBRARY, libraryFolder.toString());
-            }
             settings.put(READER_SETTINGS, readerSettings.toData());
+            if (externalLibrary != null) {
+                settings.put(Vault.EXTERNAL_LIBRARY, externalLibrary.toString());
+            }
             vault.saveSettings(settings);
         });
     }

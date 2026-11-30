@@ -271,13 +271,15 @@ class LevelEditorTest {
     }
 
     @Test
-    void aMovedFileGoesToTheCardFolderAndUndoBringsItBack() throws IOException {
+    void aMovedFileGoesToTheLibraryAndUndoBringsItBack() throws IOException {
         Card card = editor.createCard("Cálculo II", null);
         Path pdf = Files.writeString(root.resolve("stewart.pdf"), "pdf");
         editor.addFiles(card, java.util.List.of(pdf), true);
         var element = vault.elements().get(card.links().iterator().next());
         assertTrue(element.moved());
-        assertTrue(Files.exists(root.resolve("trilha/calculo-ii/stewart.pdf")));
+        // Files never spread through the tracks: they go to the Biblioteca, ignored by git (D-96).
+        assertTrue(Files.exists(root.resolve(".secondbrain/library/stewart.pdf")));
+        assertTrue(Files.readString(root.resolve(".secondbrain/.gitignore")).contains("library/"));
         assertFalse(Files.exists(pdf));
         editor.undo();
         assertTrue(Files.exists(pdf));

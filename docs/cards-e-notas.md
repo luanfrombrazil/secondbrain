@@ -114,4 +114,4 @@ A solução para editar as informações da nota que não são texto.
 
 ## Bibliografia
 
-Há uma **Biblioteca** só, uma pasta local fora do acervo e de qualquer repositório git (D-85): um livro usado em vários cards existe uma vez só, e as notas guardam só o link para ele. Cada card escolhe da biblioteca os seus livros, marcando-os como principais ou complementares.
+Há uma **Biblioteca** só, a pasta `.secondbrain/library/` do acervo, ignorada pelo git (D-85, D-96), ou uma pasta externa escolhida nas configurações: um livro usado em vários cards existe uma vez só, e as notas guardam só o link para ele. Cada card escolhe da biblioteca os seus livros, marcando-os como principais ou complementares.

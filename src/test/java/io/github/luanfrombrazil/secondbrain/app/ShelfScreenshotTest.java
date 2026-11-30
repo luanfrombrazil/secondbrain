@@ -71,7 +71,8 @@ class ShelfScreenshotTest {
             var element = vault.addFile(card, calculus, false);
             card.links().add(element.id());
             vault.saveCard(track, card, null);
-            vault.saveSettings(Map.of("libraryFolder", library.toString()));
+            // The Biblioteca pointed at a folder outside the vault, as the settings allow (D-96).
+            vault.saveSettings(Map.of(Vault.EXTERNAL_LIBRARY, library.toString()));
             vault.saveData("reading", Map.of(
                     "Calculo/stewart-calculo-vol1.pdf", Map.of("page", 182, "opened", 2L,
                             "marks", List.of(Map.of("at", 0.1, "color", "yellow"), Map.of("at", 0.5, "color", "pink"))),
