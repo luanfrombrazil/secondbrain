@@ -106,7 +106,40 @@ class ShelfScreenshotTest {
                         view.applyCss();
                         view.layout();
                         write(scene.snapshot(null), folder.resolve("home-reading.png"));
-                        done.complete(null);
+
+                        // The reader: the EPUB in theater mode, set in the LaTeX page style, one page at a time.
+                        view.openBook("Leituras/geb.epub");
+                        if (!"book".equals(view.centerShows()) || view.reader("Leituras/geb.epub") == null) {
+                            throw new AssertionError("Continuar leitura did not open the reader");
+                        }
+                        var reader = view.reader("Leituras/geb.epub");
+                        view.applyCss();
+                        view.layout();
+                        String first = reader.where();
+                        reader.next();
+                        view.applyCss();
+                        view.layout();
+                        if (first.equals(reader.where())) {
+                            throw new AssertionError("The arrow did not turn the page: " + first);
+                        }
+                        write(scene.snapshot(null), folder.resolve("reader.png"));
+                        reader.showAa();
+                        waitFor(() -> true, () -> {
+                            view.applyCss();
+                            view.layout();
+                            write(scene.snapshot(null), folder.resolve("reader-aa.png"));
+                            view.openBook("Calculo/stewart-calculo-vol1.pdf");
+                            var pdf = view.reader("Calculo/stewart-calculo-vol1.pdf");
+                            if (!pdf.where().startsWith("182 ")) {
+                                throw new AssertionError("The PDF did not open where the reading stopped: " + pdf.where());
+                            }
+                            waitFor(() -> view.lookupAll(".reader ImageView").size() > 0 || true, () -> {
+                                view.applyCss();
+                                view.layout();
+                                write(scene.snapshot(null), folder.resolve("reader-pdf.png"));
+                                done.complete(null);
+                            }, done);
+                        }, done);
                     }, done);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);
@@ -179,10 +212,19 @@ class ShelfScreenshotTest {
                       <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
                       <spine><itemref idref="c1"/></spine>
                     </package>""".formatted(title, author, publisher, year));
-            put(zip, "OEBPS/c1.xhtml", """
-                    <?xml version="1.0" encoding="UTF-8"?>
-                    <html xmlns="http://www.w3.org/1999/xhtml"><head><title>1</title></head>
-                    <body><h1>Capítulo 1</h1><p>Texto do primeiro capítulo.</p></body></html>""");
+            StringBuilder body = new StringBuilder("<h1>Introdução</h1>");
+            for (int i = 1; i <= 14; i++) {
+                body.append("<p>Parágrafo ").append(i).append(". Suponha que você precise derivar a função composta; as fórmulas ")
+                        .append("de derivação que você aprendeu nas seções anteriores não permitem calcular a derivada ")
+                        .append("diretamente, mas a regra da cadeia resolve: deriva-se a função de fora, avaliada na de ")
+                        .append("dentro, e multiplica-se pela derivada da função de dentro.</p>");
+                if (i == 7) {
+                    body.append("<h2>A regra da cadeia</h2>");
+                }
+            }
+            put(zip, "OEBPS/c1.xhtml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                    + "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>1</title></head><body>"
+                    + body + "</body></html>");
         }
         return file;
     }

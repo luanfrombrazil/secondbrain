@@ -1,0 +1,542 @@
+package io.github.luanfrombrazil.secondbrain.reader;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
+import javafx.scene.text.TextFlow;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+/**
+ * An EPUB set in the reader's own page style. In single and double page the chapter is cut
+ * into pages at line boundaries, so no line is ever split between two pages; in scroll mode
+ * the chapters follow one another as one continuous text.
+ */
+final class EpubPages implements Pages {
+
+    private final List<EpubBook.Chapter> chapters;
+    private final StackPane root = new StackPane();
+    private final HBox spread = new HBox(64);
+    private final PageWindow left = new PageWindow();
+    private final PageWindow right = new PageWindow();
+    private final ScrollPane scroll = new ScrollPane();
+    private final List<Runnable> listeners = new ArrayList<>();
+    private ReaderSettings settings = ReaderSettings.DEFAULT;
+    private int chapter;
+    /** The first page shown, from 0, inside the chapter. */
+    private int page;
+    /** Where to land once the chapter has been cut into pages, as a fraction of it. */
+    private double pending = -1;
+    private final List<Region> chapterStarts = new ArrayList<>();
+
+    EpubPages(List<EpubBook.Chapter> chapters) {
+        this.chapters = chapters.isEmpty() ? List.of(new EpubBook.Chapter("Vazio",
+                List.of(new EpubBook.Block(0, "Este livro não tem texto que o leitor consiga mostrar.")))) : chapters;
+        spread.setAlignment(Pos.CENTER);
+        spread.getChildren().setAll(left);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("reader-scroll");
+        scroll.vvalueProperty().addListener((o, a, b) -> {
+            if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+                chapter = chapterAtScroll();
+                fire();
+            }
+        });
+        left.onCut(this::afterCut);
+        root.getChildren().setAll(spread);
+        root.setPadding(new Insets(40, 0, 40, 0));
+    }
+
+    @Override
+    public Node node() {
+        return root;
+    }
+
+    @Override
+    public void apply(ReaderSettings value) {
+        Position before = position();
+        settings = value;
+        if (value.mode() == ReaderSettings.Mode.SCROLL) {
+            VBox all = new VBox();
+            all.setAlignment(Pos.TOP_CENTER);
+            chapterStarts.clear();
+            for (int i = 0; i < chapters.size(); i++) {
+                Region start = new Region();
+                chapterStarts.add(start);
+                VBox column = column(i);
+                column.setPadding(new Insets(0, 0, 80, 0));
+                all.getChildren().addAll(start, column);
+            }
+            all.setPadding(new Insets(20, 0, 120, 0));
+            StackPane center = new StackPane(all);
+            scroll.setContent(center);
+            root.getChildren().setAll(scroll);
+            root.setPadding(Insets.EMPTY);
+        } else {
+            root.getChildren().setAll(spread);
+            root.setPadding(new Insets(40, 0, 40, 0));
+            spread.getChildren().setAll(value.mode() == ReaderSettings.Mode.DOUBLE ? List.of(left, right) : List.of(left));
+            double width = value.mode() == ReaderSettings.Mode.DOUBLE ? Math.min(value.margins().column, 560) : value.margins().column;
+            left.setPageWidth(width);
+            right.setPageWidth(width);
+        }
+        go(before);
+    }
+
+    /** One chapter set in the page style: headings, numbered in the LaTeX style, and paragraphs. */
+    private VBox column(int index) {
+        ReaderSettings.Style style = settings.style();
+        Font body = Font.font(style.body(), settings.size());
+        double lineGap = settings.size() * (settings.spacing().lines - 1.2);
+        VBox column = new VBox();
+        column.getStyleClass().add("reader-column");
+        double width = settings.mode() == ReaderSettings.Mode.DOUBLE ? Math.min(settings.margins().column, 560)
+                : settings.margins().column;
+        column.setPrefWidth(width);
+        column.setMaxWidth(width);
+        column.setMinWidth(width);
+        int section = 0;
+        boolean firstParagraph = true;
+        for (EpubBook.Block block : chapters.get(index).blocks()) {
+            if (block.heading()) {
+                section++;
+                if (style.latex && block.level() <= 2) {
+                    Text number = new Text((index + 1) + (section > 1 ? "." + (section - 1) : ""));
+                    number.setFont(Font.font(style.headings(), FontWeight.BOLD, settings.size() * 0.7));
+                    number.setFill(javafx.scene.paint.Color.web("#c9825b"));
+                    TextFlow numbered = new TextFlow(number);
+                    numbered.setPadding(new Insets(section > 1 ? settings.size() * 1.2 : 0, 0, 4, 0));
+                    column.getChildren().add(numbered);
+                }
+                Text title = new Text(block.text());
+                double scale = block.level() == 1 ? 1.65 : block.level() == 2 ? 1.35 : 1.12;
+                title.setFont(Font.font(style.headings(), FontWeight.BOLD, settings.size() * scale));
+                title.setFill(settings.theme().ink);
+                TextFlow heading = new TextFlow(title);
+                heading.setPadding(new Insets(style.latex && block.level() <= 2 ? 0 : settings.size() * 1.2, 0,
+                        settings.size() * 0.8, 0));
+                heading.setLineSpacing(2);
+                column.getChildren().add(heading);
+                firstParagraph = true;
+                continue;
+            }
+            Text text = new Text(block.text());
+            text.setFont(body);
+            text.setFill(settings.theme().ink);
+            TextFlow paragraph = new TextFlow();
+            // LaTeX: the first paragraph after a heading is not indented; the others are, with no space between.
+            if (style.latex && !firstParagraph) {
+                Region indent = new Region();
+                indent.setPrefWidth(settings.size() * 1.5);
+                indent.setMinWidth(settings.size() * 1.5);
+                paragraph.getChildren().add(indent);
+            }
+            paragraph.getChildren().add(text);
+            paragraph.setLineSpacing(lineGap);
+            paragraph.setTextAlignment(settings.justified() ? TextAlignment.JUSTIFY : TextAlignment.LEFT);
+            paragraph.setPadding(new Insets(0, 0, style.latex ? lineGap : settings.size() * 0.9, 0));
+            column.getChildren().add(paragraph);
+            firstParagraph = false;
+        }
+        return column;
+    }
+
+    @Override
+    public void next() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            scrollBy(0.85);
+            return;
+        }
+        int step = settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
+        if (page + step < left.pageCount()) {
+            page += step;
+            show();
+        } else if (chapter + 1 < chapters.size()) {
+            chapter++;
+            page = 0;
+            build(0);
+        }
+    }
+
+    @Override
+    public void previous() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            scrollBy(-0.85);
+            return;
+        }
+        int step = settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
+        if (page > 0) {
+            page = Math.max(0, page - step);
+            show();
+        } else if (chapter > 0) {
+            chapter--;
+            build(1);
+        }
+    }
+
+    private void scrollBy(double screens) {
+        double content = scroll.getContent().getLayoutBounds().getHeight();
+        double view = scroll.getViewportBounds().getHeight();
+        if (content > view) {
+            scroll.setVvalue(Math.max(0, Math.min(1, scroll.getVvalue() + screens * view / (content - view))));
+        }
+    }
+
+    @Override
+    public void go(Position position) {
+        chapter = Math.max(0, Math.min(chapters.size() - 1, position.chapter()));
+        double fraction = Math.max(0, Math.min(1, position.fraction()));
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            scroll.applyCss();
+            scroll.layout();
+            javafx.application.Platform.runLater(() -> scrollTo(chapter, fraction));
+            fire();
+            return;
+        }
+        build(fraction);
+    }
+
+    private void scrollTo(int index, double fraction) {
+        if (chapterStarts.isEmpty()) {
+            return;
+        }
+        double content = scroll.getContent().getLayoutBounds().getHeight();
+        double view = scroll.getViewportBounds().getHeight();
+        double start = chapterStarts.get(index).getBoundsInParent().getMinY();
+        double end = index + 1 < chapterStarts.size() ? chapterStarts.get(index + 1).getBoundsInParent().getMinY() : content;
+        double y = start + (end - start) * fraction;
+        scroll.setVvalue(content > view ? Math.max(0, Math.min(1, y / (content - view))) : 0);
+    }
+
+    private int chapterAtScroll() {
+        double content = scroll.getContent() == null ? 0 : scroll.getContent().getLayoutBounds().getHeight();
+        double view = scroll.getViewportBounds().getHeight();
+        double y = scroll.getVvalue() * Math.max(0, content - view) + 1;
+        int found = 0;
+        for (int i = 0; i < chapterStarts.size(); i++) {
+            if (chapterStarts.get(i).getBoundsInParent().getMinY() <= y) {
+                found = i;
+            }
+        }
+        return found;
+    }
+
+    /** Sets the chapter in the page windows; the page is chosen once the chapter is cut. */
+    private void build(double fraction) {
+        pending = fraction;
+        left.setColumn(column(chapter));
+        if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
+            right.setColumn(column(chapter));
+        }
+        left.requestLayout();
+    }
+
+    private void afterCut() {
+        if (pending >= 0) {
+            int count = left.pageCount();
+            page = Math.min(count - 1, (int) Math.floor(pending * count));
+            if (pending >= 1) {
+                page = count - 1;
+            }
+            if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
+                page -= page % 2;
+            }
+            pending = -1;
+        }
+        page = Math.max(0, Math.min(page, left.pageCount() - 1));
+        show();
+    }
+
+    private void show() {
+        left.showPage(page);
+        if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
+            right.cutLike(left);
+            right.showPage(page + 1);
+        }
+        fire();
+    }
+
+    @Override
+    public Position position() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            return new Position(chapter, scrollFraction());
+        }
+        int count = Math.max(1, left.pageCount());
+        return new Position(chapter, (double) page / count);
+    }
+
+    private double scrollFraction() {
+        if (chapterStarts.isEmpty() || scroll.getContent() == null) {
+            return 0;
+        }
+        double content = scroll.getContent().getLayoutBounds().getHeight();
+        double view = scroll.getViewportBounds().getHeight();
+        double y = scroll.getVvalue() * Math.max(0, content - view);
+        double start = chapterStarts.get(chapter).getBoundsInParent().getMinY();
+        double end = chapter + 1 < chapterStarts.size() ? chapterStarts.get(chapter + 1).getBoundsInParent().getMinY() : content;
+        return end <= start ? 0 : Math.max(0, Math.min(1, (y - start) / (end - start)));
+    }
+
+    @Override
+    public double progress() {
+        Position at = position();
+        double done = at.chapter() + at.fraction();
+        if (settings.mode() != ReaderSettings.Mode.SCROLL && page >= left.pageCount() - 1 && chapter == chapters.size() - 1) {
+            return 1;
+        }
+        return Math.max(0, Math.min(1, done / chapters.size()));
+    }
+
+    @Override
+    public void seek(double progress) {
+        double at = Math.max(0, Math.min(0.9999, progress)) * chapters.size();
+        go(new Position((int) Math.floor(at), at - Math.floor(at)));
+    }
+
+    @Override
+    public String where() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            return "Cap. " + (chapter + 1) + " de " + chapters.size();
+        }
+        return "Cap. " + (chapter + 1) + " de " + chapters.size() + " · p. " + (page + 1) + " de " + Math.max(1, left.pageCount());
+    }
+
+    @Override
+    public String left() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            return Math.round(progress() * 100) + "% do livro";
+        }
+        int rest = Math.max(0, left.pageCount() - 1 - page - (settings.mode() == ReaderSettings.Mode.DOUBLE ? 1 : 0));
+        return rest == 0 ? "Última página do capítulo" : rest + (rest == 1 ? " página" : " páginas") + " até o fim do capítulo";
+    }
+
+    @Override
+    public String chapterTitle() {
+        return chapters.get(chapter).title();
+    }
+
+    @Override
+    public List<Double> chapterMarks() {
+        List<Double> marks = new ArrayList<>();
+        for (int i = 1; i < chapters.size(); i++) {
+            marks.add((double) i / chapters.size());
+        }
+        return marks;
+    }
+
+    @Override
+    public List<Place> contents() {
+        List<Place> places = new ArrayList<>();
+        for (int i = 0; i < chapters.size(); i++) {
+            places.add(new Place(chapters.get(i).title(), String.valueOf(i + 1), new Position(i, 0)));
+        }
+        return places;
+    }
+
+    @Override
+    public void find(String text, Consumer<List<Place>> found) {
+        String wanted = plain(text);
+        List<Place> places = new ArrayList<>();
+        if (wanted.isBlank()) {
+            found.accept(places);
+            return;
+        }
+        for (int i = 0; i < chapters.size() && places.size() < 100; i++) {
+            List<EpubBook.Block> blocks = chapters.get(i).blocks();
+            for (int b = 0; b < blocks.size() && places.size() < 100; b++) {
+                String body = blocks.get(b).text();
+                int at = plain(body).indexOf(wanted);
+                if (at >= 0) {
+                    int from = Math.max(0, at - 40);
+                    int to = Math.min(body.length(), at + wanted.length() + 60);
+                    String passage = (from > 0 ? "…" : "") + body.substring(from, to) + (to < body.length() ? "…" : "");
+                    places.add(new Place(passage, chapters.get(i).title(), new Position(i, (double) b / blocks.size())));
+                }
+            }
+        }
+        found.accept(places);
+    }
+
+    @Override
+    public int pageCount() {
+        return 0;
+    }
+
+    @Override
+    public int page() {
+        return 0;
+    }
+
+    @Override
+    public void onMove(Runnable listener) {
+        listeners.add(listener);
+    }
+
+    private void fire() {
+        listeners.forEach(Runnable::run);
+    }
+
+    private static String plain(String text) {
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * A window on a chapter: the column of text moves up behind a clip, one page at a time.
+     * The pages end on line boundaries, worked out from the lines of every paragraph.
+     */
+    private static final class PageWindow extends Pane {
+
+        private VBox column;
+        private final List<Double> breaks = new ArrayList<>();
+        private int shown;
+        private double laidOutWidth = -1;
+        private double laidOutHeight = -1;
+        private Runnable onCut = () -> {
+        };
+        private final Rectangle clip = new Rectangle();
+
+        PageWindow() {
+            setClip(clip);
+            setMinHeight(200);
+        }
+
+        void onCut(Runnable listener) {
+            onCut = listener;
+        }
+
+        void setPageWidth(double width) {
+            setMinWidth(width);
+            setPrefWidth(width);
+            setMaxWidth(width);
+        }
+
+        void setColumn(VBox value) {
+            column = value;
+            getChildren().setAll(column);
+            laidOutWidth = -1;
+            requestLayout();
+        }
+
+        int pageCount() {
+            return Math.max(1, breaks.size() - 1);
+        }
+
+        void cutLike(PageWindow other) {
+            breaks.clear();
+            breaks.addAll(other.breaks);
+        }
+
+        void showPage(int index) {
+            shown = index;
+            if (column == null) {
+                return;
+            }
+            boolean exists = index >= 0 && index + 1 < breaks.size();
+            column.setVisible(exists);
+            if (exists) {
+                double top = breaks.get(index);
+                column.setTranslateY(-top);
+                clip.setHeight(breaks.get(index + 1) - top);
+            }
+        }
+
+        /** The window takes the room it is given; the column's height must not push the page. */
+        @Override
+        protected double computePrefHeight(double width) {
+            return 200;
+        }
+
+        @Override
+        protected void layoutChildren() {
+            if (column == null) {
+                return;
+            }
+            double width = getWidth();
+            double height = getHeight();
+            column.resizeRelocate(0, 0, width, column.prefHeight(width));
+            column.layout();
+            clip.setWidth(width);
+            if (width != laidOutWidth || height != laidOutHeight) {
+                laidOutWidth = width;
+                laidOutHeight = height;
+                cut(height);
+                onCut.run();
+            }
+        }
+
+        /** Each page ends at the last line that fits whole. */
+        private void cut(double height) {
+            breaks.clear();
+            List<Double> lines = new ArrayList<>();
+            for (Node child : column.getChildren()) {
+                double top = child.getBoundsInParent().getMinY();
+                if (child instanceof TextFlow flow) {
+                    double lineHeight = lineHeight(flow);
+                    double inner = flow.getHeight() - flow.getPadding().getTop() - flow.getPadding().getBottom();
+                    int count = Math.max(1, (int) Math.round(inner / lineHeight));
+                    double step = inner / count;
+                    for (int i = 1; i <= count; i++) {
+                        lines.add(top + flow.getPadding().getTop() + step * i);
+                    }
+                    // A heading keeps its first line with the next one: no heading alone at the foot of a page.
+                    if (flow.getChildren().stream().anyMatch(n -> n instanceof Text t && t.getFont().getStyle().contains("Bold"))) {
+                        lines.removeLast();
+                    }
+                } else {
+                    lines.add(child.getBoundsInParent().getMaxY());
+                }
+            }
+            double end = column.getHeight();
+            breaks.add(0.0);
+            double page = Math.max(120, height);
+            double top = 0;
+            while (top < end - 1) {
+                double limit = top + page;
+                double best = -1;
+                for (double line : lines) {
+                    if (line > top + 1 && line <= limit + 0.5) {
+                        best = line;
+                    }
+                }
+                if (best < 0) {
+                    best = Math.min(end, limit);
+                }
+                if (limit >= end) {
+                    best = end;
+                }
+                breaks.add(best);
+                top = best;
+            }
+            if (breaks.size() == 1) {
+                breaks.add(Math.max(1, end));
+            }
+        }
+
+        private static double lineHeight(TextFlow flow) {
+            for (Node node : flow.getChildren()) {
+                if (node instanceof Text text) {
+                    Text probe = new Text("Ag");
+                    probe.setFont(text.getFont());
+                    return probe.getLayoutBounds().getHeight() + flow.getLineSpacing();
+                }
+            }
+            return 20;
+        }
+    }
+}

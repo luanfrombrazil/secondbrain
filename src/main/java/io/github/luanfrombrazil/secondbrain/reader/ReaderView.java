@@ -1,0 +1,571 @@
+package io.github.luanfrombrazil.secondbrain.reader;
+
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import javafx.animation.FadeTransition;
+import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.Slider;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The reader of the Estante in theater mode (D-86): only the text, in one column, with the
+ * controls hidden until a click in the middle of the page, as on a Kindle. Opens EPUBs set in
+ * the chosen page style and PDFs as sheets of paper. It knows nothing of the shelf or the
+ * cards; the app hands it a file and keeps where the reading stopped.
+ */
+public final class ReaderView extends StackPane {
+
+    /** What the reader tells the app. */
+    public interface Host {
+        /** The ← of the top bar: back to the shelf. */
+        void back();
+
+        /**
+         * The reading moved; the app keeps it to open the document there next time.
+         *
+         * @param chapter  for an EPUB, the chapter; for a PDF, 0
+         * @param fraction for an EPUB, how far into the chapter; for a PDF, the page from 0
+         * @param page     the page shown from 1, or 0 for an EPUB
+         * @param pages    the number of pages, or 0 for an EPUB
+         * @param progress from 0 to 1, over the whole document
+         */
+        void moved(int chapter, double fraction, int page, int pages, double progress);
+
+        void settingsChanged(ReaderSettings settings);
+
+        /** The button of the top bar: the interface around the text goes almost black, or comes back. */
+        void theater(boolean on);
+    }
+
+    private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
+
+    private final Pages pages;
+    private final Host host;
+    private final String title;
+    private ReaderSettings settings;
+    private final Region paper = new Region();
+    private final BorderPane controls = new BorderPane();
+    private final Label chapterLabel = new Label();
+    private final Label whereLabel = new Label();
+    private final Label leftLabel = new Label();
+    private final Label bubble = new Label();
+    private final Slider progress = new Slider(0, 1, 0);
+    private final Pane ticks = new Pane();
+    private final StackPane drawer = new StackPane();
+    private final VBox aaPanel = new VBox(14);
+    private final ToggleButton aaButton = new ToggleButton("Aa");
+    private final Button previousButton = new Button();
+    private final Button nextButton = new Button();
+    private boolean theater = true;
+    private double wheel;
+    private boolean seeking;
+
+    private ReaderView(Pages pages, String title, ReaderSettings settings, Host host) {
+        this.pages = pages;
+        this.title = title;
+        this.settings = settings;
+        this.host = host;
+        getStyleClass().add("reader");
+        setFocusTraversable(true);
+        paper.setMouseTransparent(true);
+
+        previousButton.setGraphic(Icons.icon("chevron-left", 22));
+        previousButton.getStyleClass().add("reader-arrow");
+        previousButton.setOnAction(e -> pages.previous());
+        nextButton.setGraphic(Icons.icon("chevron-right", 22));
+        nextButton.getStyleClass().add("reader-arrow");
+        nextButton.setOnAction(e -> pages.next());
+
+        controls.setTop(topBar());
+        controls.setBottom(bottomBar());
+        controls.setLeft(arrowHolder(previousButton));
+        controls.setRight(arrowHolder(nextButton));
+        controls.setPickOnBounds(false);
+        controls.setVisible(false);
+
+        drawer.getStyleClass().add("reader-drawer");
+        drawer.setMaxWidth(340);
+        drawer.setVisible(false);
+        StackPane.setAlignment(drawer, Pos.CENTER_RIGHT);
+        StackPane.setMargin(drawer, new Insets(64, 16, 80, 0));
+
+        aaPanel.getStyleClass().add("reader-aa");
+        aaPanel.setMaxSize(300, Region.USE_PREF_SIZE);
+        aaPanel.setVisible(false);
+        StackPane.setAlignment(aaPanel, Pos.TOP_RIGHT);
+        StackPane.setMargin(aaPanel, new Insets(56, 20, 0, 0));
+
+        getChildren().setAll(paper, pages.node(), controls, drawer, aaPanel);
+        pages.onMove(this::moved);
+        // A click in the middle of the page shows or hides the controls, as on a Kindle.
+        pages.node().addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
+            if (e.isStillSincePress()) {
+                if (drawer.isVisible() || aaPanel.isVisible()) {
+                    closePanels();
+                } else {
+                    setControlsShown(!controls.isVisible());
+                }
+                requestFocus();
+            }
+        });
+        addEventHandler(ScrollEvent.SCROLL, e -> {
+            if (settings.mode() == ReaderSettings.Mode.SCROLL || isInside(e.getTarget(), drawer) || isInside(e.getTarget(), aaPanel)) {
+                return;
+            }
+            // In page mode the wheel turns the pages.
+            wheel += e.getDeltaY();
+            if (wheel <= -60) {
+                pages.next();
+                wheel = 0;
+            } else if (wheel >= 60) {
+                pages.previous();
+                wheel = 0;
+            }
+            e.consume();
+        });
+        setOnKeyPressed(e -> {
+            if (e.getTarget() instanceof TextField) {
+                return;
+            }
+            switch (e.getCode()) {
+                case RIGHT, PAGE_DOWN, SPACE -> pages.next();
+                case LEFT, PAGE_UP -> pages.previous();
+                case ESCAPE -> {
+                    if (drawer.isVisible() || aaPanel.isVisible()) {
+                        closePanels();
+                    } else {
+                        setControlsShown(false);
+                    }
+                }
+                default -> {
+                    return;
+                }
+            }
+            e.consume();
+        });
+        applySettings();
+    }
+
+    /**
+     * Opens a PDF or an EPUB where the reading stopped.
+     *
+     * @param chapter  see {@link Host#moved}
+     * @param fraction see {@link Host#moved}
+     */
+    public static ReaderView open(Path file, String title, ReaderSettings settings, int chapter, double fraction,
+                                  Host host) throws IOException {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        Pages pages = name.endsWith(".epub") ? new EpubPages(EpubBook.read(file)) : new PdfPages(file);
+        ReaderView view = new ReaderView(pages, title, settings, host);
+        pages.go(new Pages.Position(chapter, fraction));
+        return view;
+    }
+
+    /** For tests and the app: whether the controls are showing. */
+    public boolean controlsShown() {
+        return controls.isVisible();
+    }
+
+    public void setControlsShown(boolean shown) {
+        if (shown == controls.isVisible()) {
+            return;
+        }
+        controls.setVisible(true);
+        FadeTransition fade = new FadeTransition(Duration.millis(140), controls);
+        fade.setFromValue(shown ? 0 : 1);
+        fade.setToValue(shown ? 1 : 0);
+        fade.setOnFinished(e -> controls.setVisible(shown));
+        fade.play();
+        if (!shown) {
+            closePanels();
+        }
+    }
+
+    public void next() {
+        pages.next();
+    }
+
+    public void previous() {
+        pages.previous();
+    }
+
+    /** For tests: "Cap. 1 de 3 · p. 2 de 5" or "182 de 540". */
+    public String where() {
+        return pages.where();
+    }
+
+    public double progressValue() {
+        return pages.progress();
+    }
+
+    /** Lets go of the file: called when the tab closes. */
+    public void close() {
+        pages.close();
+    }
+
+    public void showContents() {
+        setControlsShown(true);
+        openDrawer(contentsDrawer());
+    }
+
+    public void showAa() {
+        setControlsShown(true);
+        aaButton.setSelected(true);
+        fillAa();
+        aaPanel.setVisible(true);
+        drawer.setVisible(false);
+    }
+
+    private Node topBar() {
+        Button back = iconButton("chevron-left", "Voltar à Estante");
+        back.setOnAction(e -> host.back());
+        Label name = new Label(title);
+        name.getStyleClass().add("reader-title");
+        chapterLabel.getStyleClass().add("reader-chapter");
+        VBox names = new VBox(1, name, chapterLabel);
+        names.setAlignment(Pos.CENTER_LEFT);
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        Button contents = iconButton("list", "Sumário");
+        contents.setOnAction(e -> openDrawer(contentsDrawer()));
+        Button find = iconButton("search", "Buscar no livro");
+        find.setOnAction(e -> openDrawer(findDrawer()));
+        aaButton.getStyleClass().add("reader-aa-button");
+        aaButton.setTooltip(new Tooltip("Tema, estilo da página, fonte e leitura"));
+        aaButton.setOnAction(e -> {
+            if (aaButton.isSelected()) {
+                fillAa();
+                aaPanel.setVisible(true);
+                drawer.setVisible(false);
+            } else {
+                aaPanel.setVisible(false);
+            }
+        });
+        Button theaterButton = iconButton("maximize", "Modo teatro");
+        theaterButton.setOnAction(e -> {
+            theater = !theater;
+            host.theater(theater);
+            theaterButton.pseudoClassStateChanged(ON, theater);
+        });
+        theaterButton.pseudoClassStateChanged(ON, true);
+        HBox bar = new HBox(6, back, names, space, contents, find, aaButton, theaterButton);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().add("reader-top");
+        bar.setPadding(new Insets(10, 20, 10, 16));
+        return bar;
+    }
+
+    private Node bottomBar() {
+        progress.getStyleClass().add("reader-progress");
+        progress.valueChangingProperty().addListener((o, was, now) -> {
+            if (!now && was) {
+                pages.seek(progress.getValue());
+            }
+        });
+        progress.setOnMouseReleased(e -> {
+            if (!progress.isValueChanging()) {
+                pages.seek(progress.getValue());
+            }
+        });
+        progress.valueProperty().addListener((o, a, b) -> {
+            if (!seeking) {
+                placeBubble();
+            }
+        });
+        ticks.setMouseTransparent(true);
+        ticks.setMinHeight(16);
+        ticks.widthProperty().addListener((o, a, b) -> drawTicks());
+        StackPane track = new StackPane(ticks, progress);
+        bubble.getStyleClass().add("reader-bubble");
+        bubble.setManaged(false);
+        bubble.setMouseTransparent(true);
+        whereLabel.getStyleClass().add("reader-meta");
+        leftLabel.getStyleClass().add("reader-meta");
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox labels = new HBox(whereLabel, space, leftLabel);
+        VBox bottom = new VBox(6, new Pane(bubble), track, labels);
+        bottom.setPadding(new Insets(0, 180, 18, 180));
+        bottom.getStyleClass().add("reader-bottom");
+        return bottom;
+    }
+
+    private void drawTicks() {
+        ticks.getChildren().clear();
+        double width = ticks.getWidth() - 14;
+        for (double at : pages.chapterMarks()) {
+            Rectangle tick = new Rectangle(1, 6, Color.web("#7a7e86"));
+            tick.relocate(7 + at * width, 5);
+            ticks.getChildren().add(tick);
+        }
+    }
+
+    private void placeBubble() {
+        bubble.setText(pages.where() + (pages.chapterTitle().isBlank() ? "" : " · " + pages.chapterTitle()));
+        bubble.autosize();
+        Node thumb = progress.lookup(".thumb");
+        double x = thumb == null ? 0 : thumb.localToScene(thumb.getLayoutBounds()).getCenterX();
+        double origin = bubble.getParent() == null ? 0 : bubble.getParent().localToScene(0, 0).getX();
+        bubble.relocate(Math.max(0, x - origin - bubble.getWidth() / 2), -6);
+    }
+
+    private static Node arrowHolder(Button arrow) {
+        StackPane holder = new StackPane(arrow);
+        holder.setPadding(new Insets(0, 40, 0, 40));
+        holder.setPickOnBounds(false);
+        return holder;
+    }
+
+    private Button iconButton(String icon, String tip) {
+        Button button = new Button();
+        button.setGraphic(Icons.icon(icon, 18));
+        button.getStyleClass().add("reader-icon");
+        button.setTooltip(new Tooltip(tip));
+        button.setAccessibleText(tip);
+        return button;
+    }
+
+    private void moved() {
+        chapterLabel.setText(pages.chapterTitle());
+        whereLabel.setText(pages.where());
+        leftLabel.setText(pages.left());
+        seeking = true;
+        if (!progress.isValueChanging()) {
+            progress.setValue(pages.progress());
+        }
+        seeking = false;
+        placeBubble();
+        drawTicks();
+        Pages.Position at = pages.position();
+        host.moved(at.chapter(), at.fraction(), pages.page(), pages.pageCount(), pages.progress());
+    }
+
+    private void openDrawer(Node content) {
+        aaPanel.setVisible(false);
+        aaButton.setSelected(false);
+        drawer.getChildren().setAll(content);
+        drawer.setVisible(true);
+    }
+
+    private void closePanels() {
+        drawer.setVisible(false);
+        aaPanel.setVisible(false);
+        aaButton.setSelected(false);
+    }
+
+    private Node contentsDrawer() {
+        Label heading = new Label("Sumário");
+        heading.getStyleClass().add("reader-drawer-title");
+        ListView<Pages.Place> list = placeList(pages.contents());
+        if (pages.contents().isEmpty()) {
+            list.setPlaceholder(new Label("Este documento não tem sumário."));
+        }
+        VBox box = new VBox(10, heading, list);
+        VBox.setVgrow(list, Priority.ALWAYS);
+        box.setPadding(new Insets(16));
+        return box;
+    }
+
+    private Node findDrawer() {
+        Label heading = new Label("Buscar no livro");
+        heading.getStyleClass().add("reader-drawer-title");
+        TextField field = new TextField();
+        field.setPromptText("Palavra ou trecho");
+        ListView<Pages.Place> list = placeList(List.of());
+        Label status = new Label();
+        status.getStyleClass().add("reader-meta");
+        list.setPlaceholder(status);
+        field.setOnAction(e -> {
+            status.setText("Buscando…");
+            list.getItems().clear();
+            pages.find(field.getText(), found -> {
+                list.getItems().setAll(found);
+                status.setText(found.isEmpty() ? "Nada encontrado." : "");
+            });
+        });
+        VBox box = new VBox(10, heading, field, list);
+        VBox.setVgrow(list, Priority.ALWAYS);
+        box.setPadding(new Insets(16));
+        javafx.application.Platform.runLater(field::requestFocus);
+        return box;
+    }
+
+    private ListView<Pages.Place> placeList(List<Pages.Place> places) {
+        ListView<Pages.Place> list = new ListView<>();
+        list.getStyleClass().add("reader-list");
+        list.getItems().setAll(places);
+        list.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(Pages.Place item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(null);
+                if (empty || item == null) {
+                    setGraphic(null);
+                    return;
+                }
+                Label name = new Label(item.title());
+                name.setWrapText(true);
+                name.setMaxWidth(260);
+                Label detail = new Label(item.detail());
+                detail.getStyleClass().add("reader-meta");
+                Pane space = new Pane();
+                HBox.setHgrow(space, Priority.ALWAYS);
+                HBox row = new HBox(8, name, space, detail);
+                row.setAlignment(Pos.TOP_LEFT);
+                setGraphic(row);
+            }
+        });
+        list.setOnMouseClicked(e -> {
+            Pages.Place place = list.getSelectionModel().getSelectedItem();
+            if (place != null) {
+                pages.go(place.position());
+                requestFocus();
+            }
+        });
+        return list;
+    }
+
+    /** The Aa panel: theme, page style, size, spacing, margins, alignment and reading mode. */
+    private void fillAa() {
+        aaPanel.getChildren().clear();
+        HBox themes = new HBox(8);
+        for (ReaderSettings.Theme theme : ReaderSettings.Theme.values()) {
+            Label sample = new Label("Aa");
+            sample.setStyle("-fx-font-family: \"" + ReaderSettings.Style.LATEX.body() + "\"; -fx-font-size: 15px;"
+                    + "-fx-text-fill: " + hex(theme.ink) + ";");
+            Label name = new Label(theme.label);
+            name.setStyle("-fx-font-size: 11px; -fx-text-fill: " + hex(theme.ink.deriveColor(0, 1, 1, 0.7)) + ";");
+            VBox swatch = new VBox(0, sample, name);
+            swatch.setPadding(new Insets(6, 10, 6, 10));
+            swatch.setPrefWidth(84);
+            swatch.setStyle("-fx-background-color: " + hex(theme.paper) + "; -fx-background-radius: 4;");
+            swatch.getStyleClass().add("reader-theme");
+            swatch.pseudoClassStateChanged(ON, theme == settings.theme());
+            swatch.setOnMouseClicked(e -> change(settings.with(theme)));
+            themes.getChildren().add(swatch);
+        }
+        ComboBox<ReaderSettings.Style> style = new ComboBox<>();
+        style.getItems().setAll(ReaderSettings.Style.values());
+        style.setValue(settings.style());
+        style.setMaxWidth(Double.MAX_VALUE);
+        style.setConverter(new javafx.util.StringConverter<>() {
+            @Override
+            public String toString(ReaderSettings.Style value) {
+                return value == null ? "" : value.label;
+            }
+
+            @Override
+            public ReaderSettings.Style fromString(String text) {
+                return null;
+            }
+        });
+        style.setOnAction(e -> change(settings.with(style.getValue())));
+        Slider size = new Slider(14, 26, settings.size());
+        size.valueChangingProperty().addListener((o, was, now) -> {
+            if (!now) {
+                change(settings.withSize(Math.round(size.getValue())));
+            }
+        });
+        size.setOnMouseReleased(e -> change(settings.withSize(Math.round(size.getValue()))));
+        Label small = new Label("A");
+        small.setStyle("-fx-font-size: 11px;");
+        Label big = new Label("A");
+        big.setStyle("-fx-font-size: 18px;");
+        HBox.setHgrow(size, Priority.ALWAYS);
+        HBox sizeRow = new HBox(10, small, size, big);
+        sizeRow.setAlignment(Pos.CENTER);
+        aaPanel.getChildren().addAll(
+                section("Tema", themes),
+                section("Estilo da página", style),
+                section("Tamanho", sizeRow),
+                section("Espaçamento entre linhas", segmented(ReaderSettings.Spacing.values(), settings.spacing(),
+                        s -> s.label, s -> change(settings.with(s)))),
+                section("Margens", segmented(ReaderSettings.Margins.values(), settings.margins(),
+                        m -> m.label, m -> change(settings.with(m)))),
+                section("Alinhamento", segmented(new Boolean[]{false, true}, settings.justified(),
+                        j -> j ? "Justificado" : "Esquerda", j -> change(settings.justified(j)))),
+                section("Leitura", segmented(ReaderSettings.Mode.values(), settings.mode(),
+                        m -> m.label, m -> change(settings.with(m)))));
+    }
+
+    private static Node section(String name, Node control) {
+        Label label = new Label(name);
+        label.getStyleClass().add("reader-meta");
+        return new VBox(6, label, control);
+    }
+
+    private <T> Node segmented(T[] options, T current, java.util.function.Function<T, String> name,
+                               java.util.function.Consumer<T> choose) {
+        HBox row = new HBox(0);
+        row.getStyleClass().add("reader-segmented");
+        ToggleGroup group = new ToggleGroup();
+        for (T option : options) {
+            ToggleButton button = new ToggleButton(name.apply(option));
+            button.setToggleGroup(group);
+            button.setSelected(option.equals(current));
+            button.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(button, Priority.ALWAYS);
+            button.setOnAction(e -> choose.accept(option));
+            row.getChildren().add(button);
+        }
+        return row;
+    }
+
+    private void change(ReaderSettings value) {
+        if (value.equals(settings)) {
+            return;
+        }
+        settings = value;
+        applySettings();
+        host.settingsChanged(value);
+        fillAa();
+    }
+
+    private void applySettings() {
+        paper.setStyle("-fx-background-color: " + hex(settings.theme().paper) + ";");
+        pseudoClassStateChanged(PseudoClass.getPseudoClass("light"), settings.theme() != ReaderSettings.Theme.DARK);
+        pages.apply(settings);
+    }
+
+    private static boolean isInside(Object target, Node container) {
+        for (Node node = target instanceof Node n ? n : null; node != null; node = node.getParent()) {
+            if (node == container) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String hex(Color color) {
+        return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.2f)", (int) Math.round(color.getRed() * 255),
+                (int) Math.round(color.getGreen() * 255), (int) Math.round(color.getBlue() * 255), color.getOpacity());
+    }
+}

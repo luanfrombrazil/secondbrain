@@ -1,0 +1,69 @@
+package io.github.luanfrombrazil.secondbrain.reader;
+
+import javafx.scene.Node;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/** What the reader needs from a document, whatever its format: pages to turn and places to go. */
+interface Pages {
+
+    /** An entry of the table of contents, or a result of the search. */
+    record Place(String title, String detail, Position position) {
+    }
+
+    /**
+     * Where the reading is.
+     *
+     * @param chapter  the chapter (EPUB) or the outline entry (PDF) the page is in, from 0
+     * @param fraction how far into the chapter (EPUB) or the page number from 0 (PDF)
+     */
+    record Position(int chapter, double fraction) {
+    }
+
+    Node node();
+
+    void apply(ReaderSettings settings);
+
+    void next();
+
+    void previous();
+
+    void go(Position position);
+
+    Position position();
+
+    /** From 0 to 1, over the whole document. */
+    double progress();
+
+    /** Jumps to that fraction of the whole document (the progress bar). */
+    void seek(double progress);
+
+    /** "182 de 540", or "Cap. 3 de 12" for an EPUB. */
+    String where();
+
+    /** "4 páginas até o fim do capítulo". */
+    String left();
+
+    String chapterTitle();
+
+    /** Where the chapters start on the progress bar, from 0 to 1. */
+    List<Double> chapterMarks();
+
+    List<Place> contents();
+
+    /** Finds the text, possibly in the background, and hands back the places found. */
+    void find(String text, Consumer<List<Place>> found);
+
+    /** The number of pages, or 0 when the document has none (an EPUB). */
+    int pageCount();
+
+    /** The page shown, from 1, or 0 for an EPUB. */
+    int page();
+
+    /** Called whenever the position changes. */
+    void onMove(Runnable listener);
+
+    default void close() {
+    }
+}

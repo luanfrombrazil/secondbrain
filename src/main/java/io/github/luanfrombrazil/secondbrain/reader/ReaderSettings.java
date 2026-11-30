@@ -1,0 +1,164 @@
+package io.github.luanfrombrazil.secondbrain.reader;
+
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The choices of the Aa panel (D-86), the same for every book. The app keeps them as a map.
+ *
+ * @param size  the text size in pixels
+ */
+public record ReaderSettings(Theme theme, Style style, double size, Spacing spacing, Margins margins,
+                             boolean justified, Mode mode) {
+
+    public static final ReaderSettings DEFAULT = new ReaderSettings(Theme.DARK, Style.LATEX, 18, Spacing.NORMAL,
+            Margins.NORMAL, true, Mode.SINGLE);
+
+    public enum Theme {
+        LIGHT("Claro", "#f7f5f0", "#1f1f1f"), SEPIA("Sépia", "#f1e7d0", "#4a3b2a"), DARK("Escuro", "#1e1f22", "#d9d7d2");
+
+        final String label;
+        final Color paper;
+        final Color ink;
+
+        Theme(String label, String paper, String ink) {
+            this.label = label;
+            this.paper = Color.web(paper);
+            this.ink = Color.web(ink);
+        }
+    }
+
+    /**
+     * The page styles of D-86. The fonts are used when installed; otherwise the closest serif of
+     * the system takes their place.
+     */
+    public enum Style {
+        LATEX("LaTeX padrão", List.of("Latin Modern Roman", "LM Roman 10", "CMU Serif", "Cambria", "Georgia"), null, true),
+        CLASSIC("Clássico", List.of("EB Garamond", "Garamond", "Georgia"), null, false),
+        MODERN("Ebook moderno", List.of("Literata", "Georgia"), null, false),
+        TEXTBOOK("Livro didático", List.of("Source Serif 4", "Source Serif Pro", "Georgia"), "Roboto Medium", false);
+
+        final String label;
+        private final List<String> fonts;
+        private final String headings;
+        /** LaTeX: indented paragraphs with no space between them, and numbered sections. */
+        final boolean latex;
+
+        Style(String label, List<String> fonts, String headings, boolean latex) {
+            this.label = label;
+            this.fonts = fonts;
+            this.headings = headings;
+            this.latex = latex;
+        }
+
+        String body() {
+            List<String> installed = Font.getFamilies();
+            return fonts.stream().filter(installed::contains).findFirst().orElse("Serif");
+        }
+
+        String headings() {
+            return headings == null ? body() : headings;
+        }
+    }
+
+    public enum Spacing {
+        COMPACT("Compacto", 1.35), NORMAL("Normal", 1.65), WIDE("Amplo", 1.95);
+
+        final String label;
+        final double lines;
+
+        Spacing(String label, double lines) {
+            this.label = label;
+            this.lines = lines;
+        }
+    }
+
+    public enum Margins {
+        NARROW("Estreitas", 760), NORMAL("Normais", 640), WIDE("Largas", 520);
+
+        final String label;
+        /** The width of the column of text. */
+        final double column;
+
+        Margins(String label, double column) {
+            this.label = label;
+            this.column = column;
+        }
+    }
+
+    public enum Mode {
+        SINGLE("Única"), DOUBLE("Dupla"), SCROLL("Rolagem");
+
+        final String label;
+
+        Mode(String label) {
+            this.label = label;
+        }
+    }
+
+    public ReaderSettings with(Theme value) {
+        return new ReaderSettings(value, style, size, spacing, margins, justified, mode);
+    }
+
+    public ReaderSettings with(Style value) {
+        return new ReaderSettings(theme, value, size, spacing, margins, justified, mode);
+    }
+
+    public ReaderSettings withSize(double value) {
+        return new ReaderSettings(theme, style, value, spacing, margins, justified, mode);
+    }
+
+    public ReaderSettings with(Spacing value) {
+        return new ReaderSettings(theme, style, size, value, margins, justified, mode);
+    }
+
+    public ReaderSettings with(Margins value) {
+        return new ReaderSettings(theme, style, size, spacing, value, justified, mode);
+    }
+
+    public ReaderSettings justified(boolean value) {
+        return new ReaderSettings(theme, style, size, spacing, margins, value, mode);
+    }
+
+    public ReaderSettings with(Mode value) {
+        return new ReaderSettings(theme, style, size, spacing, margins, justified, value);
+    }
+
+    public Map<String, Object> toData() {
+        Map<String, Object> data = new HashMap<>();
+        data.put("theme", theme.name());
+        data.put("style", style.name());
+        data.put("size", size);
+        data.put("spacing", spacing.name());
+        data.put("margins", margins.name());
+        data.put("justified", justified);
+        data.put("mode", mode.name());
+        return data;
+    }
+
+    public static ReaderSettings of(Object value) {
+        if (!(value instanceof Map<?, ?> data)) {
+            return DEFAULT;
+        }
+        return new ReaderSettings(
+                pick(Theme.class, data.get("theme"), DEFAULT.theme),
+                pick(Style.class, data.get("style"), DEFAULT.style),
+                data.get("size") instanceof Number n ? Math.max(12, Math.min(30, n.doubleValue())) : DEFAULT.size,
+                pick(Spacing.class, data.get("spacing"), DEFAULT.spacing),
+                pick(Margins.class, data.get("margins"), DEFAULT.margins),
+                !(data.get("justified") instanceof Boolean b) || b,
+                pick(Mode.class, data.get("mode"), DEFAULT.mode));
+    }
+
+    private static <E extends Enum<E>> E pick(Class<E> type, Object value, E fallback) {
+        try {
+            return value == null ? fallback : Enum.valueOf(type, String.valueOf(value));
+        } catch (IllegalArgumentException unknown) {
+            return fallback;
+        }
+    }
+}

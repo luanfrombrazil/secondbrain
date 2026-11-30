@@ -1450,3 +1450,181 @@
 .shelf-empty {
     -fx-padding: 40;
 }
+
+/* Theater mode (D-86): while a book is open, the interface around it goes almost black;
+   it comes back under the mouse. */
+.app-frame:theater .module-bar,
+.app-frame:theater .explorer,
+.app-frame:theater .track-bar {
+    -fx-background-color: #111214;
+    -fx-border-color: #18191b;
+}
+
+.app-frame:theater .module-bar > *,
+.app-frame:theater .explorer > *,
+.app-frame:theater .track-bar > * {
+    -fx-opacity: 0.28;
+}
+
+.app-frame:theater .module-bar:hover > *,
+.app-frame:theater .explorer:hover > *,
+.app-frame:theater .track-bar:hover > * {
+    -fx-opacity: 1;
+}
+
+.app-frame:theater .document-tab:open {
+    -fx-background-color: #1e1f22;
+}
+
+/* Reader */
+.reader-scroll,
+.reader-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.reader-top {
+    -fx-background-color: rgba(30, 31, 34, 0.96);
+}
+
+.reader-bottom {
+    -fx-background-color: linear-gradient(to bottom, rgba(30, 31, 34, 0), rgba(30, 31, 34, 0.96) 40%);
+    -fx-padding: 24 180 18 180;
+}
+
+.reader-title {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+}
+
+.reader-chapter,
+.reader-meta {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.reader-icon,
+.reader-aa-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 6;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-cursor: hand;
+}
+
+.reader-icon:hover,
+.reader-aa-button:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.reader-aa-button {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 14px;
+    -fx-padding: 4 8 4 8;
+}
+
+.reader-aa-button:selected,
+.reader-icon:on {
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: -sb-text;
+}
+
+.reader-arrow {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 20;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-cursor: hand;
+}
+
+.reader-arrow:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+
+.reader-progress .track {
+    -fx-background-color: #43454a;
+    -fx-background-radius: 1;
+    -fx-pref-height: 2;
+    -fx-padding: 1;
+}
+
+.reader-progress .thumb {
+    -fx-background-color: #dfe1e5;
+    -fx-background-radius: 7;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 4, 0, 0, 1);
+}
+
+.reader-bubble {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 4;
+    -fx-padding: 3 8 3 8;
+    -fx-font-size: 11px;
+    -fx-text-fill: -sb-text;
+}
+
+.reader-drawer,
+.reader-aa {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 24, 0.1, 0, 8);
+}
+
+.reader-aa {
+    -fx-padding: 16;
+}
+
+.reader-drawer-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-text-fill: -sb-text;
+}
+
+.reader-list,
+.reader-list .list-cell {
+    -fx-background-color: transparent;
+}
+
+.reader-list .list-cell {
+    -fx-padding: 6 6 6 6;
+    -fx-background-radius: 6;
+}
+
+.reader-list .list-cell:filled:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.reader-theme {
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-border-radius: 5;
+    -fx-cursor: hand;
+}
+
+.reader-theme:on {
+    -fx-border-color: -sb-accent;
+}
+
+.reader-segmented {
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-background-color: -sb-deep;
+    -fx-background-radius: 6;
+}
+
+.reader-segmented .toggle-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 5;
+    -fx-text-fill: -sb-text-2;
+    -fx-padding: 5 8 5 8;
+}
+
+.reader-segmented .toggle-button:selected {
+    -fx-background-color: -sb-selected;
+    -fx-text-fill: -sb-text;
+}

@@ -159,11 +159,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /**
      * An open document: the start page of a new tab (card null) or the note of a card.
      */
-    private record Doc(String key, Card card) {
+    private record Doc(String key, Card card, String book) {
         static final String HOME = "home";
 
         boolean home() {
-            return card == null;
+            return card == null && book == null;
+        }
+
+        boolean note() {
+            return card != null;
+        }
+
+        boolean reading() {
+            return book != null;
         }
     }
 
@@ -207,6 +215,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             libraryFolder = java.nio.file.Path.of(folder);
         }
         reading.putAll(vault.readData(READING));
+        readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
@@ -330,7 +339,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** For tests: what the center shows: a module's id, "home", or "note". */
     String centerShows() {
         if (activeDoc != null) {
-            return activeDoc.home() ? "home" : "note";
+            return activeDoc.home() ? "home" : activeDoc.reading() ? "book" : "note";
         }
         return openView == null ? "home" : openView;
     }
@@ -425,6 +434,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             refreshHome();
         }
         workspace.setCenter(node);
+        // Theater mode (D-86): around the book, the interface goes almost black.
+        pseudoClassStateChanged(THEATER, node instanceof io.github.luanfrombrazil.secondbrain.reader.ReaderView);
         // The card editor belongs to the views of the track; the start page and the calendar stand alone.
         if (node == graphArea || node == kanbanView) {
             if (workspace.getRight() == null) {
@@ -460,6 +471,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab tab(Doc doc) {
+        if (doc.reading()) {
+            return new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(),
+                    libraryItem(doc.book()).map(i -> i.title()).orElse(doc.book()), "book");
+        }
         return doc.home() ? new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(), "Nova aba", null)
                 : new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(), doc.card().title(), "document");
     }
@@ -467,7 +482,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** The + of the tabs: the start page in a tab; there is never more than one of those. */
     private void openHome() {
         Doc home = docs.stream().filter(Doc::home).findFirst().orElseGet(() -> {
-            Doc doc = new Doc(Doc.HOME, null);
+            Doc doc = new Doc(Doc.HOME, null, null);
             docs.add(doc);
             return doc;
         });
@@ -479,6 +494,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             leaveNote();
             activeDoc = doc;
             showCenter(homeView);
+            return;
+        }
+        if (doc.reading()) {
+            showReader(doc);
             return;
         }
         if (noteEditor == null || cardEditor == null || cardEditor.card() != doc.card()) {
@@ -493,11 +512,17 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void closeDoc(Doc doc) {
         int index = docs.indexOf(doc);
         docs.remove(doc);
+        if (doc.reading()) {
+            var reader = readers.remove(doc.book());
+            if (reader != null) {
+                reader.close();
+            }
+        }
         if (doc != activeDoc) {
             showCenter(workspace.getCenter());
             return;
         }
-        if (!doc.home()) {
+        if (doc.note()) {
             leaveNote();
             closeCardEditor();
         }
@@ -617,18 +642,110 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
-    /** Continuar leitura: the document opens in the reader, in a tab. */
-    private void openBook(String id) {
-        libraryItem(id).ifPresent(item -> {
-            Map<String, Object> entry = new HashMap<>();
-            if (reading.get(id) instanceof Map<?, ?> old) {
-                old.forEach((k, v) -> entry.put(String.valueOf(k), v));
-            }
-            entry.put("opened", System.currentTimeMillis());
-            reading.put(id, entry);
-            saveReading();
-            openOutside(item.file());
+    /** Continuar leitura: the document opens in the reader (D-86), in a tab of its own, where it stopped. */
+    void openBook(String id) {
+        if (libraryItem(id).isEmpty()) {
+            return;
+        }
+        String key = "book:" + id;
+        Doc doc = docs.stream().filter(d -> d.key().equals(key)).findFirst().orElseGet(() -> {
+            Doc created = new Doc(key, null, id);
+            int at = activeDoc == null ? docs.size() : docs.indexOf(activeDoc) + 1;
+            docs.add(at, created);
+            return created;
         });
+        showDoc(doc);
+    }
+
+    private final Map<String, io.github.luanfrombrazil.secondbrain.reader.ReaderView> readers = new HashMap<>();
+    private static final String READER_SETTINGS = "reader";
+    private io.github.luanfrombrazil.secondbrain.reader.ReaderSettings readerSettings =
+            io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT;
+    private final javafx.animation.PauseTransition readingPause = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1));
+
+    /** For tests: the reader of an open document. */
+    io.github.luanfrombrazil.secondbrain.reader.ReaderView reader(String id) {
+        return readers.get(id);
+    }
+
+    private void showReader(Doc doc) {
+        var item = libraryItem(doc.book()).orElse(null);
+        if (item == null) {
+            return;
+        }
+        var reader = readers.get(doc.book());
+        if (reader == null) {
+            Map<String, Object> entry = readingEntry(doc.book());
+            int chapter = entry.get("chapter") instanceof Number n ? n.intValue() : 0;
+            double fraction = entry.get("fraction") instanceof Number f ? f.doubleValue()
+                    : entry.get("page") instanceof Number p && item.format() == io.github.luanfrombrazil.secondbrain.library.LibraryItem.Format.PDF
+                    ? Math.max(0, p.intValue() - 1) : 0;
+            try {
+                reader = io.github.luanfrombrazil.secondbrain.reader.ReaderView.open(item.file(), item.title(), readerSettings,
+                        chapter, fraction, readerHost(doc.book()));
+            } catch (IOException | RuntimeException e) {
+                status.setText("Erro ao abrir o livro: " + e.getMessage());
+                openOutside(item.file());
+                return;
+            }
+            readers.put(doc.book(), reader);
+        }
+        leaveNote();
+        activeDoc = doc;
+        Map<String, Object> entry = readingEntry(doc.book());
+        entry.put("opened", System.currentTimeMillis());
+        reading.put(doc.book(), entry);
+        saveReading();
+        showCenter(reader);
+        reader.requestFocus();
+    }
+
+    private io.github.luanfrombrazil.secondbrain.reader.ReaderView.Host readerHost(String id) {
+        return new io.github.luanfrombrazil.secondbrain.reader.ReaderView.Host() {
+            @Override
+            public void back() {
+                showView(SHELF);
+            }
+
+            @Override
+            public void moved(int chapter, double fraction, int page, int pages, double progress) {
+                Map<String, Object> entry = readingEntry(id);
+                entry.put("chapter", chapter);
+                entry.put("fraction", fraction);
+                entry.put("progress", progress);
+                if (page > 0) {
+                    entry.put("page", page);
+                    entry.put("pages", pages);
+                }
+                if (progress >= 0.999) {
+                    entry.put("done", true);
+                }
+                reading.put(id, entry);
+                readingPause.setOnFinished(e -> saveReading());
+                readingPause.playFromStart();
+            }
+
+            @Override
+            public void settingsChanged(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings settings) {
+                readerSettings = settings;
+                saveSettings();
+            }
+
+            @Override
+            public void theater(boolean on) {
+                pseudoClassStateChanged(THEATER, on);
+            }
+        };
+    }
+
+    private static final javafx.css.PseudoClass THEATER = javafx.css.PseudoClass.getPseudoClass("theater");
+
+    private Map<String, Object> readingEntry(String id) {
+        Map<String, Object> entry = new HashMap<>();
+        if (reading.get(id) instanceof Map<?, ?> old) {
+            old.forEach((k, v) -> entry.put(String.valueOf(k), v));
+        }
+        return entry;
     }
 
     private void saveReading() {
@@ -1878,7 +1995,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (docs.stream().noneMatch(d -> d.key().equals(key))) {
             // Next to the tab that is open, as in VS Code.
             int at = activeDoc == null ? docs.size() : docs.indexOf(activeDoc) + 1;
-            docs.add(at, new Doc(key, card));
+            docs.add(at, new Doc(key, card, null));
         }
         openNoteOf(card);
     }
@@ -2090,6 +2207,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     void close() throws IOException {
         watcher.close();
         closeNoteEditor();
+        readers.values().forEach(io.github.luanfrombrazil.secondbrain.reader.ReaderView::close);
+        if (readingPause.getStatus() == javafx.animation.Animation.Status.RUNNING) {
+            readingPause.stop();
+            saveReading();
+        }
     }
 
     /** The note is closed: its tab goes away and the module that was open, or the start page, comes back. */
@@ -2098,9 +2220,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             return;
         }
         Card card = cardEditor == null ? null : cardEditor.card();
-        boolean wasShowing = activeDoc != null && !activeDoc.home();
+        boolean wasShowing = activeDoc != null && activeDoc.note();
         leaveNote();
-        docs.removeIf(d -> !d.home() && (d.card() == card || d == activeDoc));
+        docs.removeIf(d -> d.note() && (d.card() == card || d == activeDoc));
         activeDoc = null;
         if (!wasShowing) {
             showCenter(workspace.getCenter());
@@ -2307,6 +2429,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             if (libraryFolder != null) {
                 settings.put(LIBRARY, libraryFolder.toString());
             }
+            settings.put(READER_SETTINGS, readerSettings.toData());
             vault.saveSettings(settings);
         });
     }
