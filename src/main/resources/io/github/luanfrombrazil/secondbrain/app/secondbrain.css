@@ -1628,3 +1628,13 @@
     -fx-background-color: -sb-selected;
     -fx-text-fill: -sb-text;
 }
+
+/* Runner (Ctrl Espaço): the search of every track in a box in the middle of the window. */
+.search-panel.runner {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 30, 0.15, 0, 10);
+}

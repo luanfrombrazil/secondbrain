@@ -49,7 +49,7 @@ import java.util.function.Consumer;
 /**
  * The card's editor (5.8), as in the Telas v2: the state stripe and the title on top, chips for the
  * type, the state and the selections, a section for each kind of property, and at the bottom
- * Excluir card and Pronto.
+ * Excluir card. It saves as the user types; the X or Esc closes it.
  */
 final class CardEditorPane extends BorderPane {
 
@@ -135,6 +135,13 @@ final class CardEditorPane extends BorderPane {
         setPrefWidth(320);
         setMinWidth(320);
         getStyleClass().add("card-editor");
+        // Esc closes the panel, as the × does; everything was already saved.
+        addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                host.close();
+                e.consume();
+            }
+        });
         refresh();
     }
 
@@ -417,12 +424,6 @@ final class CardEditorPane extends BorderPane {
             row.getStyleClass().add("editor-row");
             section.getChildren().add(row);
         }
-        if (texts.isEmpty()) {
-            Label hint = new Label("Use o + para dar ao card tipo, tarefas, datas, seleções ou textos.");
-            hint.setWrapText(true);
-            hint.getStyleClass().add("row-detail");
-            section.getChildren().add(hint);
-        }
         return section;
     }
 
@@ -513,12 +514,8 @@ final class CardEditorPane extends BorderPane {
         Button delete = new Button("Excluir card", Icons.icon("trash", 14, Color.web("#e5484d")));
         delete.getStyleClass().add("danger-button");
         delete.setOnAction(e -> host.delete(card));
-        Button ready = new Button("Pronto");
-        ready.getStyleClass().add("primary-button");
-        ready.setOnAction(e -> host.close());
-        Pane space = new Pane();
-        HBox.setHgrow(space, Priority.ALWAYS);
-        HBox footer = new HBox(8, delete, space, ready);
+        // No Pronto: everything is saved as it is typed, and the × or Esc closes the panel.
+        HBox footer = new HBox(8, delete);
         footer.setAlignment(Pos.CENTER_LEFT);
         footer.getStyleClass().add("editor-footer");
         return footer;

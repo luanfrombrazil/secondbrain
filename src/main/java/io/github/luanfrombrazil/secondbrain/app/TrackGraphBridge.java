@@ -115,7 +115,8 @@ final class TrackGraphBridge {
         CardShape shape = track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
                 .map(CardType::shape).orElse(CardShape.TOPIC);
         return switch (shape) {
-            case TOPIC -> Look.TOPIC;
+            // A card that holds other cards is a Módulo, the binder, whatever its type (D-95).
+            case TOPIC -> card.innerCards().isEmpty() ? Look.TOPIC : container(track, card);
             case CONTAINER -> container(track, card);
             case TASK -> new Look.Task(due(card), isDone(track, card));
             case NOTE -> new Look.Note(card.noteColor() == null ? null : Color.web(card.noteColor().hex()),

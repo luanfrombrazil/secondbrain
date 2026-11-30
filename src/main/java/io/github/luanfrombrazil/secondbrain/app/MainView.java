@@ -271,7 +271,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(moduleBar);
         homeView = new io.github.luanfrombrazil.secondbrain.home.HomeView(homeActions());
         searchPanel = new io.github.luanfrombrazil.secondbrain.search.SearchPanel(
-                query -> SearchBridge.find(vault.tracks(), query, this::readNote), this::openCardInGraph);
+                query -> SearchBridge.find(vault.tracks(), query, this::readNote), id -> {
+                    runner.hide();
+                    openCardInGraph(id);
+                });
+        searchPanel.getStyleClass().add("runner");
+        searchPanel.setPrefSize(560, 420);
+        runner.getContent().setAll(searchPanel);
+        runner.setAutoHide(true);
         workspace.setTop(topBar());
         expandedExplorer = explorerPanel();
         sidePanel.getChildren().setAll(expandedExplorer);
@@ -351,7 +358,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     // The modules of the bar (D-84). Each one is its own package; the app only wires them.
     private static final String EXPLORER = "explorer";
-    private static final String SEARCH = "search";
     private static final String SETTINGS = "settings";
     private static final String VAULT = "vault";
     private static final String SHELF = "shelf";
@@ -363,7 +369,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         var action = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.ACTION;
         return List.of(
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(EXPLORER, "Explorador", "folder", shift(KeyCode.E), panel, false),
-                new io.github.luanfrombrazil.secondbrain.shell.BarModule(SEARCH, "Busca", "search", shift(KeyCode.F), panel, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("graph", "Grafo", "graph", shift(KeyCode.G), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("kanban", "Kanban", "kanban", shift(KeyCode.K), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
@@ -392,7 +397,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Explorer and search swap the side panel; clicking the one already open collapses it (5.1). */
     private void togglePanel(String id) {
-        javafx.scene.Node wanted = SEARCH.equals(id) ? searchPanel : expandedExplorer;
+        javafx.scene.Node wanted = expandedExplorer;
         boolean showing = !sideCollapsed && sidePanel.getChildren().contains(wanted);
         if (showing) {
             setExplorerCollapsed(true);
@@ -400,9 +405,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         sidePanel.getChildren().setAll(wanted);
         setExplorerCollapsed(false);
-        if (wanted == searchPanel) {
-            searchPanel.focusField();
-        }
     }
 
     /** Shows a module in the center, in place of what was there. Modules do not open tabs. */
@@ -471,7 +473,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         } else if (sideCollapsed) {
             moduleBar.setActive(null);
         } else {
-            moduleBar.setActive(sidePanel.getChildren().contains(searchPanel) ? SEARCH : EXPLORER);
+            moduleBar.setActive(EXPLORER);
         }
     }
 
@@ -867,7 +869,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
             @Override
             public void openCard(String id) {
-                openCardInGraph(id);
+                openCardNote(id);
             }
 
             @Override
@@ -887,10 +889,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         createCardInTrack(editor.track());
     }
 
-    /** Ir para arquivo: the search of every track, in the side panel. */
+    /** Ctrl Espaço, Ir para arquivo: the runner, a box in the middle of the window that finds cards and passages of notes in every track. */
+    private final javafx.stage.Popup runner = new javafx.stage.Popup();
+
     private void goToFileSearch() {
-        sidePanel.getChildren().setAll(searchPanel);
-        setExplorerCollapsed(false);
+        if (getScene() == null) {
+            return;
+        }
+        javafx.stage.Window window = getScene().getWindow();
+        searchPanel.getStylesheets().setAll(getScene().getStylesheets());
+        runner.show(window, window.getX() + (window.getWidth() - 560) / 2, window.getY() + 120);
         searchPanel.focusField();
     }
 
@@ -927,6 +935,25 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         javafx.scene.control.CustomMenuItem item = new javafx.scene.control.CustomMenuItem(row);
         item.setOnAction(e -> action.run());
         return item;
+    }
+
+    /** A card of the start page: its note opens straight away, in a tab, with the card beside it. */
+    void openCardNote(String id) {
+        java.util.Optional<Located> found = locate(id);
+        if (found.isEmpty()) {
+            return;
+        }
+        attempt(() -> {
+            if (editor == null || editor.track() != found.get().track()) {
+                openTrack(found.get().track());
+            }
+            if (editor.parent() != found.get().parent()) {
+                editor.open(found.get().parent());
+                showLevel(true);
+            }
+        });
+        graphView.focusCard(id);
+        openNoteEditor(found.get().card());
     }
 
     /** Clicking a card of the start page or of the search: its track opens and the camera flies to it. */
@@ -971,8 +998,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         }
         boolean explorerGone = hidden.contains(EXPLORER) && sidePanel.getChildren().contains(expandedExplorer);
-        boolean searchGone = hidden.contains(SEARCH) && sidePanel.getChildren().contains(searchPanel);
-        if (explorerGone || searchGone) {
+        if (explorerGone) {
             setExplorerCollapsed(true);
         }
         saveSettings();
@@ -1611,7 +1637,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 openInnerGraph(entry.card().id());
             });
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
-                    TrackGraphBridge.color(entry.track(), entry.card())), name, expand, inner);
+                    TrackGraphBridge.color(entry.track(), entry.card())), name, expand);
+            // Only a card with an inner graph has one to open.
+            if (!entry.card().innerCards().isEmpty()) {
+                row.getChildren().add(inner);
+            }
         }
         return row;
     }
@@ -2076,6 +2106,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     });
                 }
             });
+            // The card editor sits beside the graph or the board, never beside the start page or a book.
+            if (workspace.getCenter() != noteArea) {
+                ensureTrackView();
+            }
             workspace.setRight(cardEditor);
         });
     }
