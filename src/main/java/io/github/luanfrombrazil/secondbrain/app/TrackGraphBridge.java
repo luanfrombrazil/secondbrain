@@ -73,7 +73,7 @@ final class TrackGraphBridge {
         }
         for (Card card : level) {
             double[] fixed = card.fixedPoint();
-            nodes.add(new Node(card.id(), null, fixed == null ? null : new Point(fixed[0], fixed[1])));
+            nodes.add(new Node(card.id(), null, fixed == null ? null : new Point(fixed[0], fixed[1]), card.column()));
             card.dependencies().stream().filter(ids::contains)
                     .forEach(dependency -> connections.add(new Edge(dependency, card.id())));
             card.links().stream().filter(ids::contains)

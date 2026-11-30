@@ -1186,6 +1186,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 })));
     }
 
+    /** A card dragged to another snap column in the dependency layout (D-83). */
+    @Override
+    public void columnChosen(String cardId, int column) {
+        levelCard(cardId).ifPresent(card -> attempt(() -> {
+            editor.setColumn(card, column);
+            afterEdit();
+        }));
+    }
+
     /** The maximize button on the card. */
     @Override
     public void openInnerGraph(String cardId) {

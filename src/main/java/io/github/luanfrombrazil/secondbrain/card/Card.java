@@ -20,6 +20,7 @@ public final class Card {
     private final Set<String> links = new LinkedHashSet<>();
     private final List<Card> innerCards = new ArrayList<>();
     private double[] fixedPoint;
+    private Integer column;
     private final Set<String> refusedSections = new LinkedHashSet<>();
     private NoteColor noteColor;
     private NoteTape tape;
@@ -123,5 +124,14 @@ public final class Card {
     public void setTape(NoteTape tape, double angle) {
         this.tape = tape;
         this.tapeAngle = angle;
+    }
+
+    /** The column the user chose in the dependency layout (D-83), or null when the layout picks it. */
+    public Integer column() {
+        return column;
+    }
+
+    public void setColumn(Integer column) {
+        this.column = column;
     }
 }

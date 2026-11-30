@@ -10,8 +10,11 @@ import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainter;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainters;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
+import io.github.luanfrombrazil.secondbrain.graph.Point;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
@@ -47,6 +50,9 @@ public final class GraphRenderer {
 
     private static final Color COLOR_CONTROL_HOVER = Color.web("#ffffff", 0.08);
     private static final Color COLOR_EXPANDED_SHADOW = Color.web("#000000", 0.35);
+    private static final Color COLOR_LIFT_SHADOW = Color.web("#000000", 0.55);
+    /** How far, in pixels, a card being dragged to another column rises. */
+    private static final double LIFT = 6;
     /** Vertical centre of the first task, measured from the top of the card. */
     private static final double TASKS_TOP = 50;
     private static final double ROW = 17;
@@ -121,6 +127,9 @@ public final class GraphRenderer {
                 expandedCards.add(card);
                 continue;
             }
+            if (card.id().equals(t.lifted)) {
+                continue;
+            }
             if (t.levelTransition < 1) {
                 // Both levels draw the same card: it stays solid and only what is inside fades.
                 if (ShapePainters.of(card.look()) == null && t.level != ZoomLevel.FARTHEST
@@ -141,6 +150,7 @@ public final class GraphRenderer {
         for (CardData card : expandedCards) {
             drawExpanded(t, g, c, card, t.visuals.get(card.id()));
         }
+        drawLifted(t, g, c);
         drawHandles(t, g, c);
         drawConnectionInProgress(t, g, c);
         drawTooltip(t, g, c);
@@ -595,6 +605,28 @@ public final class GraphRenderer {
 
     private double dotRadius(CardData card) {
         return 3 + 9 * card.weight();
+    }
+
+    /** The card being dragged to another column: raised a little, with a soft shadow under it, over everything. */
+    private void drawLifted(GraphView t, GraphicsContext g, Camera c) {
+        CardData card = t.lifted == null ? null : t.cards.get(t.lifted);
+        GraphView.Visual v = card == null ? null : t.visuals.get(card.id());
+        if (v == null || showsExpanded(t, card)) {
+            return;
+        }
+        double e = c.scale();
+        GraphView.Visual raised = new GraphView.Visual(new Point(v.x, v.y - LIFT / e));
+        if (t.level != ZoomLevel.FARTHEST) {
+            double w = Node.WIDTH * e;
+            double h = Node.HEIGHT * e;
+            double corner = Math.max(3, 16 * e);
+            g.save();
+            g.setEffect(new DropShadow(BlurType.GAUSSIAN, COLOR_LIFT_SHADOW, 24, 0, 0, LIFT + 4));
+            g.setFill(COLOR_CARD);
+            g.fillRoundRect(c.screenX(raised.x) - w / 2, c.screenY(raised.y) - h / 2, w, h, corner, corner);
+            g.restore();
+        }
+        drawCard(t, g, c, card, raised, t.level);
     }
 
     private void drawCard(GraphView t, GraphicsContext g, Camera c, CardData card,

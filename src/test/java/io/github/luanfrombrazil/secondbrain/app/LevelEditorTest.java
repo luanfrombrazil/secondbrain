@@ -99,6 +99,68 @@ class LevelEditorTest {
         assertEquals(Set.of(a.id()), dependenciesOnDisk(b));
     }
 
+    private Integer columnOnDisk(Card card) throws IOException {
+        vault.close();
+        vault = Vault.open(root);
+        return vault.tracks().getFirst().cards().stream()
+                .filter(c -> c.id().equals(card.id())).findFirst().orElseThrow().column();
+    }
+
+    @Test
+    void aDraggedColumnIsSavedAndUndone() throws IOException {
+        Card a = editor.createCard("A", null);
+        Card b = editor.createCard("B", null);
+        editor.connect(a.id(), b.id());
+        editor.setColumn(b, 3);
+        assertEquals(3, b.column());
+        assertTrue(editor.undo());
+        assertNull(b.column());
+        assertTrue(editor.redo());
+        assertEquals(3, columnOnDisk(b));
+    }
+
+    @Test
+    void aLooseCardDraggedIntoAColumnLeavesItsPointAndUndoPutsItBack() throws IOException {
+        Card loose = editor.createCard("Solto", new double[]{40, 70});
+        editor.setColumn(loose, 2);
+        assertEquals(2, loose.column());
+        assertNull(loose.fixedPoint());
+
+        assertTrue(editor.undo());
+        assertNull(loose.column());
+        assertEquals(40, loose.fixedPoint()[0]);
+        assertEquals(70, loose.fixedPoint()[1]);
+
+        assertTrue(editor.redo());
+        assertEquals(2, columnOnDisk(loose));
+        Card reloaded = vault.tracks().getFirst().cards().stream()
+                .filter(c -> c.id().equals(loose.id())).findFirst().orElseThrow();
+        assertNull(reloaded.fixedPoint());
+    }
+
+    @Test
+    void aNewPrerequisiteGoesRightBeforeItsDependentWithItsChain() throws IOException {
+        Card first = editor.createCard("A", null);
+        Card second = editor.createCard("B", null);
+        Card root = editor.createCard("C", null);
+        Card next = editor.createCard("D", null);
+        editor.connect(first.id(), second.id());
+        editor.connect(root.id(), next.id());
+        assertNull(second.column());
+
+        // B sits in column 1 and C in column 0: B goes to column -1, and A to -2.
+        assertTrue(editor.connect(second.id(), root.id()));
+        assertEquals(-1, second.column());
+        assertEquals(-2, first.column());
+        assertNull(root.column());
+
+        assertTrue(editor.undo());
+        assertNull(second.column());
+        assertNull(first.column());
+        assertTrue(editor.redo());
+        assertEquals(-2, columnOnDisk(first));
+    }
+
     @Test
     void cycleIsRefusedAndLeavesNothingToUndo() throws IOException {
         Card a = editor.createCard("A", null);

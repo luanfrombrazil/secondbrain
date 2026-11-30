@@ -1,6 +1,7 @@
 package io.github.luanfrombrazil.secondbrain.graph.view;
 
 import io.github.luanfrombrazil.secondbrain.graph.layout.AnimatedLayout;
+import io.github.luanfrombrazil.secondbrain.graph.layout.ColumnLayout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.LayoutRun;
 import io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel;
@@ -85,6 +86,11 @@ public final class GraphView extends Region {
     String connectingFrom;
     private GraphEditor editor;
     String dropTarget;
+    /** The card being dragged to another snap column (D-83), drawn lifted while it moves. */
+    String lifted;
+    private String moving;
+    private double movingStartX;
+    private double movingGrab;
     double mouseX;
     double mouseY;
 
@@ -589,7 +595,25 @@ public final class GraphView extends Region {
                 case SECONDARY -> renderer.cardAt(this, camera, e.getX(), e.getY());
                 default -> null;
             };
+            moving = null;
+            if (connectingFrom == null && e.getButton() == MouseButton.PRIMARY && layout instanceof ColumnLayout) {
+                String card = renderer.cardAt(this, camera, e.getX(), e.getY());
+                if (card != null && movable(card)) {
+                    Visual visual = visuals.get(card);
+                    moving = card;
+                    movingStartX = visual.targetX;
+                    movingGrab = visual.x - camera.worldX(e.getX());
+                }
+            }
         } else if (e.getEventType() == MouseEvent.MOUSE_RELEASED) {
+            if (moving != null) {
+                if (lifted != null) {
+                    dropInColumn(moving);
+                }
+                moving = null;
+                lifted = null;
+                dirty = true;
+            }
             if (connectingFrom != null) {
                 if (dropTarget != null && graph.canConnect(connectingFrom, dropTarget)) {
                     connectOrDelegate(connectingFrom, dropTarget);
@@ -606,6 +630,10 @@ public final class GraphView extends Region {
                 String under = renderer.cardAt(this, camera, e.getX(), e.getY());
                 dropTarget = connectingFrom.equals(under) ? null : under;
                 dirty = true;
+            } else if (moving != null) {
+                if (dragged) {
+                    followColumn(moving, camera.worldX(e.getX()) + movingGrab);
+                }
             } else if (dragged) {
                 focusAnchorX = Double.NaN;
                 focusAnchorY = Double.NaN;
@@ -670,6 +698,47 @@ public final class GraphView extends Region {
                 }
             }
             dirty = true;
+        }
+    }
+
+    /** Any card can change column, loose ones too; files placed on the graph cannot. */
+    private boolean movable(String id) {
+        Node node = graph.node(id);
+        CardData card = cards.get(id);
+        return node != null && card != null && !card.isFile() && visuals.containsKey(id);
+    }
+
+    /** While dragging, the card jumps to the column under most of it; its height stays. */
+    private void followColumn(String id, double worldX) {
+        Visual visual = visuals.get(id);
+        if (visual == null || !(layout instanceof ColumnLayout columns)) {
+            return;
+        }
+        lifted = id;
+        visual.targetX = columns.columnX(columns.columnAt(worldX));
+        dirty = true;
+    }
+
+    /**
+     * Keeps the column if the card fits there, between its prerequisites and its dependents;
+     * otherwise the card slides back and nothing else changes.
+     */
+    private void dropInColumn(String id) {
+        Visual visual = visuals.get(id);
+        if (visual == null || !(layout instanceof ColumnLayout columns)) {
+            return;
+        }
+        int column = columns.columnAt(visual.targetX);
+        Integer current = columns.columns(graph).get(id);
+        if ((current != null && current == column) || !columns.allows(graph, id, column)) {
+            visual.targetX = movingStartX;
+            return;
+        }
+        if (editor == null) {
+            graph = graph.withColumn(id, column);
+            recompute();
+        } else {
+            editor.columnChosen(id, column);
         }
     }
 
