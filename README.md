@@ -50,7 +50,7 @@ Pomodoro com um clique, captura rápida de qualquer programa do Windows para uma
 
 ### Revisa com flashcards
 
-Qualquer card vira flashcard, com repetição espaçada para revisar na hora certa.
+Cada card pode ter o seu próprio baralho de flashcards sobre aquele assunto. A repetição espaçada mostra cada carta na hora certa de revisar.
 
 ![Flashcards por fase](docs/imagens/16-flashcards.png)
 

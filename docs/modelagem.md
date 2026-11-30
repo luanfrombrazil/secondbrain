@@ -611,12 +611,16 @@ A parte de calendário segue o **iCalendar** (RFC 5545), o padrão que o Google 
 
 #### 2.3.3 Flashcards e repetição espaçada (decidido em 19/11/2026)
 
-Qualquer card pode virar flashcard, como no Anki, sem sair do grafo. **A repetição espaçada é feita inteiramente no app** (D-92): não há exportação para o Anki. **A trilha não é um baralho:** ela só contém cards, e alguns deles têm a propriedade **Flashcard**. A visualização **Baralho** (5.11) junta esses cards do nível aberto.
+Um card pode ter um **baralho** de flashcards associado a ele, como no Anki, sem sair do grafo: as cartas são perguntas sobre o assunto daquele card. **A repetição espaçada é feita inteiramente no app** (D-92): não há exportação para o Anki. **A trilha não é um baralho:** ela contém cards, e cada card pode ter o seu baralho (decidido em 30/11/2026). A visualização **Baralho** (5.11) junta os baralhos dos cards do nível aberto.
 
 ```mermaid
 classDiagram
+    class Card
+    class Baralho {
+        <<do card>>
+    }
     class Flashcard {
-        <<propriedade>>
+        <<carta do baralho>>
         modo: frenteEVerso | frenteEVersoNosDoisSentidos | cloze | digitarResposta | oclusaoDeImagem
         frente (texto; vazio = título do card)
         verso (texto; vazio = o PDF da nota)
@@ -641,6 +645,8 @@ classDiagram
     }
     class SM2
     class FSRS
+    Card "1" *-- "0..1" Baralho : baralho associado
+    Baralho "1" *-- "*" Flashcard : as cartas
     Flashcard "1" *-- "1..*" ItemDeRevisao : um por pergunta gerada
     Agendador <|.. SM2
     Agendador <|.. FSRS
@@ -652,7 +658,7 @@ classDiagram
   - **Cloze:** o texto tem trechos marcados `{{c1::resposta}}` ou `{{c1::resposta::dica}}`; cada número vira um item, e na pergunta o trecho aparece como `[...]` (ou a dica).
   - **Digitar a resposta:** a frente pergunta, o usuário digita, e o app compara com o verso, letra por letra, marcando o que faltou e o que sobrou.
   - **Oclusão de imagem:** uma imagem do card com áreas tapadas; cada área vira um item.
-- **O `.tex` continua padrão (D-28):** frente, verso e cloze ficam na propriedade, no arquivo do card em `.secondbrain/`, e não no texto da nota. LaTeX em linha (`$x^2$`) vale nesses campos.
+- **O `.tex` continua padrão (D-28):** as cartas do baralho (frente, verso e cloze) ficam no arquivo do card em `.secondbrain/`, e não no texto da nota. LaTeX em linha (`$x^2$`) vale nesses campos.
 - **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil**. Cada botão mostra o próximo intervalo antes do clique.
 - **Fases:** **novo** (nunca estudado), **aprendendo** (passos curtos, 1 min e 10 min), **revisão** (intervalos em dias) e **reaprendendo** (depois de um De novo numa revisão). De novo na revisão conta um **lapso**.
 - **Sepultar:** esconde o item até o dia seguinte, sem mexer no agendamento.
@@ -1198,17 +1204,17 @@ Regras que valem para todas as linhas:
 
 ### 5.11 Baralho (decidido em 19/11/2026)
 
-Uma visualização como o kanban, só com os cards que têm a propriedade **Flashcard** no nível aberto (2.3.3).
+Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.3.3): um cartão por card que tem baralho.
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo, quantos itens tem e quando vence o próximo. | Um card com vários itens aparece na coluna do item que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
+| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo, quantas cartas o baralho tem e quando vence a próxima. | Um baralho com várias cartas aparece na coluna da carta que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
 | **Para hoje** | No topo: quantos novos, quantos aprendendo e quantas revisões vencem hoje. | Limite diário de novos (20) e de revisões (200), nas configurações (proposta). |
 | **Estudar** | Abre a sessão: a pergunta, **Mostrar resposta** (Espaço), e os quatro botões com o próximo intervalo de cada um (1, 2, 3, 4). | A ordem: aprendendo vencidos, depois revisões vencidas, depois novos. |
 | **Digitar a resposta** | Um campo abaixo da pergunta; Enter mostra a comparação, letra por letra. | Depois da comparação, os quatro botões aparecem como sempre. |
 | **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
-| **Clique duplo num cartão** | Abre o editor do card, na seção Flashcard. | |
-| **Estudar um card** | O menu do cartão estuda só os itens dele. | |
+| **Clique duplo num cartão** | Abre o editor do card, na seção Baralho, onde se criam e editam as cartas. | |
+| **Estudar um card** | O menu do cartão estuda só o baralho dele. | |
 
 ### 5.12 Estante (decidido em 28/11/2026)
 
