@@ -131,11 +131,33 @@ final class TrackGraphBridge {
         Map<String, Integer> columns = new java.util.HashMap<>();
         List<Look.Dot> dots = new ArrayList<>();
         int done = 0;
+        List<String> order = new ArrayList<>(inner.keySet());
         for (Card c : inner.values()) {
             dots.add(new Look.Dot(color(track, c), column(c, inner, columns, new HashSet<>())));
             done += isDone(track, c) ? 1 : 0;
         }
-        return new Look.Container(dots, done, inner.size());
+        // The connections inside, so the preview draws the inner graph and not loose dots.
+        List<Look.Link> links = new ArrayList<>();
+        for (Card c : inner.values()) {
+            for (String prerequisite : c.dependencies()) {
+                int from = order.indexOf(prerequisite);
+                if (from >= 0) {
+                    links.add(new Look.Link(from, order.indexOf(c.id())));
+                }
+            }
+        }
+        return new Look.Container(dots, done, inner.size(), links, nextDate(card));
+    }
+
+    /** "Prova 1 · 28/11": the next date of the card itself, for the chip under the title; null for none. */
+    static String nextDate(Card card) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        return card.properties().stream().filter(DateProperty.class::isInstance).map(DateProperty.class::cast)
+                .filter(date -> !date.day().isBefore(today))
+                .min(java.util.Comparator.comparing(DateProperty::day))
+                .map(date -> (date.name() == null || date.name().isBlank() ? "" : date.name() + " · ")
+                        + String.format("%02d/%02d", date.day().getDayOfMonth(), date.day().getMonthValue()))
+                .orElse(null);
     }
 
     private static int column(Card card, Map<String, Card> level, Map<String, Integer> known, Set<String> visiting) {

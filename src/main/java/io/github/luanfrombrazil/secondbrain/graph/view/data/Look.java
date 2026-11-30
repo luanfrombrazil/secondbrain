@@ -24,7 +24,20 @@ public sealed interface Look {
      * @param preview the inner cards, each with its state color and its column in the inner graph
      * @param done    finished inner cards
      */
-    record Container(List<Dot> preview, int done, int total) implements Look {
+    record Container(List<Dot> preview, int done, int total, List<Link> links, String date) implements Look {
+
+        public Container(List<Dot> preview, int done, int total) {
+            this(preview, done, total, List.of(), null);
+        }
+    }
+
+    /**
+     * A connection of the inner graph, between two dots of the preview.
+     *
+     * @param from the index of the prerequisite in the preview
+     * @param to   the index of the dependent
+     */
+    record Link(int from, int to) {
     }
 
     /** One inner card in the binder's preview. */

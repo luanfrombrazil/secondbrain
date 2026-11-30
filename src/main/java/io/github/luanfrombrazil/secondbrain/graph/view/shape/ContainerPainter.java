@@ -75,53 +75,114 @@ final class ContainerPainter implements ShapePainter {
             pen.text(card.title(), x + margin, y + 42 * e, w - 2 * margin, 21 * e, true, Pen.TEXT);
             return;
         }
+        // As in the screens: the cap and the title, the chip of the next date, then the inner graph
+        // in miniature on a dark plate, and the progress at the foot.
         double room = w - 2 * margin;
         if (card.hasInnerGraph()) {
-            room -= drawMaximize(pen, f, x + w - margin - 9 * e, y + 26 * e);
+            room -= drawMaximize(pen, f, x + w - margin - 9 * e, y + 22 * e);
         }
-        pen.text(card.title(), x + margin, y + 26 * e, room, 15 * e, true, Pen.TEXT);
-        drawPreview(pen, look.preview(), x + margin, y + 42 * e, w - 2 * margin, 36 * e, e);
+        double iconSize = 14 * e;
+        icon(pen, COURSE, x + margin, y + 22 * e - iconSize / 2, iconSize, Pen.TEXT_DIM);
+        pen.text(card.title(), x + margin + iconSize + 7 * e, y + 22 * e, room - iconSize - 7 * e, 14 * e, true, Pen.TEXT);
+        double plateTop = y + 34 * e;
+        if (look.date() != null) {
+            double chipH = 15 * e;
+            double textW = pen.textWidth(look.date(), 9.5 * e, false, room - 20 * e);
+            double chipW = textW + 22 * e;
+            g.setFill(Pen.ELEVATED);
+            g.fillRoundRect(x + margin, y + 33 * e, chipW, chipH, 5 * e, 5 * e);
+            icon(pen, CALENDAR, x + margin + 4 * e, y + 33 * e + 3 * e, 9 * e, Pen.TEXT_DIM);
+            pen.text(look.date(), x + margin + 16 * e, y + 33 * e + chipH / 2, textW + 2 * e, 9.5 * e, false, Pen.TEXT_DIM);
+            plateTop = y + 52 * e;
+        }
+        double plateBottom = barY - 9 * e;
+        if (plateBottom - plateTop > 12 * e) {
+            g.setFill(PLATE);
+            g.fillRoundRect(x + margin, plateTop, w - 2 * margin, plateBottom - plateTop, 8 * e, 8 * e);
+            drawPreview(pen, look, x + margin + 10 * e, plateTop, w - 2 * margin - 20 * e, plateBottom - plateTop, e);
+        }
     }
 
-    /** The inner graph in miniature: one dot per card, in the column it has inside. */
-    private static void drawPreview(Pen pen, List<Look.Dot> dots, double x, double y, double w, double h, double e) {
+    private static final Color PLATE = Color.web("#18191b");
+    private static final String COURSE = "M22 10L12 5L2 10L12 15L22 10Z M6 12V17C9 20 15 20 18 17V12";
+    private static final String CALENDAR = "M19 4H5C3.9 4 3 4.9 3 6V20C3 21.1 3.9 22 5 22H19C20.1 22 21 21.1 21 20V6C21 4.9 20.1 4 19 4Z M16 2V6M8 2V6M3 10H21";
+
+    /** One of the screens' icons, drawn on the 24 grid at that size. */
+    private static void icon(Pen pen, String path, double x, double y, double size, Color color) {
+        GraphicsContext g = pen.g();
+        g.save();
+        g.translate(x, y);
+        g.scale(size / 24, size / 24);
+        g.setStroke(color);
+        g.setLineWidth(2);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        g.beginPath();
+        g.appendSVGPath(path);
+        g.stroke();
+        g.restore();
+    }
+
+    /**
+     * The inner graph in miniature: one dot per card in the column it has inside, linked as in the
+     * graph: a straight line between a card and its only follower, a curve where the path forks
+     * or joins.
+     */
+    private static void drawPreview(Pen pen, Look.Container look, double x, double y, double w, double h, double e) {
+        List<Look.Dot> dots = look.preview();
         if (dots.isEmpty()) {
             return;
         }
-        List<List<Look.Dot>> columns = new ArrayList<>();
-        for (Look.Dot dot : dots) {
-            int column = Math.min(MAX_COLUMNS - 1, Math.max(0, dot.column()));
+        List<List<Integer>> columns = new ArrayList<>();
+        for (int i = 0; i < dots.size(); i++) {
+            int column = Math.min(MAX_COLUMNS - 1, Math.max(0, dots.get(i).column()));
             while (columns.size() <= column) {
                 columns.add(new ArrayList<>());
             }
-            columns.get(column).add(dot);
+            columns.get(column).add(i);
         }
-        double step = Math.min(22 * e, w / Math.max(1, columns.size()));
-        double radius = Math.max(1.5, 3.4 * e);
-        double rowStep = Math.min(10 * e, h / MAX_ROWS);
-        GraphicsContext g = pen.g();
-        double[] previousYs = null;
-        double previousX = 0;
+        double radius = Math.max(1.5, 3.2 * e);
+        double step = columns.size() <= 1 ? 0 : Math.min(36 * e, (w - 2 * radius) / (columns.size() - 1));
+        double rowStep = Math.min(12 * e, (h - 4 * radius) / Math.max(1, MAX_ROWS - 1));
+        double[] px = new double[dots.size()];
+        double[] py = new double[dots.size()];
+        boolean[] shown = new boolean[dots.size()];
         for (int c = 0; c < columns.size(); c++) {
-            List<Look.Dot> column = columns.get(c);
+            List<Integer> column = columns.get(c);
             int rows = Math.min(MAX_ROWS, column.size());
-            double cx = x + radius + c * step;
-            double[] ys = new double[rows];
             for (int r = 0; r < rows; r++) {
-                ys[r] = y + h / 2 + (r - (rows - 1) / 2.0) * rowStep;
+                int index = column.get(r);
+                px[index] = x + radius + c * step;
+                py[index] = y + h / 2 + (r - (rows - 1) / 2.0) * rowStep;
+                shown[index] = true;
             }
-            if (previousYs != null && previousYs.length > 0 && rows > 0) {
-                // A faint thread between neighbouring columns, so the dots read as a graph.
-                g.setStroke(Pen.alpha(Pen.TEXT_FAINT, 0.35));
-                g.setLineWidth(Math.max(0.6, 0.9 * e));
-                g.strokeLine(previousX, previousYs[previousYs.length / 2], cx, ys[rows / 2]);
+        }
+        GraphicsContext g = pen.g();
+        g.setStroke(Pen.alpha(Pen.TEXT_FAINT, 0.7));
+        g.setLineWidth(Math.max(0.6, 1.1 * e));
+        for (Look.Link link : look.links()) {
+            if (link.from() < 0 || link.to() < 0 || !shown[link.from()] || !shown[link.to()]) {
+                continue;
             }
-            for (int r = 0; r < rows; r++) {
-                g.setFill(column.get(r).color());
-                g.fillOval(cx - radius, ys[r] - radius, 2 * radius, 2 * radius);
+            double x1 = px[link.from()];
+            double y1 = py[link.from()];
+            double x2 = px[link.to()];
+            double y2 = py[link.to()];
+            g.beginPath();
+            g.moveTo(x1, y1);
+            if (Math.abs(y1 - y2) < 0.5) {
+                g.lineTo(x2, y2);
+            } else {
+                double mid = (x1 + x2) / 2;
+                g.bezierCurveTo(mid, y1, mid, y2, x2, y2);
             }
-            previousYs = ys;
-            previousX = cx;
+            g.stroke();
+        }
+        for (int i = 0; i < dots.size(); i++) {
+            if (shown[i]) {
+                g.setFill(dots.get(i).color());
+                g.fillOval(px[i] - radius, py[i] - radius, 2 * radius, 2 * radius);
+            }
         }
     }
 
