@@ -36,7 +36,7 @@ flowchart LR
         UC2([Navegar pelo explorador])
         UC42([Recolher o explorador])
         UC3([Abrir trilha no espaço infinito])
-        UC43([Abrir qualquer coisa pela troca rápida])
+        UC43([Rodar comandos e abrir qualquer coisa pelo runner])
         UC44([Rodar uma ação pela paleta de comandos])
         UC66([Mostrar ou ocultar módulos da barra])
     end
@@ -171,7 +171,7 @@ flowchart LR
 | **Visualização padrão** | Com que módulo uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
 | **Ajustes do grafo** | Mexe nas folgas, na física da disposição por forças e nos limites do zoom semântico, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
 | **Tema** | Escuro por enquanto. Outros temas ficam para o futuro. | Proposta |
-| **Atalhos** | Ctrl F (troca rápida), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
+| **Atalhos** | Ctrl Espaço (runner), Ctrl F (busca na trilha), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
 
 ---
 
@@ -1054,11 +1054,11 @@ Regras que valem para todas as linhas:
 | **Explorador** | Árvore com as trilhas, as pastas, os cards (na cor do estado), as notas e os arquivos, com a contagem de itens de cada pasta. Clicar abre. | Arquivo guardado só pelo caminho mostra ↗. Caminho quebrado aparece riscado em vermelho, com ⚠, e nunca some. |
 | **+ no topo do explorador** | Cria um card novo na mesma pasta do card selecionado (decidido em 07/11/2026). | Sem card selecionado, cria na raiz da trilha aberta (proposta). Abre o editor de card novo. |
 | **Tela inicial** (Início B, quando não há nada aberto no centro) | No topo, os atalhos **Nova nota**, **Nova trilha**, **Ir para arquivo** e **Comandos**, cada um com a sua tecla. Embaixo, três colunas: **Recentes** (cards modificados), **Próximos** (cards com Data perto de hoje) e **Continuar lendo** (livros da Estante com o progresso). Clicar num card abre a trilha dele, e a câmera voa até ele; clicar num livro abre o leitor na última posição. | Recentes: a última mudança na nota ou nas propriedades do card, mais recente primeiro. Próximos: Datas de hoje e dos próximos 7 dias, e as atrasadas de cards que não estão concluídos, mais cedo primeiro (proposta). Mostra cards de todas as trilhas, com a cor da trilha. Continuar lendo: os livros abertos por último (D-84, D-86). |
-| **Busca do explorador** | É a troca rápida (Ctrl F), aberta pelo campo. | Igual à linha da troca rápida. |
+| **Busca do explorador (Ctrl F)** | Busca um arquivo dentro da trilha aberta: cards, notas e arquivos dela. ↑↓ navega, ↵ abre, Esc fecha. | Só a trilha aberta; para buscar em tudo, o runner (Ctrl Espaço). |
 | **Recolher o explorador** | Fica só a barra de módulos, de 48 px; clicar no explorador abre o painel de novo. | Só muda o espaço da tela. No grafo a câmera mantém os cards em foco centralizados; na lista a última coluna estica; no kanban as colunas ganham largura. |
 | **+ ao lado da contagem de uma trilha** | Cria um card na raiz da trilha e abre o editor do card. | O botão grande de nova trilha no rodapé saiu (decidido em 19/11/2026): o **+** do topo já cria trilhas. |
 | **Nova trilha** (o **+** do topo do explorador) | Cria a pasta da trilha na hora, como uma linha nova na árvore com o nome em edição, e abre o espaço vazio ao lado. | Sem diálogo (D-16). Esc com o nome vazio desiste e não cria nada (proposta). |
-| **Troca rápida (Ctrl F)** | Busca em todas as trilhas, em três grupos: **Cards**, **Notas e arquivos** e **Trechos** do texto das notas. ↑↓ navega, ↵ abre, Ctrl ↵ abre ao lado, Esc fecha. | Abrir um card troca para a trilha dele, se precisar, e a câmera voa até ele. Abrir um trecho abre a nota naquele ponto. |
+| **Runner (Ctrl Espaço)** | Uma caixa no meio da tela para rodar comandos e buscar arquivos em todas as trilhas, em três grupos: **Cards**, **Notas e arquivos** e **Trechos** do texto das notas. ↑↓ navega, ↵ abre, Ctrl ↵ abre ao lado, Esc fecha. | Abrir um card troca para a trilha dele, se precisar, e a câmera voa até ele. Abrir um trecho abre a nota naquele ponto. |
 | **Paleta de comandos (Ctrl P)** | Todas as ações do app num lugar só, com o atalho de cada uma. | Cada ação é um comando com um atalho editável (Configurações › Atalhos). |
 
 ### 5.2 Barra da trilha
@@ -1161,7 +1161,7 @@ Regras que valem para todas as linhas:
 | **Vídeos** | Colar o link do YouTube traz miniatura, título e duração. | |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **+ de Propriedades** | Abre a lista do que dá para adicionar: tipo, estado, tarefas, data, seleção, texto e barra de progresso. Só aparece o que o card ainda não tem (datas podem repetir). | Vale só para esse card. Um card novo nasce só com o estado; tipo, tarefas e datas entram por aqui (decidido em 19/11/2026). Cada seção some quando a propriedade sai: a lixeira tira as tarefas, e a primeira opção de um chip tira o tipo, o estado ou a seleção. |
-| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`). ↵ vai para a próxima, Shift ↵ volta, Esc fecha. | No grafo e no explorador, Ctrl F é a troca rápida (decidido em 19/11/2026). |
+| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`). ↵ vai para a próxima, Shift ↵ volta, Esc fecha. | No grafo e no explorador, Ctrl F busca um arquivo na trilha; Ctrl Espaço abre o runner (decidido em 30/11/2026). |
 | **Excluir card** | Manda tudo para a lixeira do sistema: a nota, a pasta do grafo interno (com o que tem dentro) e o arquivo do card em `.secondbrain/` (decidido em 07/11/2026). | Pede confirmação antes (proposta). Como vai para a lixeira, dá para recuperar por lá. As conexões e os links que apontavam para o card somem junto. |
 | **Pronto ou Esc** | Fecha o editor. | Cada mudança é gravada na hora em `.secondbrain/cards/<id>.yaml` (proposta). |
 

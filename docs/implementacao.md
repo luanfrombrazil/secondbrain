@@ -9,7 +9,7 @@ A ordem em que o app é construído. Cada fase só começa depois de a anterior 
 | **2. Núcleo** | Acervo e `.secondbrain/` em YAML, modelo novo, bloqueios, ciclos, religar a cadeia. O grafo passa a usar dados reais, com explorador, criar card e conexão, e desfazer |
 | **3. Notas** | Só `.tex`: editor, Tectonic embutido, PDF no papel lateral, preâmbulo comum |
 | **4. Ligações** | Links e `\nota`, notas fantasmas, arquivos no grafo, mudanças por fora, estado de erro |
-| **5. Módulos** | Um por vez: editor do card e propriedades, kanban, lista e filtros, calendário, flashcards e baralho, bibliografia e compor documento, SyncTeX e EPUB, troca rápida e paleta, barra de módulos e tela inicial, Biblioteca, Estante e leitor, foco, caixa de entrada, nota diária e lembretes, instalador. Versões fica para depois (D-87) |
+| **5. Módulos** | Um por vez: editor do card e propriedades, kanban, lista e filtros, calendário, flashcards e baralho, bibliografia e compor documento, SyncTeX e EPUB, runner, busca na trilha e paleta, barra de módulos e tela inicial, Biblioteca, Estante e leitor, foco, caixa de entrada, nota diária e lembretes, instalador. Versões fica para depois (D-87) |
 | **Acabamento visual** | Quando boa parte do app já funcionar: deixar botões, barras, explorador, fontes e cores iguais à página Telas do Figma. Até lá o visual é provisório |
 | **Depois do app pronto** | Atualização com compatibilidade com `.md` |
 
