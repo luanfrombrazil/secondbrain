@@ -219,6 +219,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             System.err.println(brought + " arquivo(s) das trilhas foram para a Biblioteca.");
         }
         reading.putAll(vault.readData(READING));
+        kinds.putAll(vault.readData(KINDS));
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
@@ -573,11 +574,28 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public void classify(String id, io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Kind kind) {
+                    kinds.put(id, ShelfBridge.kind(kind).name());
+                    attempt(() -> vault.saveData(KINDS, kinds));
+                    showShelf();
+                }
+
+                @Override
                 public void reveal(String id) {
                     libraryItem(id).ifPresent(item -> openOutside(item.file().getParent()));
                 }
             });
     private boolean scanning;
+    /** The real cover of each document that has one, by its key; the others get a drawn cover. */
+    private Map<String, java.nio.file.Path> covers = Map.of();
+    /** Livro, Slides or Artigo chosen on the shelf, by key; kept in .secondbrain/library-kinds.yaml. */
+    private final Map<String, Object> kinds = new HashMap<>();
+    private static final String KINDS = "library-kinds";
+
+    /** For tests: whether the Biblioteca or its covers are still being read. */
+    boolean libraryBusy() {
+        return scanning;
+    }
 
     io.github.luanfrombrazil.secondbrain.shelf.ShelfView shelfView() {
         return shelfView;
@@ -587,7 +605,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (libraryFolder == null) {
             return List.of();
         }
-        return ShelfBridge.books(libraryFolder, libraryItems, reading, vault.tracks(), vault.elements(), vault::location);
+        return ShelfBridge.books(libraryFolder, libraryItems, covers, kinds, reading, vault.tracks(), vault.elements(), vault::location);
     }
 
     private java.util.Optional<io.github.luanfrombrazil.secondbrain.library.LibraryItem> libraryItem(String key) {
@@ -607,7 +625,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 var scan = io.github.luanfrombrazil.secondbrain.library.LibraryScanner.scan(folder, vault.readData(LIBRARY_CACHE));
                 vault.saveData(LIBRARY_CACHE, scan.cache());
                 javafx.application.Platform.runLater(() -> {
-                    scanning = false;
                     if (folder.equals(libraryFolder)) {
                         libraryItems = scan.items();
                         showShelf();
@@ -616,6 +633,35 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                         }
                     }
                 });
+                // Then the real covers, a few at a time; a document without one keeps the drawn cover.
+                java.nio.file.Path cache = vault.cacheFolder("covers");
+                Map<String, java.nio.file.Path> found = new HashMap<>();
+                int count = 0;
+                for (var item : scan.items()) {
+                    java.nio.file.Path cover = io.github.luanfrombrazil.secondbrain.library.Covers.cover(item, cache);
+                    if (cover != null) {
+                        found.put(item.key(folder), cover);
+                    }
+                    if (++count % 6 == 0 || count == scan.items().size()) {
+                        Map<String, java.nio.file.Path> ready = Map.copyOf(found);
+                        boolean last = count == scan.items().size();
+                        javafx.application.Platform.runLater(() -> {
+                            if (folder.equals(libraryFolder)) {
+                                covers = ready;
+                                showShelf();
+                                if (workspace.getCenter() == homeView) {
+                                    refreshHome();
+                                }
+                            }
+                            if (last) {
+                                scanning = false;
+                            }
+                        });
+                    }
+                }
+                if (scan.items().isEmpty()) {
+                    javafx.application.Platform.runLater(() -> scanning = false);
+                }
             } catch (IOException | RuntimeException e) {
                 javafx.application.Platform.runLater(() -> {
                     scanning = false;

@@ -132,7 +132,7 @@ public final class LibraryScanner {
                 title = name(file);
             }
             return new LibraryItem(file, kind, LibraryItem.Format.PDF, title, blankToNull(info.getAuthor()),
-                    null, year, document.getNumberOfPages(), kind == LibraryItem.Kind.ARTICLE ? subject : null, doi);
+                    null, year, document.getNumberOfPages(), subject, doi);
         }
     }
 
@@ -152,7 +152,7 @@ public final class LibraryScanner {
             return new LibraryItem(file, kind, LibraryItem.Format.EPUB, title == null ? name(file) : title,
                     dc(opf, "creator"), dc(opf, "publisher"),
                     date != null && date.length() >= 4 ? date.substring(0, 4) : null, 0,
-                    kind == LibraryItem.Kind.ARTICLE ? dc(opf, "description") : null, doi);
+                    dc(opf, "description"), doi);
         }
     }
 

@@ -75,6 +75,7 @@ public final class ShelfView extends BorderPane {
      * One document on the shelf.
      *
      * @param trackName   the track of the cards linked to it, or null for none
+     * @param coverImage  the real cover (a picture's URL), or null to draw one from the title
      * @param progress    from 0 to 1
      * @param page        the page the reading stopped at, or 0
      * @param where       "Biblioteca / Cálculo": the folder of the file
@@ -83,7 +84,7 @@ public final class ShelfView extends BorderPane {
      * @param citation    the BibTeX of an article, or null
      */
     public record Book(String id, Kind kind, String title, String author, String format, String published,
-                       int pages, String trackName, Color trackColor, Color cover, double progress, int page,
+                       int pages, String trackName, Color trackColor, Color cover, String coverImage, double progress, int page,
                        boolean done, List<Mark> marks, String fileName, String where, List<String> linkedCards,
                        String summary, String doi, String citation) {
     }
@@ -98,6 +99,10 @@ public final class ShelfView extends BorderPane {
 
         /** Copiar citação: puts the text in the clipboard. */
         void copy(String text);
+
+        /** Livro, Slides or Artigo, chosen on the shelf; it wins over the folder the file is in. */
+        default void classify(String id, Kind kind) {
+        }
 
         /** Shows the file in the system's file manager. */
         default void reveal(String id) {
@@ -472,6 +477,11 @@ public final class ShelfView extends BorderPane {
         box.setPrefWidth(width + 10);
         box.setMaxWidth(width + 10);
         box.getStyleClass().add("shelf-item");
+        box.setOnContextMenuRequested(e -> {
+            select(book.id());
+            kindMenu(book).show(box, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
         box.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {
                 host.open(book.id());
@@ -510,6 +520,10 @@ public final class ShelfView extends BorderPane {
     }
 
     private static Node bookCover(Book book, double scale) {
+        Node real = realCover(book, COVER_WIDTH * scale, COVER_HEIGHT * scale);
+        if (real != null) {
+            return real;
+        }
         double w = COVER_WIDTH * scale;
         double h = COVER_HEIGHT * scale;
         Rectangle paper = new Rectangle(w, h, book.cover());
@@ -548,6 +562,10 @@ public final class ShelfView extends BorderPane {
     }
 
     private static Node slidesCover(Book book, double scale) {
+        Node real = realCover(book, 212 * scale, 119 * scale);
+        if (real != null) {
+            return real;
+        }
         double w = 212 * scale;
         double h = 119 * scale;
         Rectangle card = new Rectangle(w, h, book.cover());
@@ -583,6 +601,10 @@ public final class ShelfView extends BorderPane {
     }
 
     private static Node articleCover(Book book, double scale) {
+        Node real = realCover(book, COVER_WIDTH * scale, 160 * scale);
+        if (real != null) {
+            return real;
+        }
         double w = COVER_WIDTH * scale;
         double h = 160 * scale;
         Rectangle paper = new Rectangle(w, h, Color.web("#f3f1ec"));
@@ -616,6 +638,101 @@ public final class ShelfView extends BorderPane {
         return page;
     }
 
+    /**
+     * The document's own cover filling the space of the drawn one, cut to fit, with the tabs of
+     * the marks on its edge; null when the document has no cover of its own.
+     */
+    private static Node realCover(Book book, double w, double h) {
+        if (book.coverImage() == null) {
+            return null;
+        }
+        javafx.scene.image.Image image = new javafx.scene.image.Image(book.coverImage(), 0, 0, true, true, false);
+        javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(image);
+        view.setFitWidth(w);
+        view.setFitHeight(h);
+        view.setSmooth(true);
+        Runnable crop = () -> {
+            double iw = image.getWidth();
+            double ih = image.getHeight();
+            if (iw <= 0 || ih <= 0) {
+                return;
+            }
+            double scale = Math.max(w / iw, h / ih);
+            double cw = w / scale;
+            double ch = h / scale;
+            view.setViewport(new javafx.geometry.Rectangle2D((iw - cw) / 2, 0, cw, ch));
+        };
+        if (image.getProgress() >= 1) {
+            crop.run();
+        } else {
+            image.progressProperty().addListener((o, a, b) -> {
+                if (b.doubleValue() >= 1) {
+                    crop.run();
+                }
+            });
+        }
+        Rectangle clip = new Rectangle(w, h);
+        clip.setArcWidth(4);
+        clip.setArcHeight(4);
+        view.setClip(clip);
+        Pane page = new Pane(view);
+        for (Mark mark : book.marks()) {
+            Rectangle tab = new Rectangle(7, 5, mark.color());
+            tab.setArcWidth(2);
+            tab.setArcHeight(2);
+            tab.relocate(w - 1, 12 + mark.at() * (h - 24));
+            page.getChildren().add(tab);
+        }
+        double extra = book.kind() == Kind.SLIDES ? 0 : 7;
+        page.setPrefSize(w + extra, h);
+        page.setMinSize(w + extra, h);
+        page.setMaxSize(w + extra, h);
+        return page;
+    }
+
+    /** Right click on a cover: Livro, Slides or Artigo. */
+    private ContextMenu kindMenu(Book book) {
+        ContextMenu menu = new ContextMenu();
+        ToggleGroup group = new ToggleGroup();
+        for (Kind option : Kind.values()) {
+            RadioMenuItem item = new RadioMenuItem(singular(option));
+            item.setToggleGroup(group);
+            item.setSelected(option == book.kind());
+            item.setOnAction(e -> host.classify(book.id(), option));
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
+    /** The same choice in the panel, as three small buttons. */
+    private Node kindChoice(Book book) {
+        HBox row = new HBox(0);
+        row.getStyleClass().add("reader-segmented");
+        ToggleGroup group = new ToggleGroup();
+        for (Kind option : Kind.values()) {
+            javafx.scene.control.ToggleButton button = new javafx.scene.control.ToggleButton(singular(option));
+            button.setToggleGroup(group);
+            button.setSelected(option == book.kind());
+            button.setOnAction(e -> {
+                if (option != book.kind()) {
+                    host.classify(book.id(), option);
+                } else {
+                    button.setSelected(true);
+                }
+            });
+            row.getChildren().add(button);
+        }
+        return row;
+    }
+
+    private static String singular(Kind kind) {
+        return switch (kind) {
+            case BOOK -> "Livro";
+            case SLIDES -> "Slides";
+            case ARTICLE -> "Artigo";
+        };
+    }
+
     private static Rectangle line(double x, double y, double w, double h, Color color) {
         Rectangle rect = new Rectangle(w, h, color);
         rect.relocate(x, y);
@@ -643,6 +760,7 @@ public final class ShelfView extends BorderPane {
         heading.setPadding(new Insets(10, 0, 16, 0));
 
         VBox data = new VBox(6);
+        data.getChildren().add(row("Tipo", kindChoice(book)));
         data.getChildren().add(row("Formato", book.format()));
         if (book.pages() > 0) {
             data.getChildren().add(row(book.kind() == Kind.SLIDES ? "Slides" : "Páginas", String.valueOf(book.pages())));
@@ -720,11 +838,15 @@ public final class ShelfView extends BorderPane {
     }
 
     private static Node row(String name, String value) {
-        Label left = new Label(name);
-        left.getStyleClass().add("label-text");
         Label right = new Label(value);
         right.setWrapText(true);
         right.setTextAlignment(TextAlignment.RIGHT);
+        return row(name, (Node) right);
+    }
+
+    private static Node row(String name, Node right) {
+        Label left = new Label(name);
+        left.getStyleClass().add("label-text");
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
         HBox row = new HBox(12, left, space, right);

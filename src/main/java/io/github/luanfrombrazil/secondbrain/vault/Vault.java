@@ -577,6 +577,14 @@ public final class Vault implements AutoCloseable {
         return root.resolve(APP_FOLDER).resolve("cache").resolve(card.id());
     }
 
+    /** A folder of the app's cache in .secondbrain/cache/, such as "covers"; it can be deleted at any time. */
+    public Path cacheFolder(String name) {
+        if (!name.matches("[a-z][a-z0-9-]*")) {
+            throw new IllegalArgumentException("Not a cache name: " + name);
+        }
+        return root.resolve(APP_FOLDER).resolve("cache").resolve(name);
+    }
+
     public Path pdfPath(Card card) {
         String name = Path.of(card.notePath()).getFileName().toString().replaceFirst("\\.tex$", "") + ".pdf";
         return cacheFolder(card).resolve(name);

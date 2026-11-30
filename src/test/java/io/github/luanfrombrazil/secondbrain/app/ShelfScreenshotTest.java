@@ -85,7 +85,7 @@ class ShelfScreenshotTest {
                     Scene scene = new Scene(view, 1440, 900);
                     scene.getStylesheets().add(MainView.class.getResource("secondbrain.css").toExternalForm());
                     view.showView("shelf");
-                    waitFor(() -> view.shelfView().shownIds().size() == 7, () -> {
+                    waitFor(() -> view.shelfView().shownIds().size() == 7 && !view.libraryBusy(), () -> {
                         view.applyCss();
                         view.layout();
                         write(scene.snapshot(null), folder.resolve("shelf-all.png"));
@@ -183,6 +183,18 @@ class ShelfScreenshotTest {
             for (int i = 0; i < pages; i++) {
                 document.addPage(new PDPage());
             }
+            // The books by Stewart and Strang get a printed cover; the others keep a blank first page.
+            if (author.contains("Stewart") || author.contains("Strang")) {
+                var page = document.getPage(0);
+                try (var content = new org.apache.pdfbox.pdmodel.PDPageContentStream(document, page)) {
+                    content.setNonStrokingColor(author.contains("Stewart") ? new java.awt.Color(196, 120, 30) : new java.awt.Color(40, 90, 160));
+                    content.addRect(0, 0, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());
+                    content.fill();
+                    content.setNonStrokingColor(java.awt.Color.WHITE);
+                    content.addRect(60, 500, 300, 120);
+                    content.fill();
+                }
+            }
             PDDocumentInformation info = document.getDocumentInformation();
             info.setTitle(title);
             info.setAuthor(author);
@@ -198,6 +210,19 @@ class ShelfScreenshotTest {
         Files.createDirectories(file.getParent());
         try (OutputStream out = Files.newOutputStream(file); ZipOutputStream zip = new ZipOutputStream(out)) {
             put(zip, "mimetype", "application/epub+zip");
+            // A cover picture: a dark field with a band, so it is clearly not a drawn cover.
+            BufferedImage cover = new BufferedImage(300, 450, BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = cover.createGraphics();
+            g.setColor(new java.awt.Color(20, 24, 30));
+            g.fillRect(0, 0, 300, 450);
+            g.setColor(new java.awt.Color(220, 200, 120));
+            g.fillRect(0, 180, 300, 60);
+            g.dispose();
+            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+            ImageIO.write(cover, "png", png);
+            zip.putNextEntry(new ZipEntry("OEBPS/images/cover.png"));
+            zip.write(png.toByteArray());
+            zip.closeEntry();
             put(zip, "META-INF/container.xml", """
                     <?xml version="1.0"?>
                     <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
@@ -210,7 +235,8 @@ class ShelfScreenshotTest {
                         <dc:title>%s</dc:title><dc:creator>%s</dc:creator>
                         <dc:publisher>%s</dc:publisher><dc:date>%s-01-01</dc:date>
                       </metadata>
-                      <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+                      <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+                        <item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/></manifest>
                       <spine><itemref idref="c1"/></spine>
                     </package>""".formatted(title, author, publisher, year));
             StringBuilder body = new StringBuilder("<h1>Introdução</h1>");

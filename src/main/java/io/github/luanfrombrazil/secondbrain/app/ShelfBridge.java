@@ -64,13 +64,23 @@ final class ShelfBridge {
     private record Linked(Track track, Card card) {
     }
 
-    static List<ShelfView.Book> books(Path library, List<LibraryItem> items, Map<String, Object> reading,
+    static List<ShelfView.Book> books(Path library, List<LibraryItem> items, Map<String, Path> covers,
+                                      Map<String, Object> kinds, Map<String, Object> reading,
                                       List<Track> tracks, Map<String, FileElement> elements,
                                       Function<FileElement, Path> location) {
         List<ShelfView.Book> books = new ArrayList<>();
         for (LibraryItem item : items) {
             String key = item.key(library);
             Reading read = Reading.of(reading.get(key));
+            // The kind chosen on the shelf wins over the one guessed from the folder.
+            LibraryItem.Kind kind = item.kind();
+            if (kinds.get(key) instanceof String chosen) {
+                try {
+                    kind = LibraryItem.Kind.valueOf(chosen);
+                } catch (IllegalArgumentException unknown) {
+                    // keeps the guess
+                }
+            }
             List<Linked> linked = linkedCards(item.file(), tracks, elements, location);
             Track track = linked.isEmpty() ? null : linked.getFirst().track();
             int pages = item.pages() > 0 ? item.pages() : read.pages();
@@ -78,12 +88,13 @@ final class ShelfBridge {
                     : pages > 0 && read.page() > 0 ? Math.min(1, (double) read.page() / pages) : 0;
             Path parent = library.relativize(item.file()).getParent();
             String where = library.getFileName() + (parent == null ? "" : " / " + parent.toString().replace('\\', '/').replace("/", " / "));
-            books.add(new ShelfView.Book(key, kind(item.kind()), item.title(), item.author(), item.format().name(),
+            books.add(new ShelfView.Book(key, kind(kind), item.title(), item.author(), item.format().name(),
                     published(item), pages, track == null ? null : track.name(),
-                    track == null ? null : CalendarBridge.color(track), cover(item.title()), progress, read.page(),
+                    track == null ? null : CalendarBridge.color(track), cover(item.title()),
+                    covers.containsKey(key) ? covers.get(key).toUri().toString() : null, progress, read.page(),
                     read.done(), read.marks(), item.file().getFileName().toString(), where,
                     linked.stream().map(l -> l.card().title()).distinct().toList(), item.summary(), item.doi(),
-                    item.kind() == LibraryItem.Kind.ARTICLE ? bibtex(item) : null));
+                    kind == LibraryItem.Kind.ARTICLE ? bibtex(item) : null));
         }
         return books;
     }
@@ -96,13 +107,21 @@ final class ShelfBridge {
                 .sorted(Comparator.comparingLong((ShelfView.Book book) -> Reading.of(reading.get(book.id())).opened()).reversed())
                 .limit(limit)
                 .map(book -> new HomeView.Reading(book.id(), book.title(), book.author() == null ? "" : book.author(),
-                        book.cover(), book.progress(), book.page() > 0 && book.pages() > 0 ? "p. " + book.page()
+                        book.cover(), book.coverImage(), book.progress(), book.page() > 0 && book.pages() > 0 ? "p. " + book.page()
                         : Math.round(book.progress() * 100) + "%"))
                 .toList();
     }
 
     static Color cover(String title) {
         return COVERS.get(Math.floorMod(title.hashCode(), COVERS.size()));
+    }
+
+    static LibraryItem.Kind kind(ShelfView.Kind kind) {
+        return switch (kind) {
+            case BOOK -> LibraryItem.Kind.BOOK;
+            case SLIDES -> LibraryItem.Kind.SLIDES;
+            case ARTICLE -> LibraryItem.Kind.ARTICLE;
+        };
     }
 
     private static ShelfView.Kind kind(LibraryItem.Kind kind) {

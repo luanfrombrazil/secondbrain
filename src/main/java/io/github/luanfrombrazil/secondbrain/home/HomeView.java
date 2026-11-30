@@ -52,10 +52,12 @@ public final class HomeView extends ScrollPane {
     /**
      * A book being read.
      *
+     * @param coverImage the real cover, or null for the color
      * @param progress from 0 to 1
      * @param where    "p. 182" or "62%"
      */
-    public record Reading(String id, String title, String author, Color cover, double progress, String where) {
+    public record Reading(String id, String title, String author, Color cover, String coverImage, double progress,
+                          String where) {
     }
 
     /** What the start page asks the app to do. */
@@ -174,9 +176,7 @@ public final class HomeView extends ScrollPane {
     }
 
     private Node readingItem(Reading item) {
-        Rectangle cover = new Rectangle(36, 50, item.cover());
-        cover.setArcWidth(4);
-        cover.setArcHeight(4);
+        Node cover = coverOf(item);
         Label title = new Label(item.title());
         title.getStyleClass().add("home-title");
         title.setMinWidth(0);
@@ -206,6 +206,23 @@ public final class HomeView extends ScrollPane {
         row.getStyleClass().addAll("home-item", "home-book");
         row.setOnMouseClicked(e -> actions.openBook(item.id()));
         return row;
+    }
+
+    /** The real cover, cut to fit, or the color of the drawn one. */
+    private static Node coverOf(Reading item) {
+        Rectangle clip = new Rectangle(36, 50);
+        clip.setArcWidth(4);
+        clip.setArcHeight(4);
+        if (item.coverImage() == null) {
+            clip.setFill(item.cover());
+            return clip;
+        }
+        javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(
+                new javafx.scene.image.Image(item.coverImage(), 72, 100, false, true, false));
+        view.setFitWidth(36);
+        view.setFitHeight(50);
+        view.setClip(clip);
+        return view;
     }
 
     private static String web(Color color) {
