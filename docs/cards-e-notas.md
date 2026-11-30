@@ -29,7 +29,7 @@ Cada tipo escolhe uma **forma**. A forma muda só o desenho do card, nunca as re
 
 | Forma | Desenho |
 | --- | --- |
-| **Disciplina** | Fichário: aba na cor do estado, pilha de cards atrás, prévia do grafo interno em bolinhas e barra de progresso. Expandida, cresce no lugar e mostra o grafo interno com as mesmas formas; as setas continuam presas na borda dela. |
+| **Módulo** | Fichário: aba na cor do estado, pilha de cards atrás, prévia do grafo interno em bolinhas e barra de progresso. Expandido, cresce no lugar e mostra lado a lado as propriedades (tarefas, bibliografia, vídeos, relacionados) numa coluna à esquerda e o grafo interno com as mesmas formas à direita; as setas continuam presas na borda dele. |
 | **Assunto** | O card comum, com a faixa de estado. |
 | **Atividade** | Ingresso: canhoto com o dia do prazo, picote, subtarefas e contagem regressiva. Concluída, o canhoto mostra ✓ e o título fica riscado. |
 | **Nota** | Papel de vidro na cor escolhida pelo usuário, com o grafo aparecendo por trás, preso com fita translúcida. |
@@ -39,9 +39,11 @@ Cada tipo escolhe uma **forma**. A forma muda só o desenho do card, nunca as re
 
 Baralho, Flashcard e Arquivo são formas do próprio app. As outras quatro o usuário escolhe para os seus tipos.
 
+**Módulo é o nome da forma, não do tipo.** O tipo continua com o nome que a trilha quiser: Disciplina numa grade de faculdade, Etapa num roteiro, Módulo num curso, Projeto num trabalho. Qualquer tipo pode usar a forma Módulo. Não confundir com os módulos da barra lateral (D-84), que são visualizações do app.
+
 **Fita da nota:** sorteada quando a nota é criada e gravada no card, para não mudar depois. Chances: fita no centro levemente torta 50%, fita deslocada à direita 24,4%, duas fitas nos cantos 18,3% e uma fita só no canto 7,3%.
 
-**Zoom bolinha:** disciplina é um quadrado com sombra de pilha, assunto é um círculo, atividade é um anel (cheio quando concluída), nota é um quadradinho na cor dela, baralho são duas cartas, flashcard não aparece e arquivo é uma folhinha com o canto cortado.
+**Zoom bolinha:** módulo é um quadrado com sombra de pilha, assunto é um círculo, atividade é um anel (cheio quando concluída), nota é um quadradinho na cor dela, baralho são duas cartas, flashcard não aparece e arquivo é uma folhinha com o canto cortado.
 
 ## Estrutura do card
 
@@ -59,6 +61,8 @@ Inspirada nas caixas de um diagrama de classes, com compartimentos separados por
 - **Bibliografia:** os livros escolhidos para a disciplina ou o módulo.
 - **Vídeos:** links do YouTube, com miniatura 16:9, título e duração.
 - **Relacionados:** o que está ligado ao card mas não faz parte dele, como livros avulsos e repositórios git.
+
+**Card de forma Módulo expandido:** as mesmas propriedades ficam numa coluna à esquerda (tarefas, bibliografia, vídeos, relacionados), e à direita aparece o grafo interno, com as mesmas formas dos cards de fora. O card cresce no lugar, os vizinhos abrem espaço e as setas continuam presas na borda dele. No cabeçalho ficam recolher (˄) e maximizar (⤢), que troca a tela inteira pelo grafo interno.
 
 **Visual:** cards opacos, uma sombra branca bem leve para contrastar com o fundo quadriculado, e a borda quando o card está selecionado.
 

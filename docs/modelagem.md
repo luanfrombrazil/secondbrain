@@ -1038,7 +1038,7 @@ Regras que valem para todas as linhas:
 | **Clique duplo no papel** | Abre o editor LaTeX no mesmo ponto do texto (5.9). | |
 | **Aba < da nota espiando** | A nota abre **ao lado** do grafo, como um painel lateral com o papel. Ganha a aba **>**. | O grafo não escurece e continua usável ao lado. **>** volta para espiando. Não há página dupla (D-77). |
 | **Clicar noutro card com a nota aberta** | O papel troca para a nota do card novo, no mesmo tamanho (proposta). | |
-| **Seta no topo do card** (expandir) | Abre o painel vertical com tudo o que o card guarda: tarefas, bibliografia, vídeos e relacionados. | Fica por cima dos vizinhos; a disposição não muda. Clicar na seta de novo recolhe. |
+| **Seta no topo do card** (expandir) | Abre o painel vertical com tudo o que o card guarda: tarefas, bibliografia, vídeos e relacionados. Num card de forma **Módulo**, o painel fica lado a lado: propriedades numa coluna à esquerda e o grafo interno à direita (D-95). | O card comum fica por cima dos vizinhos e a disposição não muda. O Módulo cresce no lugar e os vizinhos abrem espaço, com as setas presas na borda dele. Clicar na seta de novo recolhe. |
 | **Botão maximizar** | Abre o grafo interno do card. | Só existe em card com pasta de mesmo nome (2.4). |
 | **Clique duplo num card** | Abre o editor do card no lugar dele, sobre o grafo escurecido (5.7). | **Pronto** ou Esc fecha. |
 | **Arrastar da alça de um card até outro** | Cria uma conexão de dependência. | Só entre cards da mesma trilha: um alvo de outra trilha, ou que não é card, não acende. Uma conexão que fecharia um ciclo é recusada. Os estados são reavaliados na hora (seção 3). |
