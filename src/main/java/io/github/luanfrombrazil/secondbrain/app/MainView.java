@@ -593,11 +593,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
             settings.setOnAction(a -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting, explorerOption()));
-            // Sair, in red, does what the × of the window does.
-            javafx.scene.control.MenuItem quit = new javafx.scene.control.MenuItem("Sair");
-            quit.getStyleClass().add("danger-item");
-            quit.setOnAction(a -> javafx.application.Platform.exit());
-            showMenu(more, List.of(preamble, settings, new javafx.scene.control.SeparatorMenuItem(), quit));
+            // Leaving the app is the × of the window, not an item here.
+            showMenu(more, List.of(preamble, settings));
         });
 
         Pane space = new Pane();

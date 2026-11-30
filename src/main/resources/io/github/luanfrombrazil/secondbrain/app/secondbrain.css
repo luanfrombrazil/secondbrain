@@ -931,10 +931,6 @@
     -fx-opacity: 1;
 }
 
-/* Sair, in red, at the end of the ··· menu. */
-.menu-item.danger-item .label {
-    -fx-text-fill: -sb-blocked;
-}
 
 /* Without the system frame, a thin line marks the window's edge. */
 .app-frame {
