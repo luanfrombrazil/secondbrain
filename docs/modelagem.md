@@ -11,7 +11,7 @@
 | **Visualizações e filtros** | 2.3 | Separa os dados (trilha, cards, propriedades) da forma de ver (grafo, kanban, lista, calendário). É o que deixa o app ganhar visualizações novas sem mexer no modelo. |
 | **Diagrama de estados do card** | 3 | Mostra quando o app atualiza o estado sozinho (dependências concluídas, 100%) e deixa claro que o usuário sempre pode trocar. |
 | **Diagramas de sequência** | 4 | Fluxos com mais de uma parte trabalhando: compilar a nota em segundo plano, compor um documento a partir de vários cards, link automático pela referência e arrastar um card para o calendário. Outros entram aqui quando forem precisos. |
-| **Funcionalidades das telas** | 5 | Cada interação das telas do Figma (Telas v2) e o que ela faz nos dados. É o que garante que nenhuma tela tem um comportamento sem especificação. |
+| **Funcionalidades das telas** | 5 | Cada interação das telas do Figma (página Telas) e o que ela faz nos dados. É o que garante que nenhuma tela tem um comportamento sem especificação. |
 | **Sincronização com o Google Calendar** | 6 | Regras de ida e volta das datas, conflitos e as notas fantasmas que os eventos geram. |
 
 **Fora do escopo** (decidido em 07/11/2026): diagrama de classes de projeto (o código), ER físico e diagramas de componentes, implantação e atividades.
@@ -38,6 +38,7 @@ flowchart LR
         UC3([Abrir trilha no espaço infinito])
         UC43([Abrir qualquer coisa pela troca rápida])
         UC44([Rodar uma ação pela paleta de comandos])
+        UC66([Mostrar ou ocultar módulos da barra])
     end
 
     subgraph Visualizações
@@ -45,7 +46,7 @@ flowchart LR
         UC6([Criar conexão de dependência])
         UC7([Criar link])
         UC53([Soltar um elemento num card: link manual])
-        UC8([Escolher visualização: grafo, kanban, lista...])
+        UC8([Abrir um módulo: grafo, kanban, lista...])
         UC34([Escolher disposição do grafo])
         UC9([Dar zoom semântico])
         UC10([Escolher fundo])
@@ -55,7 +56,6 @@ flowchart LR
         UC40([Salvar visualização com os filtros])
         UC35([Arrastar card entre colunas do kanban])
         UC36([Arrastar card ou data para um dia do calendário])
-        UC45([Criar visualização numa aba nova])
         UC46([Agrupar o kanban por uma seleção])
         UC47([Escolher as colunas da lista])
         UC48([Ver o calendário em mês ou semana])
@@ -113,9 +113,9 @@ flowchart LR
         UC55([Religar propriedades órfãs])
     end
 
-    U --- UC64 & UC41 & UC1 & UC2 & UC42 & UC3 & UC43 & UC44
+    U --- UC64 & UC41 & UC1 & UC2 & UC42 & UC3 & UC43 & UC44 & UC66
     U --- UC4 & UC6 & UC7 & UC8 & UC34 & UC9 & UC10 & UC11 & UC39 & UC40 & UC35 & UC36
-    U --- UC63 & UC45 & UC46 & UC47 & UC48 & UC49 & UC50 & UC51
+    U --- UC63 & UC46 & UC47 & UC48 & UC49 & UC50 & UC51
     UC35 -. muda o valor da propriedade .-> UC13
     UC36 -. atribui uma data .-> UC14
     UC11 -. inclui .-> UC39
@@ -157,7 +157,8 @@ flowchart LR
 | **Formato padrão da nota** | `.md` ou `.tex` para os cards novos. Cada card pode mudar. | Proposta, a partir de "à sua escolha" no README |
 | **Autor padrão** | O nome que vai no `\author` das notas LaTeX. | `latex.md` |
 | **Compilador LaTeX** | Usa o Tectonic embutido ou o TeX instalado na máquina. | Conversa de 07/11 |
-| **Visualização padrão** | Com que visualização uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
+| **Módulos** | Quais módulos aparecem na barra da esquerda (D-84). É o mesmo que o clique direito na barra. | Figma, Barra de módulos |
+| **Visualização padrão** | Com que módulo uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
 | **Ajustes do grafo** | Mexe nas folgas, na física da disposição por forças e nos limites do zoom semântico, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
 | **Tema** | Escuro por enquanto. Outros temas ficam para o futuro. | Proposta |
 | **Atalhos** | Ctrl F (troca rápida), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
@@ -990,7 +991,7 @@ sequenceDiagram
 
 ## 5. Funcionalidades das telas
 
-Cada interação desenhada na página **Telas v2** do Figma e o que ela faz nos dados. O que está marcado **(proposta)** é o que a tela sugere mas ainda não foi decidido; as dúvidas maiores estão nas perguntas no fim.
+Cada interação desenhada na página **Telas** do Figma e o que ela faz nos dados. O que está marcado **(proposta)** é o que a tela sugere mas ainda não foi decidido; as dúvidas maiores estão nas perguntas no fim.
 
 Regras que valem para todas as linhas:
 - **O usuário nunca move cards.** Arrastar só cria conexões, links ou muda o valor de uma propriedade. A única posição escolhida à mão é o ponto onde um card solto é criado (2.2).
@@ -1001,12 +1002,17 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
+| **Barra de módulos** (à esquerda, sempre visível) | Um ícone por módulo, como no VS Code e no Obsidian (D-84): explorador, busca, grafo, kanban, lista (logo abaixo do kanban), calendário, estante, flashcards e versões. Embaixo ficam o tomate do Foco (2.3.4), o acervo e as configurações. | Cada módulo é independente e é uma lente sobre a mesma base. O grafo não é o principal e também pode ser ocultado. |
+| **Clicar num módulo de visualização** (grafo, kanban, lista, calendário, estante, versões) | Mostra o módulo no centro, no lugar do que estava. | Módulos não abrem abas. A barra de cima do centro mostra só a trilha e as ferramentas do módulo. |
+| **Clicar em explorador ou busca** | Troca o painel lateral. Clicar no módulo já aberto recolhe o painel. | |
+| **Clique direito na barra** | Menu com uma caixa de marcar por módulo: marcar mostra, desmarcar oculta. | Ocultar só tira o ícone; nada muda nos dados. |
+| **Documentos abertos** (nota, livro, slides) | Cada um ganha uma aba no topo do centro, como arquivos no VS Code. O × fecha a aba. | Só documentos têm abas (decidido em 29/11/2026). |
 | **Primeira abertura** | O app pede o acervo: **Criar um acervo novo** ou **Abrir uma pasta existente**. | Qualquer pasta serve; o app mostra o que conseguir ler (como na montagem, 2.4). Cria `.secondbrain/` na raiz se ainda não existir. |
 | **Explorador** | Árvore com as trilhas, as pastas, os cards (na cor do estado), as notas e os arquivos, com a contagem de itens de cada pasta. Clicar abre. | Arquivo guardado só pelo caminho mostra ↗. Caminho quebrado aparece riscado em vermelho, com ⚠, e nunca some. |
 | **+ no topo do explorador** | Cria um card novo na mesma pasta do card selecionado (decidido em 07/11/2026). | Sem card selecionado, cria na raiz da trilha aberta (proposta). Abre o editor de card novo. |
-| **Tela inicial** (toda abertura, depois da primeira) | Uma tela no estilo da primeira abertura, com duas listas: **cards modificados recentemente** e **cards com Data perto de hoje** (decidido em 07/11/2026). Clicar num card abre a trilha dele, e a câmera voa até ele. | Recentes: a última mudança na nota ou nas propriedades do card, mais recente primeiro. Perto de hoje: Datas de hoje e dos próximos 7 dias, e as atrasadas de cards que não estão concluídos, mais cedo primeiro (proposta). Mostra cards de todas as trilhas, com a cor da trilha. Esc ou clicar fora vai para a última trilha aberta (proposta). |
+| **Tela inicial** (Início B, quando não há nada aberto no centro) | No topo, os atalhos **Nova nota**, **Nova trilha**, **Ir para arquivo** e **Comandos**, cada um com a sua tecla. Embaixo, três colunas: **Recentes** (cards modificados), **Próximos** (cards com Data perto de hoje) e **Continuar lendo** (livros da Estante com o progresso). Clicar num card abre a trilha dele, e a câmera voa até ele; clicar num livro abre o leitor na última posição. | Recentes: a última mudança na nota ou nas propriedades do card, mais recente primeiro. Próximos: Datas de hoje e dos próximos 7 dias, e as atrasadas de cards que não estão concluídos, mais cedo primeiro (proposta). Mostra cards de todas as trilhas, com a cor da trilha. Continuar lendo: os livros abertos por último (D-84, D-86). |
 | **Busca do explorador** | É a troca rápida (Ctrl F), aberta pelo campo. | Igual à linha da troca rápida. |
-| **Recolher o explorador** | Vira uma barra de ícones de 52 px; a seta do topo expande de novo. | Só muda o espaço da tela. No grafo a câmera mantém os cards em foco centralizados; na lista a última coluna estica; no kanban as colunas ganham largura. |
+| **Recolher o explorador** | Fica só a barra de módulos, de 48 px; clicar no explorador abre o painel de novo. | Só muda o espaço da tela. No grafo a câmera mantém os cards em foco centralizados; na lista a última coluna estica; no kanban as colunas ganham largura. |
 | **+ ao lado da contagem de uma trilha** | Cria um card na raiz da trilha e abre o editor do card. | O botão grande de nova trilha no rodapé saiu (decidido em 19/11/2026): o **+** do topo já cria trilhas. |
 | **Nova trilha** (o **+** do topo do explorador) | Cria a pasta da trilha na hora, como uma linha nova na árvore com o nome em edição, e abre o espaço vazio ao lado. | Sem diálogo (D-16). Esc com o nome vazio desiste e não cria nada (proposta). |
 | **Troca rápida (Ctrl F)** | Busca em todas as trilhas, em três grupos: **Cards**, **Notas e arquivos** e **Trechos** do texto das notas. ↑↓ navega, ↵ abre, Ctrl ↵ abre ao lado, Esc fecha. | Abrir um card troca para a trilha dele, se precisar, e a câmera voa até ele. Abrir um trecho abre a nota naquele ponto. |
@@ -1016,13 +1022,11 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Abas** Grafo, Kanban, Lista, Calendário, Baralho | Troca a visualização da trilha aberta. Funcionam como as abas de um navegador. | Os dados são os mesmos; cada aba tem o seu próprio filtro (2.3). |
-| **× da aba** (aparece ao passar o mouse) | Tira a visualização da barra do topo. | Só esconde (decidido em 19/11/2026): propriedades, posições no kanban e datas no calendário continuam iguais. Pelo menos uma aba fica sempre na barra. Esconder a aba aberta abre a primeira que sobrou. |
+| **Trilha** (à esquerda) | Mostra o nome da trilha aberta no módulo. | Não há abas Grafo, Kanban, Lista e Calendário: trocar de visualização é clicar noutro módulo da barra da esquerda (D-84, 29/11/2026). Cada módulo tem o seu próprio filtro (2.3). |
 | **A barra é a da janela** | A janela não tem a moldura do Windows (decidido em 19/11/2026): arrastar a barra move a janela, o duplo clique maximiza, as bordas redimensionam, e soltar no topo da tela maximiza ou num lado ocupa metade. | Como no VS Code e no Obsidian. O encaixe imita o do Windows, sem o painel de layouts do Windows 11. |
 | **Minimizar, Maximizar e Fechar** | No canto direito da barra, encostados na borda, na ordem do Windows; cada um com 46 px de largura, a altura toda da barra (40 px) e um símbolo de 10 px. | Com a janela maximizada, Maximizar vira **Restaurar** (dois quadrados), seja qual for o jeito de maximizar: botão, duplo clique na barra ou soltar no topo da tela. Fechar fica vermelho sob o mouse e é o único jeito de sair pela barra: o menu **···** não tem mais **Sair** (decidido em 29/11/2026). |
-| **+ depois das abas** | Lista as visualizações, cada uma com uma caixa: marcar mostra a aba de novo, desmarcar esconde. | Uma aba é uma `Visualizacao` salva da trilha, com nome, tipo e filtro. **Salvar como visualização** no popup de filtros também cria uma aba nova (proposta). |
-| **Primeiro botão da direita** (o ícone muda com a aba) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
-| **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é da aba aberta. O botão fica aceso enquanto essa aba tem filtro. |
+| **Primeiro botão da direita** (o ícone muda com o módulo) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
+| **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é do módulo aberto. O botão fica aceso enquanto ele tem filtro. |
 | **Ordenar** (só no kanban) | Escolhe a propriedade e a direção. | Ordena os cards dentro de cada coluna. Não aparece no grafo, na lista nem no calendário (2.3). |
 | **Exibição** (olho) | Interruptores de links, conexões, notas e arquivos, e os concluídos normais, apagados ou ocultos. | Só muda o desenho, nunca os dados. |
 

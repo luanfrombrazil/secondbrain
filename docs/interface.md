@@ -34,9 +34,15 @@ Do mais longe para o mais perto:
 3. **Médio:** o card menor, com título e progresso legíveis.
 4. **Próximo:** o card completo, com as notas pontuais e os links.
 
+## Barra de módulos
+
+- **Uma barra de ícones à esquerda,** sempre visível, como no VS Code e no Obsidian (D-84): explorador, busca, grafo, kanban, lista, calendário, estante, flashcards e versões. Embaixo, o tomate do Foco, o acervo e as configurações.
+- **Clique direito** abre um menu com uma caixa por módulo, para mostrar ou ocultar. O grafo também pode ser ocultado.
+- **Sem abas de visualização.** Grafo, kanban, lista, calendário, estante e versões aparecem no centro ao clicar no ícone; a barra de cima mostra só a trilha e as ferramentas do módulo. Só documentos abertos (nota, livro, slides) ganham abas.
+
 ## Tela inicial
 
-Ao abrir o app (depois da primeira vez), aparece uma tela no estilo da primeira abertura com duas listas: os **cards modificados recentemente** e os **cards com Data perto de hoje**, de todas as trilhas. Clicar num card abre a trilha dele com a câmera no card. Regras em [modelagem.md, 5.1](modelagem.md).
+Quando não há nada aberto no centro aparece o **Início B**: os atalhos **Nova nota**, **Nova trilha**, **Ir para arquivo** e **Comandos** no topo e, embaixo, **Recentes**, **Próximos** e **Continuar lendo**, de todas as trilhas. Clicar num card abre a trilha dele com a câmera no card; clicar num livro abre o leitor. Regras em [modelagem.md, 5.1](modelagem.md).
 
 ## Configurações › Grafo
 
@@ -50,7 +56,7 @@ Uma aba das configurações com os ajustes do grafo que vieram do laboratório. 
 ## Explorador e nova trilha
 
 - **Explorador em árvore à esquerda,** colapsável. Mostra trilhas, pastas, cards (com a cor do estado), notas `.tex` e arquivos. Tem busca (Ctrl F). O **+** do topo, ao lado do botão de recolher, cria uma trilha nova; cada trilha tem, ao lado da contagem de cards, um **+** que cria um card na raiz dela e abre o editor do card. Não há botão grande de nova trilha no rodapé (decidido em 19/11/2026). Arquivo guardado só pelo caminho mostra ↗; caminho quebrado aparece riscado em vermelho com ⚠.
-- **Explorador recolhido:** uma barra de ícones de 52 px.
+- **Explorador recolhido:** fica só a barra de módulos, de 48 px.
 - **Nova trilha sem diálogo:** o **+** do topo cria a trilha na hora, como uma linha nova na árvore com o campo de nome aberto, e o espaço vazio da trilha abre ao lado.
 
 ## Editor do card
