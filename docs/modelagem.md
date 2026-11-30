@@ -1152,7 +1152,9 @@ Regras que valem para todas as linhas:
 |---|---|---|
 | **Título** | Edita o título do card. | Renomeia a nota e a pasta juntas (2.4). |
 | **Abrir nota** | Abre o `.tex` ou o `.md` do card. | |
-| **Tipo, Estado e seleções** (Semestre...) | Cada chip abre as opções. | Trocar o tipo muda só nome e ícone. O estado escolhido vale até uma dependência mudar (seção 3). |
+| **Tipo, Estado e seleções** (Semestre...) | Cada chip abre as opções. | Trocar o tipo muda nome, ícone e forma. O estado escolhido vale até uma dependência mudar (seção 3). |
+| **Chip de forma** (ao lado do tipo) | Escolhe a forma do tipo: comum, fichário, ingresso ou nota (D-82). | A forma é do tipo, então muda o desenho de todos os cards desse tipo, sem mudar regras. |
+| **Cor da nota** (só em card com forma de nota) | Uma paleta com as cinco cores e **sem cor**. | A cor fica no card e também colore as marcações ligadas a ele no leitor (D-86). A fita foi sorteada ao criar e não muda. |
 | **Tarefas** | Alça reordena, a caixa marca, o texto edita no lugar, × remove, **+ Adicionar tarefa**. | Marcar ou desmarcar recalcula o progresso, que pode mudar o estado (seção 3). A ordem das tarefas é do card. |
 | **Datas** | Cada data tem nome, dia e hora opcional; **Adicionar data**. | Seção 2.3. |
 | **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na Biblioteca (2.6) e depois no card. |
