@@ -102,7 +102,10 @@ final class EpubPages implements Pages {
     private VBox column(int index) {
         ReaderSettings.Style style = settings.style();
         Font body = Font.font(style.body(), settings.size());
-        double lineGap = settings.size() * (settings.spacing().lines - 1.2);
+        // The spacing is a multiple of the size, whatever room the font itself leaves between lines.
+        Text probe = new Text("Ag");
+        probe.setFont(body);
+        double lineGap = Math.max(0, settings.size() * settings.spacing().lines - probe.getLayoutBounds().getHeight());
         VBox column = new VBox();
         column.getStyleClass().add("reader-column");
         double width = settings.mode() == ReaderSettings.Mode.DOUBLE ? Math.min(settings.margins().column, 560)
