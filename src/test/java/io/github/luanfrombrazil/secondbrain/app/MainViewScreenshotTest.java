@@ -67,6 +67,14 @@ class MainViewScreenshotTest {
                     MainView view = new MainView(vault);
                     Scene scene = new Scene(view, 1500, 900);
                     scene.getStylesheets().add(MainView.class.getResource("secondbrain.css").toExternalForm());
+                    // The app opens on the start page, in a tab of its own (D-84).
+                    view.applyCss();
+                    view.layout();
+                    if (!"home".equals(view.centerShows())) {
+                        throw new AssertionError("The app did not open on the start page");
+                    }
+                    write(scene.snapshot(null), folder.resolve("home.png"));
+                    view.showView("graph");
                     view.connect(second.id(), third.id());
                     view.connect(first.id(), third.id());
                     assertEquals(2, third.dependencies().size());
@@ -80,7 +88,7 @@ class MainViewScreenshotTest {
 
                     view.setViewHidden("calendar", true);
                     if (view.visibleViews().contains("calendar")) {
-                        throw new AssertionError("The x did not hide the calendar tab");
+                        throw new AssertionError("The menu did not hide the calendar module");
                     }
                     view.setViewHidden("calendar", false);
                     int cardsBefore = track.cards().size();
@@ -188,7 +196,7 @@ class MainViewScreenshotTest {
                     view.layout();
                     write(scene.snapshot(null), folder.resolve("card-and-note.png"));
                     view.showKanban(true);
-                    if (view.editingNoteWithCard() || view.getCenter() != view.kanbanView()) {
+                    if (view.editingNoteWithCard() || !"kanban".equals(view.centerShows())) {
                         throw new AssertionError("Choosing a view while writing did not show it");
                     }
                     int before = languages.cards().size();

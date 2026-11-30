@@ -92,6 +92,27 @@ public final class Icons {
             Map.entry("square", List.of(
                     "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z")));
 
+    /** Icons of the module bar that Figma draws on an 18 by 18 grid, kept in its numbers. */
+    private static final Map<String, List<String>> PATHS_18 = Map.ofEntries(
+            Map.entry("tomato", List.of(
+                    "M4.5 5.7C2.7 6.45 1.5 7.95 1.5 10.2C1.5 13.5 4.725 15.75 8.25 15.75C8.625 15.75 8.775 15.525 9 15.375C9.225 15.525 9.375 15.75 9.75 15.75C13.275 15.75 16.5 13.5 16.5 10.2C16.5 7.95 15.3 6.45 13.5 5.7",
+                    "M3.9 10.05C3.975 11.7 4.875 12.9 6.45 13.5",
+                    "M3.375 4.95L7.35 4.2L9 4.425L10.65 4.2L14.625 4.95L11.4 5.925L12.45 7.65L9.975 6.675L9 8.7L8.025 6.675L5.55 7.65L6.6 5.925L3.375 4.95Z",
+                    "M9 4.35C9 3.3 9.225 2.475 9.9 1.875")),
+            Map.entry("vault", List.of(
+                    "M16.5 9H1.5M1.5 9L4.0875 3.8325C4.21168 3.58259 4.40312 3.37228 4.64028 3.22521C4.87745 3.07814 5.15094 3.00015 5.43 3H12.57C12.8491 3.00015 13.1226 3.07814 13.3597 3.22521C13.5969 3.37228 13.7883 3.58259 13.9125 3.8325L16.5 9V13.5C16.5 13.8978 16.342 14.2794 16.0607 14.5607C15.7794 14.842 15.3978 15 15 15H3C2.60218 15 2.22064 14.842 1.93934 14.5607C1.65804 14.2794 1.5 13.8978 1.5 13.5V9Z",
+                    "M4.5 12H4.5075M7.5 12H7.5075")),
+            Map.entry("shelf", List.of(
+                    "M3 14.625V3.375C3 2.87772 3.19754 2.40081 3.54917 2.04917C3.90081 1.69754 4.37772 1.5 4.875 1.5H15V12.75M3 14.625C3 15.1223 3.19754 15.5992 3.54917 15.9508C3.90081 16.3025 4.37772 16.5 4.875 16.5H15V12.75M3 14.625C3 14.1277 3.19754 13.6508 3.54917 13.2992C3.90081 12.9475 4.37772 12.75 4.875 12.75H15")),
+            Map.entry("sync", List.of(
+                    "M17.25 3V7.5H12.75", "M0.75 15V10.5H5.25",
+                    "M2.6325 6.75C3.01288 5.67508 3.65935 4.71404 4.51158 3.95656C5.36381 3.19907 6.39402 2.66982 7.50612 2.41819C8.61823 2.16656 9.77622 2.20072 10.8721 2.51749C11.9679 2.83426 12.9662 3.42331 13.7738 4.23L17.25 7.5M0.75 10.5L4.22625 13.77C5.03381 14.5767 6.03211 15.1657 7.12792 15.4825C8.22374 15.7993 9.38173 15.8334 10.4938 15.5818C11.6059 15.3302 12.6361 14.8009 13.4884 14.0434C14.3406 13.286 14.9871 12.3249 15.3675 11.25")),
+            Map.entry("command", List.of(
+                    "M13.5 2.25C12.9033 2.25 12.331 2.48705 11.909 2.90901C11.4871 3.33097 11.25 3.90326 11.25 4.5V13.5C11.25 14.0967 11.4871 14.669 11.909 15.091C12.331 15.5129 12.9033 15.75 13.5 15.75C14.0967 15.75 14.669 15.5129 15.091 15.091C15.5129 14.669 15.75 14.0967 15.75 13.5C15.75 12.9033 15.5129 12.331 15.091 11.909C14.669 11.4871 14.0967 11.25 13.5 11.25H4.5C3.90326 11.25 3.33097 11.4871 2.90901 11.909C2.48705 12.331 2.25 12.9033 2.25 13.5C2.25 14.0967 2.48705 14.669 2.90901 15.091C3.33097 15.5129 3.90326 15.75 4.5 15.75C5.09674 15.75 5.66903 15.5129 6.09099 15.091C6.51295 14.669 6.75 14.0967 6.75 13.5V4.5C6.75 3.90326 6.51295 3.33097 6.09099 2.90901C5.66903 2.48705 5.09674 2.25 4.5 2.25C3.90326 2.25 3.33097 2.48705 2.90901 2.90901C2.48705 3.33097 2.25 3.90326 2.25 4.5C2.25 5.09674 2.48705 5.66903 2.90901 6.09099C3.33097 6.51295 3.90326 6.75 4.5 6.75H13.5C14.0967 6.75 14.669 6.51295 15.091 6.09099C15.5129 5.66903 15.75 5.09674 15.75 4.5C15.75 3.90326 15.5129 3.33097 15.091 2.90901C14.669 2.48705 14.0967 2.25 13.5 2.25Z")),
+            Map.entry("grid", List.of(
+                    "M2.25 2.25H7.5V7.5H2.25V2.25Z", "M10.5 2.25H15.75V7.5H10.5V2.25Z",
+                    "M10.5 10.5H15.75V15.75H10.5V10.5Z", "M2.25 10.5H7.5V15.75H2.25V10.5Z")));
+
     private Icons() {
     }
 
@@ -104,17 +125,26 @@ public final class Icons {
         // An empty 24 by 24 square keeps every icon on the same grid, whatever its drawing covers.
         javafx.scene.shape.Rectangle grid = new javafx.scene.shape.Rectangle(24, 24, Color.TRANSPARENT);
         Group group = new Group(grid);
-        for (String path : PATHS.getOrDefault(name, List.of())) {
+        boolean small = PATHS_18.containsKey(name);
+        // Paths of the 18 grid are drawn inside a group scaled to 24, from the corner.
+        Group drawing = new Group();
+        if (small) {
+            drawing.getTransforms().add(new javafx.scene.transform.Scale(24.0 / 18, 24.0 / 18, 0, 0));
+        }
+        double unit = small ? 18 : 24;
+        for (String path : small ? PATHS_18.get(name) : PATHS.getOrDefault(name, List.of())) {
             SVGPath shape = new SVGPath();
             shape.setContent(path);
             shape.setFill(Color.TRANSPARENT);
             shape.setStroke(color);
             // A dot is a stroke of no length: with the thin line it would almost vanish.
-            shape.setStrokeWidth((path.matches("(M[0-9.]+ [0-9.]+H[0-9.]+01)+") ? DOT : STROKE) * 24 / size);
+            boolean dot = path.matches("(M[0-9.]+ [0-9.]+H[0-9.]+(01|0075))+");
+            shape.setStrokeWidth((dot ? DOT : STROKE) * unit / size);
             shape.setStrokeLineCap(StrokeLineCap.ROUND);
             shape.setStrokeLineJoin(StrokeLineJoin.ROUND);
-            group.getChildren().add(shape);
+            drawing.getChildren().add(shape);
         }
+        group.getChildren().add(drawing);
         double scale = size / 24;
         group.setScaleX(scale);
         group.setScaleY(scale);

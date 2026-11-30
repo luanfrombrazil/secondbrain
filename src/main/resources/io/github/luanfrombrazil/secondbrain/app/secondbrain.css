@@ -19,6 +19,7 @@
     -sb-done: #3a8f5c;             /* estado/concluido */
     -sb-column: #232427;
     -sb-hover: #383a3f;
+    -sb-grid: #2e3135;             /* borda/grade */
 
     -fx-base: -sb-panel;
     -fx-background: -sb-app;
@@ -215,10 +216,10 @@
     -fx-background-color: transparent;
 }
 
-/* Track bar */
+/* Track bar: the bar of the window, with the tabs of documents */
 .track-bar {
-    -fx-background-color: -sb-app;
-    -fx-border-color: -sb-border;
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-grid;
     -fx-border-width: 0 0 1 0;
 }
 
@@ -263,7 +264,7 @@
 
 /* Explorer */
 .explorer {
-    -fx-background-color: -sb-app;
+    -fx-background-color: -sb-panel;
     -fx-border-color: -sb-border;
     -fx-border-width: 0 1 0 0;
 }
@@ -1018,4 +1019,259 @@
 .window-button.window-close:hover .window-glyph,
 .window-button.window-close:pressed .window-glyph {
     -fx-stroke: white;
+}
+
+/* The explorer sits on the panel color, as in the screens: hover a step lighter. */
+.explorer .tree-cell:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.explorer .tree-cell:selected {
+    -fx-background-color: -sb-selected;
+}
+
+.explorer:right {
+    -fx-border-width: 0 0 0 1;
+}
+
+.panel-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-text-fill: -sb-text;
+    -fx-padding: 0 0 0 4;
+}
+
+/* Module bar (D-84): 44 px, the deep color, a line on its edge; the open module in white
+   with a blue mark on the outer side. */
+.module-bar {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-grid;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 0 0 6 0;
+}
+
+.module-bar:right {
+    -fx-border-width: 0 0 0 1;
+}
+
+.module-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+    -fx-min-width: 43;
+    -fx-pref-width: 43;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-cursor: hand;
+}
+
+.module-button:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.module-mark {
+    -fx-background-color: -sb-accent;
+    -fx-min-width: 2;
+    -fx-pref-width: 2;
+    -fx-max-width: 2;
+    -fx-min-height: 26;
+    -fx-pref-height: 26;
+    -fx-max-height: 26;
+}
+
+.menu-shortcut {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 11px;
+    -fx-text-fill: -sb-text-3;
+}
+
+.module-menu .custom-menu-item,
+.context-menu .custom-menu-item {
+    -fx-padding: 6 12 6 10;
+}
+
+.context-menu .custom-menu-item:focused {
+    -fx-background-color: -sb-selected;
+}
+
+/* Tabs of open documents: only documents have tabs. The open one takes the center's color
+   and joins it; the others are only text on the bar. */
+.document-tabs {
+    -fx-padding: 0 0 0 0;
+}
+
+.document-tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6 6 0 0;
+    -fx-padding: 0 8 0 14;
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+    -fx-max-height: 34;
+    -fx-min-width: 72;
+    -fx-pref-width: 180;
+    -fx-max-width: 180;
+    -fx-cursor: hand;
+}
+
+.document-tab:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.document-tab:open {
+    -fx-background-color: -sb-app;
+}
+
+.document-tab-title {
+    -fx-text-fill: -sb-text-2;
+}
+
+.document-tab:open .document-tab-title {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+}
+
+.document-tab .document-tab-close {
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 20;
+    -fx-padding: 2;
+    -fx-opacity: 0;
+}
+
+.document-tab:open .document-tab-close,
+.document-tab:hover .document-tab-close {
+    -fx-opacity: 1;
+}
+
+.document-tab-add {
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+}
+
+/* Start page (Início B) */
+.home,
+.home > .viewport,
+.home-page {
+    -fx-background-color: -sb-app;
+}
+
+.home-shortcut {
+    -fx-background-color: transparent;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+    -fx-padding: 7 8 7 12;
+    -fx-cursor: hand;
+}
+
+.home-shortcut:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.key-hint {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 11px;
+    -fx-text-fill: -sb-text-2;
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 4;
+    -fx-padding: 2 6 2 6;
+}
+
+.home-shortcut:hover .key-hint {
+    -fx-background-color: -sb-hover;
+}
+
+.home-heading {
+    -fx-text-fill: -sb-text-2;
+}
+
+.home-item {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-grid;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8 12 8 7;
+    -fx-min-height: 52;
+    -fx-cursor: hand;
+}
+
+.home-item:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.home-book {
+    -fx-padding: 8 12 8 10;
+    -fx-min-height: 68;
+}
+
+.home-state {
+    -fx-background-radius: 2;
+    -fx-min-width: 3;
+    -fx-pref-width: 3;
+    -fx-max-width: 3;
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-max-height: 32;
+}
+
+.home-title {
+    -fx-text-fill: -sb-text;
+}
+
+.home-meta {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.home-mono {
+    -fx-font-family: "JetBrains Mono";
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.home-empty {
+    -fx-text-fill: -sb-text-3;
+    -fx-padding: 6 0 0 2;
+}
+
+.today-chip {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 11px;
+    -fx-text-fill: -sb-text;
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 1 6 1 6;
+}
+
+.progress-track {
+    -fx-background-color: -sb-border;
+    -fx-background-radius: 2;
+}
+
+.progress-fill {
+    -fx-background-color: -sb-accent;
+    -fx-background-radius: 2;
+}
+
+/* Busca */
+.search-results,
+.search-results .list-cell {
+    -fx-background-color: transparent;
+}
+
+.search-results .list-cell {
+    -fx-padding: 5 6 5 6;
+    -fx-background-radius: 6;
+}
+
+.search-results .list-cell:filled:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.search-results .list-cell:filled:selected {
+    -fx-background-color: -sb-selected;
 }

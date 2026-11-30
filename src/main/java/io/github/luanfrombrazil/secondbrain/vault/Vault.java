@@ -415,6 +415,25 @@ public final class Vault implements AutoCloseable {
         return root.resolve(card.notePath());
     }
 
+    /**
+     * The last change to the card, in its note or in its properties (start page, 5.1); null
+     * when neither file is on disk yet.
+     */
+    public java.time.Instant lastChanged(Card card) {
+        java.time.Instant last = null;
+        for (Path file : List.of(cardFile(card.id()), notePath(card))) {
+            try {
+                java.time.Instant time = Files.getLastModifiedTime(file).toInstant();
+                if (last == null || time.isAfter(last)) {
+                    last = time;
+                }
+            } catch (IOException missing) {
+                // a card whose note or file was not written yet
+            }
+        }
+        return last;
+    }
+
     /** Where this card's compiled PDF lives. It only leaves the cache on export (D-53). */
     public Path cacheFolder(Card card) {
         return root.resolve(APP_FOLDER).resolve("cache").resolve(card.id());

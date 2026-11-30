@@ -122,12 +122,56 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private final ComboBox<KanbanBridge.Grouping> grouping = new ComboBox<>();
     private final ComboBox<KanbanBridge.Sort> sorting = new ComboBox<>();
     private final ToggleButton descending = new ToggleButton("↓");
-    private final ToggleButton graphTab = new ToggleButton("Grafo");
-    private final ToggleButton kanbanTab = new ToggleButton("Kanban");
-    private final ToggleButton calendarTab = new ToggleButton("Calendário");
+    /** The module shown in the center (graph, kanban, calendar...), or null for the start page. */
+    private String openView;
+    /** Open documents, in the order of their tabs; the start page of a new tab is one too. */
+    private final List<Doc> docs = new ArrayList<>();
+    /** The document showing in the center, or null while a module shows. */
+    private Doc activeDoc;
+    private final BorderPane workspace = new BorderPane();
+    private final StackPane sidePanel = new StackPane();
+    private boolean sideCollapsed;
+    private boolean barOnRight;
+    private boolean panelOnRight;
+    private final io.github.luanfrombrazil.secondbrain.shell.DocumentTabs documentTabs =
+            new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs(new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Host() {
+                @Override
+                public void select(String key) {
+                    docs.stream().filter(d -> d.key().equals(key)).findFirst().ifPresent(MainView.this::showDoc);
+                }
+
+                @Override
+                public void close(String key) {
+                    docs.stream().filter(d -> d.key().equals(key)).findFirst().ifPresent(MainView.this::closeDoc);
+                }
+
+                @Override
+                public void add() {
+                    openHome();
+                }
+            });
+    private io.github.luanfrombrazil.secondbrain.home.HomeView homeView;
+    private io.github.luanfrombrazil.secondbrain.search.SearchPanel searchPanel;
+    private io.github.luanfrombrazil.secondbrain.shell.ModuleBar moduleBar;
+    private final javafx.scene.layout.Region pathDivider = new javafx.scene.layout.Region();
+    private final HBox moduleTools = new HBox(8);
+
+    /**
+     * An open document: the start page of a new tab (card null) or the note of a card.
+     */
+    private record Doc(String key, Card card) {
+        static final String HOME = "home";
+
+        boolean home() {
+            return card == null;
+        }
+    }
 
     // The calendar shows the dates of every track; each track can be hidden, as in "Meus calendários".
     private static final String CALENDAR_HIDDEN = "calendarHiddenTracks";
+    private static final String HIDDEN_MODULES = "hiddenModules";
+    private static final String BAR_ON_RIGHT = "moduleBarOnRight";
+    private static final String PANEL_ON_RIGHT = "sidePanelOnRight";
     private static final String CALENDAR_MODE = "calendarMode";
     private final CalendarView calendarView = new CalendarView();
     private final java.util.Set<String> hiddenCalendars = new java.util.HashSet<>();
@@ -155,9 +199,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             });
         }
-        if (saved.get(HIDDEN_VIEWS) instanceof List<?> views) {
-            views.forEach(view -> hiddenViews.add(String.valueOf(view)));
+        java.util.Set<String> hiddenModules = new java.util.LinkedHashSet<>();
+        if (saved.get(HIDDEN_MODULES) instanceof List<?> modules) {
+            modules.forEach(module -> hiddenModules.add(String.valueOf(module)));
         }
+        barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
+        panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
             hidden.forEach(id -> hiddenCalendars.add(String.valueOf(id)));
         }
@@ -177,9 +224,41 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         });
 
-        setTop(topBar());
-        setLeft(explorerPanel());
-        setCenter(graphArea);
+        moduleBar = new io.github.luanfrombrazil.secondbrain.shell.ModuleBar(modules(), hiddenModules,
+                new io.github.luanfrombrazil.secondbrain.shell.ModuleBar.Host() {
+                    @Override
+                    public void open(io.github.luanfrombrazil.secondbrain.shell.BarModule module) {
+                        openModule(module);
+                    }
+
+                    @Override
+                    public void hiddenChanged(java.util.Set<String> hidden) {
+                        moduleHidden(hidden);
+                    }
+
+                    @Override
+                    public void barOnRight(boolean right) {
+                        barOnRight = right;
+                        arrangeSides();
+                        saveSettings();
+                    }
+
+                    @Override
+                    public void panelOnRight(boolean right) {
+                        panelOnRight = right;
+                        arrangeSides();
+                        saveSettings();
+                    }
+                });
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(moduleBar);
+        homeView = new io.github.luanfrombrazil.secondbrain.home.HomeView(homeActions());
+        searchPanel = new io.github.luanfrombrazil.secondbrain.search.SearchPanel(
+                query -> SearchBridge.find(vault.tracks(), query, this::readNote), this::openCardInGraph);
+        workspace.setTop(topBar());
+        expandedExplorer = explorerPanel();
+        sidePanel.getChildren().setAll(expandedExplorer);
+        arrangeSides();
+        setCenter(workspace);
         // No status or warning text on screen (the interface stays minimal): what is not allowed
         // is simply not offered. Real errors still go to the log.
         status.textProperty().addListener((o, before, now) -> {
@@ -200,11 +279,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         } else {
             status.setText("Crie uma trilha para começar.");
         }
+        // The app opens on the start page (Início B), in a tab of its own.
+        openHome();
     }
 
     /** For tests: whether a note and a card are open for editing. */
     boolean editingNoteWithCard() {
-        return noteEditor != null && cardEditor != null && getCenter() == noteArea;
+        return noteEditor != null && cardEditor != null && workspace.getCenter() == noteArea;
     }
 
     /** For tests: whether the name field of a new card is open. */
@@ -224,144 +305,369 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return kanbanView;
     }
 
-    /** Shows the board or the graph of the open level, as the tabs do. */
+    /** Shows the board or the graph of the open level, as their icons on the module bar do. */
     void showKanban(boolean shown) {
-        showTab(shown ? kanbanTab : graphTab);
+        showView(shown ? "kanban" : "graph");
     }
 
     void showCalendar() {
-        showTab(calendarTab);
+        showView("calendar");
     }
 
     CalendarView calendarView() {
         return calendarView;
     }
 
-    private void showTab(ToggleButton tab) {
-        tab.setSelected(true);
-        graphTools.setVisible(tab == graphTab);
-        graphTools.setManaged(tab == graphTab);
-        kanbanTools.setVisible(tab == kanbanTab);
-        kanbanTools.setManaged(tab == kanbanTab);
-        if (tab == calendarTab) {
+    io.github.luanfrombrazil.secondbrain.shell.ModuleBar moduleBar() {
+        return moduleBar;
+    }
+
+    /** For tests: what the center shows: a module's id, "home", or "note". */
+    String centerShows() {
+        if (activeDoc != null) {
+            return activeDoc.home() ? "home" : "note";
+        }
+        return openView == null ? "home" : openView;
+    }
+
+    // The modules of the bar (D-84). Each one is its own package; the app only wires them.
+    private static final String EXPLORER = "explorer";
+    private static final String SEARCH = "search";
+    private static final String SETTINGS = "settings";
+    private static final String VAULT = "vault";
+    private static final List<String> VIEWS = List.of("graph", "kanban", "calendar");
+
+    private static List<io.github.luanfrombrazil.secondbrain.shell.BarModule> modules() {
+        var view = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.VIEW;
+        var panel = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.PANEL;
+        var action = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.ACTION;
+        return List.of(
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(EXPLORER, "Explorador", "folder", shift(KeyCode.E), panel, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(SEARCH, "Busca", "search", shift(KeyCode.F), panel, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule("graph", "Grafo", "graph", shift(KeyCode.G), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule("kanban", "Kanban", "kanban", shift(KeyCode.K), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(SETTINGS, "Configurações", "sliders", null, action, true));
+    }
+
+    private static KeyCombination shift(KeyCode key) {
+        return new KeyCodeCombination(key, KeyCombination.SHORTCUT_DOWN, KeyCombination.SHIFT_DOWN);
+    }
+
+    private void openModule(io.github.luanfrombrazil.secondbrain.shell.BarModule module) {
+        switch (module.kind()) {
+            case VIEW -> showView(module.id());
+            case PANEL -> togglePanel(module.id());
+            case ACTION -> {
+                if (SETTINGS.equals(module.id())) {
+                    openSettings();
+                } else if (VAULT.equals(module.id())) {
+                    vaultMenu();
+                }
+            }
+        }
+    }
+
+    /** Explorer and search swap the side panel; clicking the one already open collapses it (5.1). */
+    private void togglePanel(String id) {
+        javafx.scene.Node wanted = SEARCH.equals(id) ? searchPanel : expandedExplorer;
+        boolean showing = !sideCollapsed && sidePanel.getChildren().contains(wanted);
+        if (showing) {
+            setExplorerCollapsed(true);
+            return;
+        }
+        sidePanel.getChildren().setAll(wanted);
+        setExplorerCollapsed(false);
+        if (wanted == searchPanel) {
+            searchPanel.focusField();
+        }
+    }
+
+    /** Shows a module in the center, in place of what was there. Modules do not open tabs. */
+    void showView(String id) {
+        if (!VIEWS.contains(id)) {
+            return;
+        }
+        leaveNote();
+        openView = id;
+        activeDoc = null;
+        if ("calendar".equals(id)) {
             calendarView.refresh();
         }
-        // A tab chosen while writing saves the note and shows that view right away.
-        if (noteEditor != null) {
-            closeNoteEditor();
-        }
-        setCenter(viewArea());
+        showCenter(viewArea());
     }
 
     private javafx.scene.Node viewArea() {
-        if (calendarTab.isSelected()) {
-            return calendarView;
+        if (openView == null) {
+            return homeView;
         }
-        return kanbanTab.isSelected() ? kanbanView : graphArea;
+        return switch (openView) {
+            case "calendar" -> calendarView;
+            case "kanban" -> kanbanView;
+            default -> graphArea;
+        };
     }
 
-    private HBox tabs() {
-        ToggleGroup group = new ToggleGroup();
-        graphTab.setToggleGroup(group);
-        kanbanTab.setToggleGroup(group);
-        calendarTab.setToggleGroup(group);
-        graphTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("graph", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
-        kanbanTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("kanban", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
-        calendarTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("calendar", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
-        graphTab.setSelected(true);
-        // A tab cannot be unselected by clicking it again: one view is always showing.
-        group.selectedToggleProperty().addListener((o, before, now) -> {
-            if (now == null) {
-                before.setSelected(true);
-            } else {
-                showTab((ToggleButton) now);
+    /** Puts a view or a document in the center and brings the bar on top in line with it. */
+    private void showCenter(javafx.scene.Node node) {
+        if (node == homeView) {
+            refreshHome();
+        }
+        workspace.setCenter(node);
+        // The card editor belongs to the views of the track; the start page and the calendar stand alone.
+        if (node == graphArea || node == kanbanView) {
+            if (workspace.getRight() == null) {
+                workspace.setRight(cardEditor);
             }
+        } else if (node != noteArea) {
+            workspace.setRight(null);
+        }
+        boolean onTrack = activeDoc == null && ("graph".equals(openView) || "kanban".equals(openView));
+        path.setVisible(onTrack);
+        path.setManaged(onTrack);
+        pathDivider.setVisible(onTrack);
+        pathDivider.setManaged(onTrack);
+        boolean graph = activeDoc == null && "graph".equals(openView);
+        boolean board = activeDoc == null && "kanban".equals(openView);
+        graphTools.setVisible(graph);
+        graphTools.setManaged(graph);
+        kanbanTools.setVisible(board);
+        kanbanTools.setManaged(board);
+        refreshBarMark();
+        documentTabs.setTabs(docs.stream().map(this::tab).toList(), activeDoc == null ? null : activeDoc.key());
+    }
+
+    /** The blue mark: the module in the center or, on the start page and documents, the open side panel. */
+    private void refreshBarMark() {
+        if (activeDoc == null && openView != null) {
+            moduleBar.setActive(openView);
+        } else if (sideCollapsed) {
+            moduleBar.setActive(null);
+        } else {
+            moduleBar.setActive(sidePanel.getChildren().contains(searchPanel) ? SEARCH : EXPLORER);
+        }
+    }
+
+    private io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab tab(Doc doc) {
+        return doc.home() ? new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(), "Nova aba", null)
+                : new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(), doc.card().title(), "document");
+    }
+
+    /** The + of the tabs: the start page in a tab; there is never more than one of those. */
+    private void openHome() {
+        Doc home = docs.stream().filter(Doc::home).findFirst().orElseGet(() -> {
+            Doc doc = new Doc(Doc.HOME, null);
+            docs.add(doc);
+            return doc;
         });
-        tabsBox.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        tabsBox.getStyleClass().add("view-tabs");
-        rebuildTabs();
-        // The graph opens first, unless it was taken out of the bar.
-        if (hiddenViews.contains("graph")) {
-            allTabs().entrySet().stream().filter(t -> !hiddenViews.contains(t.getKey())).findFirst()
-                    .ifPresent(t -> t.getValue().setSelected(true));
-        }
-        return tabsBox;
+        showDoc(home);
     }
 
-    // The views work like a browser's tabs: an × hides one from the bar, and the + after the
-    // last one shows or hides them. Hiding only cleans the bar; nothing of the view is lost.
-    private static final String HIDDEN_VIEWS = "hiddenViews";
-    private final HBox tabsBox = new HBox(2);
-    private final java.util.Set<String> hiddenViews = new java.util.LinkedHashSet<>();
-
-    private java.util.LinkedHashMap<String, ToggleButton> allTabs() {
-        java.util.LinkedHashMap<String, ToggleButton> tabs = new java.util.LinkedHashMap<>();
-        tabs.put("graph", graphTab);
-        tabs.put("kanban", kanbanTab);
-        tabs.put("calendar", calendarTab);
-        return tabs;
-    }
-
-    private void rebuildTabs() {
-        tabsBox.getChildren().clear();
-        for (var tab : allTabs().entrySet()) {
-            if (hiddenViews.contains(tab.getKey())) {
-                continue;
-            }
-            Button close = new Button();
-            close.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("close", 11));
-            close.getStyleClass().addAll("icon-button", "tab-close");
-            close.setTooltip(new javafx.scene.control.Tooltip("Tirar " + tab.getValue().getText() + " da barra"));
-            close.setOnAction(e -> setViewHidden(tab.getKey(), true));
-            // The last tab in the bar has no close button: one view always stays.
-            HBox holder = visibleViews().size() > 1 ? new HBox(0, tab.getValue(), close) : new HBox(0, tab.getValue());
-            holder.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            holder.getStyleClass().add("view-tab");
-            // The whole tab, button and close together, carries the background, as in a browser.
-            javafx.css.PseudoClass open = javafx.css.PseudoClass.getPseudoClass("open");
-            holder.pseudoClassStateChanged(open, tab.getValue().isSelected());
-            tab.getValue().selectedProperty().addListener((o, was, now) -> holder.pseudoClassStateChanged(open, now));
-            tabsBox.getChildren().add(holder);
-        }
-        Button add = iconButton("plus", "Mostrar ou esconder visualizações");
-        add.setOnAction(e -> {
-            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Visualizações na barra")));
-            for (var tab : allTabs().entrySet()) {
-                javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(tab.getValue().getText());
-                item.setSelected(!hiddenViews.contains(tab.getKey()));
-                // The only view left cannot be unchecked.
-                item.setDisable(item.isSelected() && visibleViews().size() == 1);
-                item.setOnAction(a -> setViewHidden(tab.getKey(), !item.isSelected()));
-                items.add(item);
-            }
-            showMenu(add, items);
-        });
-        tabsBox.getChildren().add(add);
-    }
-
-    /** Hides a view from the bar or shows it again; the last one shown always stays. */
-    void setViewHidden(String view, boolean hidden) {
-        if (hidden && hiddenViews.size() >= allTabs().size() - 1) {
-            rebuildTabs();
+    private void showDoc(Doc doc) {
+        if (doc.home()) {
+            leaveNote();
+            activeDoc = doc;
+            showCenter(homeView);
             return;
         }
-        if (hidden) {
-            hiddenViews.add(view);
+        if (noteEditor == null || cardEditor == null || cardEditor.card() != doc.card()) {
+            openNoteOf(doc.card());
         } else {
-            hiddenViews.remove(view);
+            activeDoc = doc;
+            showCenter(noteArea);
         }
-        ToggleButton tab = allTabs().get(view);
-        if (hidden && tab.isSelected()) {
-            allTabs().entrySet().stream().filter(t -> !hiddenViews.contains(t.getKey())).findFirst()
-                    .ifPresent(t -> showTab(t.getValue()));
+    }
+
+    /** The × of a tab: the document closes; the next tab, or the module that was open, takes its place. */
+    private void closeDoc(Doc doc) {
+        int index = docs.indexOf(doc);
+        docs.remove(doc);
+        if (doc != activeDoc) {
+            showCenter(workspace.getCenter());
+            return;
         }
-        rebuildTabs();
+        if (!doc.home()) {
+            leaveNote();
+            closeCardEditor();
+        }
+        activeDoc = null;
+        if (!docs.isEmpty() && openView == null) {
+            showDoc(docs.get(Math.max(0, index - 1)));
+        } else {
+            showCenter(viewArea());
+        }
+    }
+
+    private void refreshHome() {
+        java.util.function.Function<Card, java.time.Instant> changed = vault::lastChanged;
+        homeView.show(HomeBridge.recent(vault.tracks(), changed, java.time.Instant.now()),
+                HomeBridge.upcoming(vault.tracks(), java.time.LocalDateTime.now()), List.of());
+    }
+
+    private io.github.luanfrombrazil.secondbrain.home.HomeView.Actions homeActions() {
+        return new io.github.luanfrombrazil.secondbrain.home.HomeView.Actions() {
+            @Override
+            public void newNote() {
+                MainView.this.newNote();
+            }
+
+            @Override
+            public void newTrack() {
+                createTrack();
+            }
+
+            @Override
+            public void goToFile() {
+                goToFileSearch();
+            }
+
+            @Override
+            public void commands() {
+                showCommands(homeView);
+            }
+
+            @Override
+            public void openCard(String id) {
+                openCardInGraph(id);
+            }
+
+            @Override
+            public void openBook(String id) {
+                // The shelf comes with the Biblioteca.
+            }
+        };
+    }
+
+    /** Nova nota: a card at the root of the open track, with its title ready to be typed. */
+    private void newNote() {
+        if (editor == null) {
+            createTrack();
+            return;
+        }
+        showView("graph");
+        createCardInTrack(editor.track());
+    }
+
+    /** Ir para arquivo: the search of every track, in the side panel. */
+    private void goToFileSearch() {
+        sidePanel.getChildren().setAll(searchPanel);
+        setExplorerCollapsed(false);
+        searchPanel.focusField();
+    }
+
+    /** Comandos: every action of the app in one menu. */
+    private void showCommands(javafx.scene.Node near) {
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Comandos")));
+        items.add(command("Nova nota", "Ctrl N", this::newNote));
+        items.add(command("Nova trilha", "Ctrl Shift N", this::createTrack));
+        items.add(command("Ir para arquivo", "Ctrl Space", this::goToFileSearch));
+        for (var module : moduleBar.modules()) {
+            if (module.kind() == io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.VIEW && moduleBar.isShown(module.id())) {
+                items.add(command("Abrir " + module.name(), module.shortcut() == null ? ""
+                        : module.shortcut().getDisplayText().replace('+', ' '), () -> openModule(module)));
+            }
+        }
+        items.add(command("Preâmbulo da trilha", "", this::editPreamble));
+        items.add(command("Configurações", "", this::openSettings));
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        menu.getItems().setAll(items);
+        javafx.geometry.Bounds box = near.localToScreen(near.getBoundsInLocal());
+        if (box != null) {
+            menu.show(near, box.getMinX() + box.getWidth() / 2 - 140, box.getMinY() + 150);
+        }
+    }
+
+    private static javafx.scene.control.MenuItem command(String name, String keys, Runnable action) {
+        Label label = new Label(name);
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        Label hint = new Label(keys);
+        hint.getStyleClass().add("menu-shortcut");
+        HBox row = new HBox(10, label, space, hint);
+        row.setMinWidth(280);
+        javafx.scene.control.CustomMenuItem item = new javafx.scene.control.CustomMenuItem(row);
+        item.setOnAction(e -> action.run());
+        return item;
+    }
+
+    /** Clicking a card of the start page or of the search: its track opens and the camera flies to it. */
+    void openCardInGraph(String id) {
+        java.util.Optional<Located> found = locate(id);
+        if (found.isEmpty()) {
+            return;
+        }
+        attempt(() -> {
+            if (editor == null || editor.track() != found.get().track()) {
+                openTrack(found.get().track());
+            }
+            if (editor.parent() != found.get().parent()) {
+                editor.open(found.get().parent());
+                showLevel(true);
+            }
+        });
+        showView("graph");
+        graphView.focusCard(id);
+    }
+
+    private void openSettings() {
+        GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
+                this::onLayoutSetting, this::onViewSetting, explorerOption());
+    }
+
+    /** The vault icon: where the vault is, and a way to open its folder. */
+    private void vaultMenu() {
+        javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem("Abrir a pasta do acervo");
+        open.setOnAction(e -> openOutside(vault.root()));
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(
+                heading(vault.root().getFileName() + "  ·  " + vault.tracks().size() + " trilhas"), open);
+        moduleBar.withButton(VAULT, button -> menu.show(button, javafx.geometry.Side.RIGHT, 4, 0));
+    }
+
+    /** A module taken out of the bar: if it was showing, the start page takes its place. */
+    private void moduleHidden(java.util.Set<String> hidden) {
+        if (openView != null && hidden.contains(openView)) {
+            openView = null;
+            if (activeDoc == null) {
+                showCenter(viewArea());
+            }
+        }
+        boolean explorerGone = hidden.contains(EXPLORER) && sidePanel.getChildren().contains(expandedExplorer);
+        boolean searchGone = hidden.contains(SEARCH) && sidePanel.getChildren().contains(searchPanel);
+        if (explorerGone || searchGone) {
+            setExplorerCollapsed(true);
+        }
         saveSettings();
     }
 
-    /** For tests: the views shown in the bar. */
+    /** "Posição da barra" and "Mover painel lateral": the bar and the side panel on either edge. */
+    private void arrangeSides() {
+        HBox left = new HBox();
+        HBox right = new HBox();
+        javafx.scene.Node panel = sideCollapsed ? null : sidePanel;
+        if (!barOnRight) {
+            left.getChildren().add(moduleBar);
+        }
+        if (panel != null) {
+            (panelOnRight ? right : left).getChildren().add(panel);
+        }
+        if (barOnRight) {
+            right.getChildren().add(moduleBar);
+        }
+        sidePanel.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("right"), panelOnRight);
+        moduleBar.setSides(barOnRight, panelOnRight);
+        setLeft(left.getChildren().isEmpty() ? null : left);
+        setRight(right.getChildren().isEmpty() ? null : right);
+    }
+
+    /** For tests: the modules shown on the bar. */
     List<String> visibleViews() {
-        return allTabs().keySet().stream().filter(v -> !hiddenViews.contains(v)).toList();
+        return moduleBar.shownIds().stream().filter(VIEWS::contains).toList();
+    }
+
+    /** Hides a module from the bar or shows it again, as its box in the right click menu does. */
+    void setViewHidden(String view, boolean hidden) {
+        moduleBar.setHidden(view, hidden);
     }
 
     private void kanbanTools() {
@@ -591,8 +897,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo da trilha");
             preamble.setOnAction(a -> editPreamble());
             javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
-            settings.setOnAction(a -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
-                    this::onLayoutSetting, this::onViewSetting, explorerOption()));
+            settings.setOnAction(a -> openSettings());
             // Leaving the app is the × of the window, not an item here.
             showMenu(more, List.of(preamble, settings));
         });
@@ -604,13 +909,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         kanbanTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         path.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         kanbanTools();
-        javafx.scene.layout.Region divider = new javafx.scene.layout.Region();
-        divider.getStyleClass().add("bar-divider");
-        HBox bar = new HBox(6, path, divider, tabs(), space, graphTools, kanbanTools, more, windowButtons());
+        pathDivider.getStyleClass().add("bar-divider");
+        HBox.setMargin(pathDivider, new Insets(0, 4, 0, 4));
+        // Only open documents get tabs (D-84); the module in the center shows its track and tools.
+        HBox bar = new HBox(6, path, pathDivider, documentTabs, space, graphTools, kanbanTools, more, windowButtons());
         bar.setFillHeight(false);
+        documentTabs.setMinHeight(TITLE_BAR);
+        documentTabs.setPrefHeight(TITLE_BAR);
         bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         // The window buttons touch the right edge, as in Windows: no padding on that side.
-        bar.setPadding(new Insets(0, 0, 0, 12));
+        bar.setPadding(new Insets(0, 0, 0, 8));
         bar.setMinHeight(TITLE_BAR);
         bar.setPrefHeight(TITLE_BAR);
         bar.getStyleClass().add("track-bar");
@@ -764,6 +1072,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         HBox.setHgrow(space, Priority.ALWAYS);
         HBox header = new HBox(4, space, add, collapse);
         header.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+        // The header lines up with the bar on top, so it moves the window too.
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(header);
 
         searchField.setPromptText("Buscar");
         searchField.getStyleClass().add("search-field");
@@ -785,27 +1095,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         panel.setMinWidth(280);
         panel.getStyleClass().add("explorer");
 
-        Button expand = iconButton("panel", "Abrir o explorador");
-        expand.setOnAction(e -> setExplorerCollapsed(false));
-        Button addCollapsed = iconButton("plus", "Nova trilha");
-        addCollapsed.setOnAction(e -> createTrack());
-        Button searchCollapsed = iconButton("search", "Buscar");
-        searchCollapsed.setOnAction(e -> {
-            setExplorerCollapsed(false);
-            searchField.requestFocus();
-        });
-        collapsedExplorer.getChildren().setAll(expand, addCollapsed, searchCollapsed);
-        collapsedExplorer.setAlignment(javafx.geometry.Pos.TOP_CENTER);
-        collapsedExplorer.setPadding(new Insets(8, 0, 8, 0));
-        collapsedExplorer.setPrefWidth(48);
-        collapsedExplorer.setMinWidth(48);
-        collapsedExplorer.getStyleClass().add("explorer");
         expandedExplorer = panel;
         return panel;
     }
 
     private final TextField searchField = new TextField();
-    private final VBox collapsedExplorer = new VBox(6);
     private javafx.scene.Node expandedExplorer;
     private boolean showsConnections = true;
     private boolean showsLinks = true;
@@ -902,8 +1196,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
+    /**
+     * A card picked in the explorer is shown where it lives: if the center holds a document or
+     * the start page, the graph (or the board, when the graph is off the bar) comes back.
+     */
+    private void ensureTrackView() {
+        if (activeDoc == null && ("graph".equals(openView) || "kanban".equals(openView))) {
+            return;
+        }
+        showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
+    }
+
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
     void createCardInTrack(Track track) {
+        ensureTrackView();
         attempt(() -> {
             if (editor == null || editor.track() != track) {
                 openTrack(track);
@@ -918,9 +1224,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
-    /** The explorer turns into a bar of icons; only the room on screen changes. */
+    /** Collapsed, only the module bar is left on the side; only the room on screen changes. */
     private void setExplorerCollapsed(boolean collapsed) {
-        setLeft(collapsed ? collapsedExplorer : expandedExplorer);
+        sideCollapsed = collapsed;
+        arrangeSides();
+        refreshBarMark();
+    }
+
+    /** Ctrl F outside a note: the explorer opens, with its search field ready. */
+    private void focusExplorerSearch() {
+        sidePanel.getChildren().setAll(expandedExplorer);
+        setExplorerCollapsed(false);
+        searchField.requestFocus();
+        searchField.selectAll();
     }
 
     /** One row of the explorer: the icon of what it is, the name and, for a track, how many cards it has. */
@@ -996,6 +1312,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void reveal(Entry entry) {
+        ensureTrackView();
         attempt(() -> {
             if (editor == null || editor.track() != entry.track()) {
                 openTrack(entry.track());
@@ -1024,7 +1341,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         graphView.setGhosts(ghosts());
         fillKanbanTools();
         showBoard();
-        if (calendarTab.isSelected()) {
+        if ("calendar".equals(openView)) {
             calendarView.refresh();
         }
         rebuildPath();
@@ -1197,10 +1514,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         Card card = id == null ? null
                 : editor.level().stream().filter(c -> c.id().equals(id)).findFirst().orElse(null);
         if (card == null || !Files.exists(vault.pdfPath(card))) {
-            setRight(null);
+            workspace.setRight(null);
             return;
         }
-        setRight(new NotePaper(vault.pdfPath(card), () -> openNoteEditor(card)));
+        workspace.setRight(new NotePaper(vault.pdfPath(card), () -> openNoteEditor(card)));
     }
 
     /** A checkbox on the card: the same edit as in the card editor, so it can be undone and the state follows. */
@@ -1421,21 +1738,36 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     });
                 }
             });
-            setRight(cardEditor);
+            workspace.setRight(cardEditor);
         });
     }
 
+    /** A note opens as a document, in a tab of its own (D-84). */
     private void openNoteEditor(Card card) {
+        String key = "note:" + card.id();
+        if (docs.stream().noneMatch(d -> d.key().equals(key))) {
+            // Next to the tab that is open, as in VS Code.
+            int at = activeDoc == null ? docs.size() : docs.indexOf(activeDoc) + 1;
+            docs.add(at, new Doc(key, card));
+        }
+        openNoteOf(card);
+    }
+
+    private void openNoteOf(Card card) {
         attempt(() -> {
-            closeNoteEditor();
+            disposeNoteEditor();
+            if (cardEditor == null || cardEditor.card() != card) {
+                openCard(card.id());
+            }
             vault.fillIfEmpty(editor.track(), card);
             noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             // As in the screens: while writing, the graph gives way to the editor and the preview.
             noteArea.setCenter(noteEditor);
             noteArea.setLeft(cardEditor);
-            setRight(null);
-            setCenter(noteArea);
+            workspace.setRight(null);
+            activeDoc = docs.stream().filter(d -> card.equals(d.card())).findFirst().orElse(null);
+            showCenter(noteArea);
         });
     }
 
@@ -1491,7 +1823,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
                 && cardEditor == null && noteEditor == null) {
             // A PDF opens in the same paper as a note, beside the graph.
-            setRight(new NotePaper(file, "Abrir fora", () -> openOutside(file), true));
+            workspace.setRight(new NotePaper(file, "Abrir fora", () -> openOutside(file), true));
             return;
         }
         openOutside(file);
@@ -1630,22 +1962,48 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         closeNoteEditor();
     }
 
+    /** The note is closed: its tab goes away and the module that was open, or the start page, comes back. */
     private void closeNoteEditor() {
+        if (noteEditor == null) {
+            return;
+        }
+        Card card = cardEditor == null ? null : cardEditor.card();
+        boolean wasShowing = activeDoc != null && !activeDoc.home();
+        leaveNote();
+        docs.removeIf(d -> !d.home() && (d.card() == card || d == activeDoc));
+        activeDoc = null;
+        if (!wasShowing) {
+            showCenter(workspace.getCenter());
+        } else if (openView == null) {
+            openHome();
+        } else {
+            showCenter(viewArea());
+        }
+    }
+
+    /** Another tab or a module takes the center: the note is saved and its editor let go; its tab stays. */
+    private void leaveNote() {
+        if (noteEditor == null) {
+            return;
+        }
+        disposeNoteEditor();
+        showLevel(false);
+        workspace.setRight(cardEditor);
+    }
+
+    private void disposeNoteEditor() {
         if (noteEditor != null) {
             noteEditor.saveNow();
             noteEditor = null;
             noteArea.setCenter(null);
             noteArea.setLeft(null);
-            setCenter(viewArea());
-            showLevel(false);
-            setRight(cardEditor);
         }
     }
 
     private void closeCardEditor() {
         cardEditor = null;
         noteArea.setLeft(null);
-        setRight(null);
+        workspace.setRight(null);
     }
 
     private void afterEdit() {
@@ -1664,14 +2022,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void onKey(KeyEvent event) {
         if (FIND.match(event)) {
             // Ctrl F: in the note, find in its text; anywhere else, search the cards in the explorer.
-            if (noteEditor != null && getCenter() == noteArea) {
+            if (noteEditor != null && workspace.getCenter() == noteArea) {
                 noteEditor.showFind();
             } else {
-                setExplorerCollapsed(false);
-                searchField.requestFocus();
-                searchField.selectAll();
+                focusExplorerSearch();
             }
             event.consume();
+            return;
+        }
+        if (moduleBar.handleKey(event) || appShortcut(event)) {
             return;
         }
         if (event.getTarget() instanceof TextField || editor == null) {
@@ -1695,6 +2054,31 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             deleteSelected(selectedCards());
             event.consume();
         }
+    }
+
+    private static final KeyCombination NEW_NOTE = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
+    private static final KeyCombination NEW_TRACK = shift(KeyCode.N);
+    private static final KeyCombination GO_TO_FILE = new KeyCodeCombination(KeyCode.SPACE, KeyCombination.SHORTCUT_DOWN);
+    private static final KeyCombination COMMANDS = new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN);
+
+    /** The keys of the start page's shortcuts, which work anywhere in the app. */
+    private boolean appShortcut(KeyEvent event) {
+        Runnable action = null;
+        if (NEW_TRACK.match(event)) {
+            action = this::createTrack;
+        } else if (NEW_NOTE.match(event)) {
+            action = this::newNote;
+        } else if (GO_TO_FILE.match(event)) {
+            action = this::goToFileSearch;
+        } else if (COMMANDS.match(event)) {
+            action = () -> showCommands(workspace);
+        }
+        if (action == null) {
+            return false;
+        }
+        event.consume();
+        action.run();
+        return true;
     }
 
     /** Deletes every selected card and file; each one can be undone with Ctrl Z. */
@@ -1732,7 +2116,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** The cards selected in the view that is showing: several in the graph with Ctrl. */
     private List<String> selectedCards() {
-        if (kanbanTab.isSelected()) {
+        if ("kanban".equals(openView) && activeDoc == null) {
             return kanbanView.selectedCard() == null ? List.of() : List.of(kanbanView.selectedCard());
         }
         return List.copyOf(graphView.selection());
@@ -1764,7 +2148,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** The card selected in the view that is showing. */
     private String selectedCard() {
-        return kanbanTab.isSelected() ? kanbanView.selectedCard() : graphView.selectedCard();
+        return "kanban".equals(openView) ? kanbanView.selectedCard() : graphView.selectedCard();
     }
 
     private void onLayoutSetting(Layout layout) {
@@ -1787,7 +2171,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(KANBAN, new HashMap<>(kanbanChoices));
             settings.put(CALENDAR_HIDDEN, new ArrayList<>(hiddenCalendars));
             settings.put(CALENDAR_MODE, calendarView.mode().name());
-            settings.put(HIDDEN_VIEWS, new ArrayList<>(hiddenViews));
+            settings.put(HIDDEN_MODULES, new ArrayList<>(moduleBar.hidden()));
+            settings.put(BAR_ON_RIGHT, barOnRight);
+            settings.put(PANEL_ON_RIGHT, panelOnRight);
             vault.saveSettings(settings);
         });
     }

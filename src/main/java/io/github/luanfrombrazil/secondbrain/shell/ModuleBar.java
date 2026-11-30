@@ -1,0 +1,245 @@
+package io.github.luanfrombrazil.secondbrain.shell;
+
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import javafx.css.PseudoClass;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
+import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * The bar of modules on the side of the window, as in VS Code and Obsidian (D-84): one icon per
+ * module, the open one marked by a blue line on its edge. A right click opens a menu with a box
+ * per module to show or hide it, where the bar sits and where the side panel goes.
+ */
+public final class ModuleBar extends VBox {
+
+    /** The width of the bar, also what is left of the side when the explorer is collapsed. */
+    public static final double WIDTH = 44;
+    private static final double ICON = 18;
+    private static final Color IDLE = Color.web("#7a7e86");
+    private static final Color ACTIVE = Color.web("#dfe1e5");
+    private static final PseudoClass OPEN = PseudoClass.getPseudoClass("open");
+
+    /** What the app does with the bar: it never decides by itself what a module shows. */
+    public interface Host {
+        /** A click on a module that is shown in the bar. */
+        void open(BarModule module);
+
+        /** The boxes of the right click menu changed; the set holds the ids of hidden modules. */
+        void hiddenChanged(Set<String> hidden);
+
+        /** "Posição da barra": true puts the bar on the right edge of the window. */
+        default void barOnRight(boolean right) {
+        }
+
+        /** "Mover painel lateral": true puts the side panel on the right of the center. */
+        default void panelOnRight(boolean right) {
+        }
+    }
+
+    private final List<BarModule> modules;
+    private final Set<String> hidden = new LinkedHashSet<>();
+    private final Map<String, Button> buttons = new LinkedHashMap<>();
+    private final VBox top = new VBox();
+    private final VBox bottom = new VBox();
+    private final Host host;
+    private String active;
+    private boolean onRight;
+    private boolean panelRight;
+
+    public ModuleBar(List<BarModule> modules, Set<String> hidden, Host host) {
+        this.modules = List.copyOf(modules);
+        this.hidden.addAll(hidden);
+        this.host = host;
+        getStyleClass().add("module-bar");
+        setMinWidth(WIDTH);
+        setPrefWidth(WIDTH);
+        setMaxWidth(WIDTH);
+        Pane space = new Pane();
+        VBox.setVgrow(space, Priority.ALWAYS);
+        // The empty part between the groups also takes the right click.
+        space.setMinHeight(0);
+        getChildren().setAll(top, space, bottom);
+        setOnContextMenuRequested(e -> {
+            menu().show(this, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
+        rebuild();
+    }
+
+    /** Marks the module that is open in the center, or in the side panel; null for none. */
+    public void setActive(String id) {
+        active = id;
+        buttons.forEach((key, button) -> paint(key, button));
+    }
+
+    public String active() {
+        return active;
+    }
+
+    public Set<String> hidden() {
+        return Set.copyOf(hidden);
+    }
+
+    public boolean isShown(String id) {
+        return !hidden.contains(id);
+    }
+
+    /** Shows or hides a module, as its box in the menu does. */
+    public void setHidden(String id, boolean hide) {
+        boolean changed = hide ? hidden.add(id) : hidden.remove(id);
+        if (changed) {
+            rebuild();
+            host.hiddenChanged(hidden());
+        }
+    }
+
+    public void setSides(boolean barRight, boolean panelOnRight) {
+        onRight = barRight;
+        panelRight = panelOnRight;
+        pseudoClassStateChanged(PseudoClass.getPseudoClass("right"), barRight);
+    }
+
+    /** Ctrl Shift and a letter opens the module of that shortcut, if it is shown. */
+    public boolean handleKey(KeyEvent event) {
+        for (BarModule module : modules) {
+            if (module.shortcut() != null && module.shortcut().match(event) && !hidden.contains(module.id())) {
+                host.open(module);
+                event.consume();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** For tests: the ids of the icons on the bar, in order. */
+    public List<String> shownIds() {
+        return modules.stream().filter(m -> !hidden.contains(m.id())).map(BarModule::id).toList();
+    }
+
+    private void rebuild() {
+        top.getChildren().clear();
+        bottom.getChildren().clear();
+        buttons.clear();
+        for (BarModule module : modules) {
+            if (hidden.contains(module.id())) {
+                continue;
+            }
+            Button button = new Button();
+            button.getStyleClass().add("module-button");
+            button.setFocusTraversable(false);
+            String tip = module.shortcut() == null ? module.name()
+                    : module.name() + "  " + shortcutText(module);
+            button.setTooltip(new Tooltip(tip));
+            button.setAccessibleText(module.name());
+            button.setOnAction(e -> host.open(module));
+            paint(module.id(), button);
+            buttons.put(module.id(), button);
+            (module.bottom() ? bottom : top).getChildren().add(button);
+        }
+    }
+
+    private void paint(String id, Button button) {
+        boolean open = id.equals(active);
+        BarModule module = modules.stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow();
+        Region mark = new Region();
+        mark.getStyleClass().add("module-mark");
+        mark.setVisible(open);
+        StackPane graphic = new StackPane(Icons.icon(module.icon(), ICON, open ? ACTIVE : IDLE), mark);
+        StackPane.setAlignment(mark, onRight ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
+        graphic.setMinSize(WIDTH, 40);
+        graphic.setPrefSize(WIDTH, 40);
+        graphic.setMaxSize(WIDTH, 40);
+        button.setGraphic(graphic);
+        button.pseudoClassStateChanged(OPEN, open);
+    }
+
+    private ContextMenu menu() {
+        ContextMenu menu = new ContextMenu();
+        menu.getStyleClass().add("module-menu");
+        for (BarModule module : modules) {
+            if (module.kind() == BarModule.Kind.ACTION || module.bottom()) {
+                continue;
+            }
+            menu.getItems().add(checkItem(module));
+        }
+        menu.getItems().add(new SeparatorMenuItem());
+        Menu side = new Menu("Posição da barra");
+        MenuItem left = new MenuItem("Esquerda");
+        left.setOnAction(e -> host.barOnRight(false));
+        MenuItem right = new MenuItem("Direita");
+        right.setOnAction(e -> host.barOnRight(true));
+        side.getItems().setAll(left, right);
+        MenuItem panel = new MenuItem(panelRight ? "Mover painel lateral para a esquerda"
+                : "Mover painel lateral para a direita");
+        panel.setOnAction(e -> host.panelOnRight(!panelRight));
+        menu.getItems().addAll(side, panel);
+        return menu;
+    }
+
+    /** A row with the check, the name and the shortcut in the monospaced font, as in the screens. */
+    private MenuItem checkItem(BarModule module) {
+        boolean shown = !hidden.contains(module.id());
+        StackPane check = new StackPane();
+        check.setMinWidth(16);
+        check.setPrefWidth(16);
+        if (shown) {
+            check.getChildren().add(Icons.icon("check", 14, ACTIVE));
+        }
+        Label name = new Label(module.name());
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox row = new HBox(10, check, name, space);
+        if (module.shortcut() != null) {
+            Label keys = new Label(shortcutText(module));
+            keys.getStyleClass().add("menu-shortcut");
+            row.getChildren().add(keys);
+        }
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setMinWidth(270);
+        CustomMenuItem item = new CustomMenuItem(row);
+        item.setOnAction(e -> setHidden(module.id(), shown));
+        return item;
+    }
+
+    /** "Ctrl Shift E": the keys with spaces, as written everywhere in the screens. */
+    private static String shortcutText(BarModule module) {
+        return module.shortcut().getDisplayText().replace('+', ' ');
+    }
+
+    /** For tests and for the host: the modules in the order of the bar. */
+    public List<BarModule> modules() {
+        return new ArrayList<>(modules);
+    }
+
+    /** Applies a function to the button of a module, if it is on the bar (for focus rings and tests). */
+    public void withButton(String id, Consumer<Node> action) {
+        Button button = buttons.get(id);
+        if (button != null) {
+            action.accept(button);
+        }
+    }
+}
