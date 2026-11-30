@@ -92,6 +92,14 @@ flowchart LR
         UC24([Escolher livros do card])
     end
 
+    subgraph Estante e leitura
+        UC67([Ver a Estante: grade ou carrossel])
+        UC68([Ler livro ou artigo no leitor])
+        UC69([Marcar trecho do livro])
+        UC70([Ler slides com as miniaturas])
+        UC71([Salvar e sincronizar versões das trilhas])
+    end
+
     subgraph Calendário externo
         UC59([Conectar a conta do Google])
         UC60([Exportar as datas para o Google Calendar])
@@ -127,6 +135,8 @@ flowchart LR
     U --- UC19 & UC20 & UC22 & UC56 & UC57 & UC58
     UC57 -. leva a .-> UC20
     U --- UC23 & UC24
+    U --- UC67 & UC68 & UC69 & UC70 & UC71
+    UC67 --- FS
     U --- UC18 & UC25 & UC26 & UC27 & UC28 & UC29 & UC31 & UC32 & UC33 & UC55 & UC65
     UC41 --- FS
     UC52 --- FS
@@ -282,7 +292,7 @@ classDiagram
     Trilha "1" *-- "*" Elemento : contém
     Trilha "1" *-- "1..*" Visualizacao : ver 2.3
     Trilha "1" *-- "*" Conexao : só dentro da trilha
-    Trilha "1" *-- "0..1" Biblioteca : só a trilha de fora
+    Trilha "*" ..> "1" Biblioteca : todas usam a mesma, fora do acervo
     Elemento <|-- Card
     Card "1" *-- "0..1" Trilha : grafo interno
     Card "1" *-- "1" Nota
@@ -407,8 +417,8 @@ classDiagram
 - **Relacionados** é a propriedade do card que lista elementos ligados a ele sem fazer parte dele. É a versão em lista do que os links mostram no grafo.
 - Cada tipo de arquivo tem **a sua exibição** (Strategy): o PDF é um card comprido com prévia 9:16, a imagem mostra a miniatura, os outros mostram ícone e nome. Um tipo novo é só uma exibição nova.
 - **EPUB** é lido no próprio app. No grafo aparece como o PDF, num card comprido 9:16, mas com a **capa** no lugar da primeira página; expandido mostra autor, capítulos, tamanho e o quanto já foi lido. Ao contrário do PDF, o texto do EPUB **reflui**: não tem página fixa, então o leitor navega por capítulo (sumário) e guarda a **posição de leitura** do usuário, que volta ao abrir de novo. Um livro da biblioteca pode ter um EPUB no lugar do PDF.
-- A **biblioteca** é da trilha de fora. Os cards do grafo interno (em qualquer nível) usam a biblioteca da trilha em que estão inseridos, sem ter uma própria.
-- O **livro** existe uma vez só, na biblioteca da trilha. No grafo aparece como livro avulso (LivroNoGrafo), e nos cards como referência bibliográfica.
+- A **Biblioteca** é uma pasta local só, **fora do acervo e de qualquer repositório git** (D-85): livros, PDFs, EPUBs e arquivos sensíveis moram nela, e as trilhas e os cards só guardam um link para o arquivo. Assim, quem clona uma trilha vê o link sem o arquivo (como um elemento não encontrado), e nenhum livro vai parar num repositório. Ver 2.6.
+- O **livro** existe uma vez só, na Biblioteca. No grafo aparece como livro avulso (LivroNoGrafo), e nos cards como referência bibliográfica.
 - **Tipo e estado são propriedades**, como tarefas ou bibliografia. O valor da propriedade Tipo aponta para um TipoDeCard (nome e ícone), e o da propriedade Estado aponta para uma das opções de estado (nome e cor).
 - O tipo é só um preset: as propriedades são **copiadas** na criação. Por isso TipoDeCard só guarda a lista inicial, e o card fica com as suas.
 - **Estado é uma seleção**: uma propriedade cujo valor é uma das opções de uma lista, cada opção com nome e cor. O usuário cria os estados que quiser, e cada estado pertence a uma das quatro **categorias** (bloqueado, disponível, em andamento, concluído). As indicações automáticas olham a categoria, não o nome, por isso continuam valendo com estados personalizados.
@@ -734,6 +744,12 @@ Acervo/                                ← local do disco com todas as notas
     Estatística.tex
     O Andar do Bêbado.pdf              ← arquivo no espaço da trilha
   Idiomas/                             ← outra trilha
+
+Biblioteca/                            ← fora do acervo e de qualquer repositório (D-85)
+  Cálculo/
+    stewart-calculo-vol1.pdf           ← as trilhas só guardam o link
+  Leituras/
+    godel-escher-bach.epub
 ```
 
 ```mermaid
@@ -819,6 +835,32 @@ Cuidados:
 - **Pasta existente:** ao abrir, o usuário escolhe converter todas as notas em cards de uma vez; se não, o arquivo do card nasce na primeira edição (D-48).
 - **Formato:** YAML, com um campo `version` para migrações (D-53, D-76).
 - **Uma janela por acervo.** Se a nota aberta muda por fora, o app pergunta se recarrega (há configuração para recarregar sempre).
+- **Versões (futuro, D-87):** quando o versionamento chegar, `.secondbrain/` passa a guardar só o acervo geral, e os dados de cada trilha vão para uma pasta `.<nome-da-trilha>/` dentro dele, que é um submódulo git. Não há `.secondbrain/` dentro das trilhas. Ver 2.7.
+
+### 2.6 Biblioteca, Estante e leitor (decidido em 28/11/2026)
+
+**Biblioteca (D-85).** Uma pasta local escolhida nas configurações, fora do acervo. Guarda livros (PDF e EPUB), slides, artigos e qualquer arquivo sensível. O motivo é o versionamento: as trilhas vão virar repositórios git, e livros dentro delas seriam pirataria ao publicar. As notas só guardam o link para o arquivo; quem não tem o arquivo vê o link como elemento não encontrado.
+
+**Estante (módulo da barra).** Mostra a Biblioteca como capas, com dois jeitos de ver (a troca fica no canto da tela):
+- **Grade** (Estante A): capas com a barra de progresso e abinhas coloridas das marcações; chips **Todos**, **Lendo**, **Não iniciados**, **Lidos** e o filtro por trilha; busca por título, autor ou trecho. Clicar num livro abre um painel à direita só com os dados dele: formato, páginas, editora, trilha, progresso, **Continuar leitura**, onde está na Biblioteca e em quantos cards está ligado. O painel não mostra marcações nem notas.
+- **Carrossel** (Estante B): uma fileira de capas por trilha.
+- **Tipos de documento** (decidido em 29/11/2026): chips **Tudo**, **Livros**, **Slides** e **Artigos**. Em Tudo, uma prateleira por tipo. Slides aparecem como miniaturas 16:9; artigos, pela primeira página. O painel de um artigo mostra o resumo, **Copiar citação** (BibTeX) e o DOI.
+
+**Leitor de livros (D-86).** Substitui o Kindle e o Google Play Books no computador. Abre como uma aba de documento.
+- **Modo teatro:** só o texto, numa coluna como um ebook; a interface em volta (barra de módulos, abas, explorador) fica quase preta. Os controles só aparecem ao clicar no meio da página: barra de cima (voltar, sumário, buscar, notas, marcador, Aa, modo teatro), barra de progresso com os capítulos e as setas de página.
+- **Gavetas:** sumário, marcações e notas, e busca no livro.
+- **Painel Aa:** tema (claro, sépia, escuro), estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura.
+- **Modos:** página única, página dupla (como folhas de papel com sombra e número, ou só o texto) e rolagem infinita, um texto contínuo em que os capítulos seguem um após o outro.
+- **Estilos da página:** **LaTeX padrão** (o padrão: Latin Modern embutido, justificado com hifenização, recuo de parágrafo sem espaço entre parágrafos, seções numeradas, número de página centralizado), **Clássico** (EB Garamond, com capitular), **Ebook moderno** (Literata) e **Livro didático** (Source Serif com títulos em Inter).
+- **Marcações** são um sublinhado na cor da nota (D-82); o comentário de uma marcação é uma nota com fita.
+- **Artigos** abrem no mesmo leitor dos livros. Não há extração de referências nem janela de citação (decidido em 29/11/2026).
+- A página dupla existe aqui; a D-77 (sem página dupla) vale só para o papel da nota aberto a partir do grafo.
+
+**Leitor de slides** (decidido em 29/11/2026). Não é modo apresentação nem modo teatro: a vista normal mostra sempre a fileira de miniaturas e os controles. O painel da Estante tem **Continuar do slide N**.
+
+### 2.7 Versões (futuro, D-87)
+
+O acervo é um repositório git, e cada trilha é um repositório independente ligado a ele como submódulo; a Biblioteca fica fora. O módulo **Versões** mostra no centro uma linha por trilha, com **Acervo geral** na primeira, em palavras simples e sem termos de git: "5 cards alterados" com **Salvar versão**, "3 novidades" com **Baixar**, "Só neste computador" com **Publicar**, ou **Sincronizado**. No topo, **Sincronizar tudo** e **Trilha de um link**. Em aberto: um card agregador (como uma disciplina) ter o seu próprio submódulo.
 
 ---
 
@@ -1056,7 +1098,7 @@ Regras que valem para todas as linhas:
 | **Soltar um arquivo de fora no espaço** | Pergunta: **mover** para a pasta, ou **deixar onde está** e guardar só o caminho. | O arquivo entra na pasta da trilha, ou na do grafo interno aberto. Nos dois casos aparece como se estivesse na pasta (2.4). |
 | **Nota fantasma: Criar card** (botão tracejado) | Cria um card no grafo interno, com uma nota própria para aprofundar a divisão. | Se o card ainda não tem pasta, ela é criada e ele ganha grafo interno. A divisão continua na nota principal. |
 | **Nota fantasma: ×** | Recusa a sugestão. | A recusa fica no arquivo do card, para a fantasma não voltar; se a divisão mudar de nome, ela volta (proposta). |
-| **Clicar num EPUB** | Abre o leitor do jeito da nota: espia na borda direita e a aba **<** abre ao lado. | O texto reflui na largura do painel. Sumário para pular de capítulo; abre na última posição de leitura. Não tem clique duplo para editor (o EPUB não é uma nota). |
+| **Clicar num EPUB** | Abre o livro do jeito da nota: espia na borda direita e a aba **<** abre ao lado. Para ler de verdade, **Continuar leitura** abre o leitor (2.6) numa aba (proposta). | O texto reflui na largura do painel. Sumário para pular de capítulo; abre na última posição de leitura. Não tem clique duplo para editor (o EPUB não é uma nota). |
 | **Elemento não encontrado** | O arquivo cujo caminho quebrou aparece como "não encontrado". | Nunca é apagado sozinho; o usuário pode apontar o caminho novo ou tirar o elemento (proposta). |
 
 ### 5.4 Compor documento
@@ -1113,7 +1155,7 @@ Regras que valem para todas as linhas:
 | **Tipo, Estado e seleções** (Semestre...) | Cada chip abre as opções. | Trocar o tipo muda só nome e ícone. O estado escolhido vale até uma dependência mudar (seção 3). |
 | **Tarefas** | Alça reordena, a caixa marca, o texto edita no lugar, × remove, **+ Adicionar tarefa**. | Marcar ou desmarcar recalcula o progresso, que pode mudar o estado (seção 3). A ordem das tarefas é do card. |
 | **Datas** | Cada data tem nome, dia e hora opcional; **Adicionar data**. | Seção 2.3. |
-| **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na biblioteca da trilha de fora e depois no card. |
+| **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na Biblioteca (2.6) e depois no card. |
 | **Vídeos** | Colar o link do YouTube traz miniatura, título e duração. | |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **+ de Propriedades** | Abre a lista do que dá para adicionar: tipo, estado, tarefas, data, seleção, texto e barra de progresso. Só aparece o que o card ainda não tem (datas podem repetir). | Vale só para esse card. Um card novo nasce só com o estado; tipo, tarefas e datas entram por aqui (decidido em 19/11/2026). Cada seção some quando a propriedade sai: a lixeira tira as tarefas, e a primeira opção de um chip tira o tipo, o estado ou a seleção. |
@@ -1134,7 +1176,7 @@ Regras que valem para todas as linhas:
 | **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
 | **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
 | **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |
-| **Biblioteca da trilha** | Busca e adiciona livros (na biblioteca e online). | Uma biblioteca só, na trilha de fora; os grafos internos usam a mesma. |
+| **Buscar livro** | Busca e adiciona livros (na Biblioteca e online). | Uma Biblioteca só, fora do acervo, para todas as trilhas e grafos internos (D-85). |
 
 ### 5.10 Configurações
 
@@ -1147,6 +1189,8 @@ Regras que valem para todas as linhas:
 | **Visualização padrão** | Trilha nova abre em grafo, kanban, lista ou calendário; disposição, fundo, mostrar links, mostrar conexões e concluídos (normais, apagados, ocultos). | Cada trilha pode mudar depois. |
 | **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
+| **Módulos** | Uma caixa por módulo da barra, como no clique direito (D-84). | |
+| **Biblioteca** | A pasta da Biblioteca, fora do acervo (D-85). | Mudar a pasta não move os arquivos; os links passam a apontar para a pasta nova. |
 | **Aparência** | Só o tema escuro por enquanto. | |
 | **Atalhos** | Todos editáveis: clicar numa tecla grava a combinação nova. | Conflitos aparecem marcados. |
 
@@ -1163,6 +1207,36 @@ Uma visualização como o kanban, só com os cards que têm a propriedade **Flas
 | **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
 | **Clique duplo num cartão** | Abre o editor do card, na seção Flashcard. | |
 | **Estudar um card** | O menu do cartão estuda só os itens dele. | |
+
+### 5.12 Estante (decidido em 28/11/2026)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Grade ou Carrossel** | Troca entre as capas em grade e uma fileira por trilha. | Fica guardado (proposta). |
+| **Chips Todos, Lendo, Não iniciados, Lidos** e **Todas as trilhas** | Filtram as capas. | Só desenho. |
+| **Chips Tudo, Livros, Slides, Artigos** | Escolhem o tipo de documento; Tudo mostra uma prateleira por tipo. | Decidido em 29/11/2026. |
+| **Clicar numa capa** | Abre o painel à direita com os dados do livro, o progresso e **Continuar leitura**. | Sem marcações nem notas no painel (D-85). |
+| **Continuar leitura** (ou clique duplo na capa) | Abre o leitor numa aba, na última posição. | Slides abrem no leitor de slides; artigos, no leitor de livros. |
+
+### 5.13 Leitor (decidido em 28/11/2026)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Clicar no meio da página** | Mostra ou esconde os controles. | Modo teatro (D-86). |
+| **Setas, ← → ou roda do mouse** | Passa a página (ou rola, na rolagem infinita). | A posição de leitura é guardada sozinha. |
+| **Barra de progresso** | Mostra a página, o capítulo e quanto falta para o fim dele; arrastar pula. | |
+| **Sumário, Buscar, Marcações** | Abrem as gavetas. | |
+| **Selecionar um trecho** | Marca com a cor da nota e permite escrever um comentário. | A marcação é uma nota com fita (D-82). |
+| **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O estilo padrão é o LaTeX padrão. |
+
+### 5.14 Versões (futuro, D-87)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Salvar versão** | Guarda as mudanças daquela trilha. | Uma linha por trilha, sem termos de git (2.7). |
+| **Baixar** e **Publicar** | Trazem as novidades ou mandam a trilha que só existe neste computador. | A Biblioteca nunca vai junto (D-85). |
+| **Sincronizar tudo** | Faz as duas coisas em todas as trilhas. | |
+| **Trilha de um link** | Clona uma trilha de outra pessoa como submódulo. | Os livros dela aparecem como links sem arquivo. |
 
 ---
 
