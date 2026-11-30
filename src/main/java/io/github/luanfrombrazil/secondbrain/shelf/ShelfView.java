@@ -224,9 +224,7 @@ public final class ShelfView extends BorderPane {
 
     private void refresh() {
         if (!hasFolder || books.isEmpty()) {
-            showEmpty("Nenhum livro ainda. Os PDFs, EPUBs, slides e artigos do acervo ficam na pasta da Biblioteca, "
-                    + "dentro de .secondbrain; slides vão na subpasta Slides e artigos na subpasta Artigos.",
-                    "Abrir a pasta da Biblioteca");
+            showEmpty("Nenhum livro ainda.", "Abrir a Biblioteca");
             return;
         }
         body.getChildren().getFirst().setVisible(true);
@@ -239,7 +237,7 @@ public final class ShelfView extends BorderPane {
                 : shown.size() + " " + (shown.size() == 1 ? kind.one : kind.many));
         content.getChildren().clear();
         if (shown.isEmpty()) {
-            Label none = new Label("Nada encontrado com esses filtros.");
+            Label none = new Label("Nada encontrado.");
             none.getStyleClass().add("home-empty");
             content.getChildren().add(none);
         } else if (carousel) {

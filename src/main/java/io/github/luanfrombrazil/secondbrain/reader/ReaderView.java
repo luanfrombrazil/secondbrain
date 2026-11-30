@@ -259,7 +259,7 @@ public final class ReaderView extends StackPane {
         Button find = iconButton("search", "Buscar no livro");
         find.setOnAction(e -> openDrawer(findDrawer()));
         aaButton.getStyleClass().add("reader-aa-button");
-        aaButton.setTooltip(new Tooltip("Tema, estilo da página, fonte e leitura"));
+        aaButton.setTooltip(new Tooltip("Aparência"));
         aaButton.setOnAction(e -> {
             if (aaButton.isSelected()) {
                 fillAa();
@@ -386,7 +386,7 @@ public final class ReaderView extends StackPane {
         heading.getStyleClass().add("reader-drawer-title");
         ListView<Pages.Place> list = placeList(pages.contents());
         if (pages.contents().isEmpty()) {
-            list.setPlaceholder(new Label("Este documento não tem sumário."));
+            list.setPlaceholder(new Label("Sem sumário."));
         }
         VBox box = new VBox(10, heading, list);
         VBox.setVgrow(list, Priority.ALWAYS);

@@ -644,7 +644,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         Label where = new Label();
         where.setWrapText(true);
         Runnable refresh = () -> where.setText(externalLibrary == null
-                ? "Pasta do acervo (.secondbrain/library), fora do git" : externalLibrary.toString());
+                ? "Pasta do acervo" : externalLibrary.toString());
         refresh.run();
         Button choose = new Button("Usar uma pasta externa…");
         choose.setOnAction(e -> {

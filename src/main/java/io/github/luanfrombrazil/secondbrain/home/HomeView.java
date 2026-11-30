@@ -98,11 +98,11 @@ public final class HomeView extends ScrollPane {
 
     public void show(List<Recent> recent, List<Upcoming> upcoming, List<Reading> reading) {
         columns.getChildren().setAll(
-                column("clock", "Recentes", recent.stream().map(this::recentItem).toList(), "Nenhum card mudou ainda."),
+                column("clock", "Recentes", recent.stream().map(this::recentItem).toList(), "Nada recente."),
                 column("calendar", "Próximos", upcoming.stream().map(this::upcomingItem).toList(),
-                        "Nenhuma data nos próximos dias."),
+                        "Nada nos próximos dias."),
                 column("book", "Continuar lendo", reading.stream().map(this::readingItem).toList(),
-                        "Nenhum livro aberto ainda."));
+                        "Nenhum livro aberto."));
     }
 
     private Node shortcut(String icon, String name, String keys, Runnable action) {

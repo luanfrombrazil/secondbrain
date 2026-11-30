@@ -45,7 +45,7 @@ final class EpubPages implements Pages {
 
     EpubPages(List<EpubBook.Chapter> chapters) {
         this.chapters = chapters.isEmpty() ? List.of(new EpubBook.Chapter("Vazio",
-                List.of(new EpubBook.Block(0, "Este livro não tem texto que o leitor consiga mostrar.")))) : chapters;
+                List.of(new EpubBook.Block(0, "Sem texto.")))) : chapters;
         spread.setAlignment(Pos.CENTER);
         spread.getChildren().setAll(left);
         scroll.setFitToWidth(true);

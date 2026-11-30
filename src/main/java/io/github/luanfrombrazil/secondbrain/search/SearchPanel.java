@@ -47,7 +47,7 @@ public final class SearchPanel extends VBox {
         header.setAlignment(Pos.CENTER_LEFT);
         header.setMinHeight(28);
 
-        field.setPromptText("Buscar em todas as trilhas");
+        field.setPromptText("Buscar");
         field.getStyleClass().add("search-field");
         Node icon = Icons.icon("search", 14);
         StackPane search = new StackPane(field, icon);
