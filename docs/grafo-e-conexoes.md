@@ -40,7 +40,7 @@ O espaço da disposição por dependência é dividido em **colunas invisíveis*
 
 - **Arrastar escolhe a coluna.** O usuário arrasta o card na horizontal e, ao soltar, ele encaixa na coluna onde está a maior parte dele. Durante o arraste o card já acompanha a coluna mais próxima, levantado com sombra. Arrastar na vertical não faz nada: a altura vem do layout, com as mesmas regras de setas de sempre.
 - **Um card fica entre os pré-requisitos e os dependentes.** Só pode ficar à direita de todos os seus pré-requisitos e à esquerda de todos os seus dependentes. Soltar fora desse intervalo não vale: o card volta para onde estava e nada mais se mexe. Para levá-lo mais longe, o usuário primeiro move a cadeia (por exemplo, leva os pré-requisitos de Cálculo I para colunas anteriores e só depois move Cálculo I).
-- **Pré-requisito novo vai uma coluna antes.** Quando um card vira pré-requisito de outro, ele se posiciona na coluna logo antes do dependente, mesmo que seja uma coluna à esquerda de tudo ("coluna -1"). O dependente é a referência e não se mexe.
+- **Pré-requisito novo vai uma coluna antes.** Quando um card vira pré-requisito de outro, ele se posiciona na coluna logo antes do dependente, mesmo que seja uma coluna à esquerda de tudo ("coluna -1"). O dependente é a referência e não se mexe; a cadeia do pré-requisito anda junto para a esquerda.
 - **Card sem pré-requisito e sem dependente** pode ficar em qualquer coluna, por exemplo Estatística ao lado de Cálculo II.
 - Card que nunca foi arrastado fica na coluna mínima pela cadeia, como antes.
 

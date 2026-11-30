@@ -100,7 +100,7 @@ A solução para editar as informações da nota que não são texto.
 - **Abre no lugar do card**, sobre o grafo escurecido, com um clique duplo num card existente ou ao criar um card novo. **Pronto** ou Esc fecha.
 - **Conteúdo do painel:**
   - nome editável;
-  - chips do tipo, do estado e das seleções, só os que o card tem;
+  - chips do tipo, do estado e das seleções, só os que o card tem, com o chip de forma ao lado do tipo e, no card de nota, a paleta de cor (D-82);
   - as propriedades do card e um único **+** ao lado de "Propriedades", que escolhe o que adicionar: tipo, estado, tarefas, data, seleção, texto ou barra de progresso. Um card novo nasce só com o estado: tipo, tarefas e datas vêm quando o usuário quiser (decidido em 19/11/2026). O **título do card** pode ser curto (Cálculo II), e o nome completo, se houver, fica numa propriedade de texto;
   - **datas**, cada uma com nome, dia e hora opcional, e "+ Adicionar data";
   - **tarefas**, com alça para reordenar, caixa para marcar, edição no lugar, remover e "+ Adicionar tarefa";
@@ -114,4 +114,4 @@ A solução para editar as informações da nota que não são texto.
 
 ## Bibliografia
 
-Cada trilha tem uma **biblioteca única**: um livro usado em vários cards existe uma vez só. Cada card escolhe da biblioteca os seus livros, marcando-os como principais ou complementares.
+Há uma **Biblioteca** só, uma pasta local fora do acervo e de qualquer repositório git (D-85): um livro usado em vários cards existe uma vez só, e as notas guardam só o link para ele. Cada card escolhe da biblioteca os seus livros, marcando-os como principais ou complementares.

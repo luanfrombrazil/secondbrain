@@ -124,7 +124,7 @@ Comparação com o README e os documentos de `docs/`. **Falta** é o que não ap
 | ==🟡Anotar e grifar PDF e EPUB==            | Zotero, PDF++, Heptabase, Capacities, RemNote | **Ideia** (grifos que viram links). O app lê PDF e EPUB, mas não anota.                  |
 | Integração com Zotero / importar `.bib`     | Zotero Integration, Obsidian                  | **Parcial.** Há biblioteca por trilha e busca por ISBN ou DOI, sem ligação com o Zotero. |
 | ==🟡Grifos do Kindle e de apps de leitura== | Readwise                                      | **Falta.**                                                                               |
-| Busca dentro dos PDFs e da bibliografia     | Omnisearch, Heptabase                         | **Ideia.** A troca rápida já busca em cards, arquivos e trechos das notas.               |
+| Busca dentro dos PDFs e da bibliografia     | Omnisearch, Heptabase                         | **Ideia.** O runner (Ctrl Espaço) já busca em cards, arquivos e trechos das notas.               |
 | Repetição espaçada e flashcards             | RemNote, Obsidian, Logseq + Anki              | **Ideia.** Também aparece como uma das formas de medir progresso.                        |
 
 ### Tarefas e tempo

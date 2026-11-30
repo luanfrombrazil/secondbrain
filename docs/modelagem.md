@@ -11,7 +11,7 @@
 | **Visualizações e filtros** | 2.3 | Separa os dados (trilha, cards, propriedades) da forma de ver (grafo, kanban, lista, calendário). É o que deixa o app ganhar visualizações novas sem mexer no modelo. |
 | **Diagrama de estados do card** | 3 | Mostra quando o app atualiza o estado sozinho (dependências concluídas, 100%) e deixa claro que o usuário sempre pode trocar. |
 | **Diagramas de sequência** | 4 | Fluxos com mais de uma parte trabalhando: compilar a nota em segundo plano, compor um documento a partir de vários cards, link automático pela referência e arrastar um card para o calendário. Outros entram aqui quando forem precisos. |
-| **Funcionalidades das telas** | 5 | Cada interação das telas do Figma (Telas v2) e o que ela faz nos dados. É o que garante que nenhuma tela tem um comportamento sem especificação. |
+| **Funcionalidades das telas** | 5 | Cada interação das telas do Figma (página Telas) e o que ela faz nos dados. É o que garante que nenhuma tela tem um comportamento sem especificação. |
 | **Sincronização com o Google Calendar** | 6 | Regras de ida e volta das datas, conflitos e as notas fantasmas que os eventos geram. |
 
 **Fora do escopo** (decidido em 07/11/2026): diagrama de classes de projeto (o código), ER físico e diagramas de componentes, implantação e atividades.
@@ -36,8 +36,9 @@ flowchart LR
         UC2([Navegar pelo explorador])
         UC42([Recolher o explorador])
         UC3([Abrir trilha no espaço infinito])
-        UC43([Abrir qualquer coisa pela troca rápida])
+        UC43([Rodar comandos e abrir qualquer coisa pelo runner])
         UC44([Rodar uma ação pela paleta de comandos])
+        UC66([Mostrar ou ocultar módulos da barra])
     end
 
     subgraph Visualizações
@@ -45,7 +46,7 @@ flowchart LR
         UC6([Criar conexão de dependência])
         UC7([Criar link])
         UC53([Soltar um elemento num card: link manual])
-        UC8([Escolher visualização: grafo, kanban, lista...])
+        UC8([Abrir um módulo: grafo, kanban, lista...])
         UC34([Escolher disposição do grafo])
         UC9([Dar zoom semântico])
         UC10([Escolher fundo])
@@ -55,7 +56,6 @@ flowchart LR
         UC40([Salvar visualização com os filtros])
         UC35([Arrastar card entre colunas do kanban])
         UC36([Arrastar card ou data para um dia do calendário])
-        UC45([Criar visualização numa aba nova])
         UC46([Agrupar o kanban por uma seleção])
         UC47([Escolher as colunas da lista])
         UC48([Ver o calendário em mês ou semana])
@@ -92,6 +92,14 @@ flowchart LR
         UC24([Escolher livros do card])
     end
 
+    subgraph Estante e leitura
+        UC67([Ver a Estante: grade ou carrossel])
+        UC68([Ler livro ou artigo no leitor])
+        UC69([Marcar trecho do livro])
+        UC70([Ler slides com as miniaturas])
+        UC71([Salvar e sincronizar versões das trilhas])
+    end
+
     subgraph Calendário externo
         UC59([Conectar a conta do Google])
         UC60([Exportar as datas para o Google Calendar])
@@ -113,9 +121,9 @@ flowchart LR
         UC55([Religar propriedades órfãs])
     end
 
-    U --- UC64 & UC41 & UC1 & UC2 & UC42 & UC3 & UC43 & UC44
+    U --- UC64 & UC41 & UC1 & UC2 & UC42 & UC3 & UC43 & UC44 & UC66
     U --- UC4 & UC6 & UC7 & UC8 & UC34 & UC9 & UC10 & UC11 & UC39 & UC40 & UC35 & UC36
-    U --- UC63 & UC45 & UC46 & UC47 & UC48 & UC49 & UC50 & UC51
+    U --- UC63 & UC46 & UC47 & UC48 & UC49 & UC50 & UC51
     UC35 -. muda o valor da propriedade .-> UC13
     UC36 -. atribui uma data .-> UC14
     UC11 -. inclui .-> UC39
@@ -127,6 +135,8 @@ flowchart LR
     U --- UC19 & UC20 & UC22 & UC56 & UC57 & UC58
     UC57 -. leva a .-> UC20
     U --- UC23 & UC24
+    U --- UC67 & UC68 & UC69 & UC70 & UC71
+    UC67 --- FS
     U --- UC18 & UC25 & UC26 & UC27 & UC28 & UC29 & UC31 & UC32 & UC33 & UC55 & UC65
     UC41 --- FS
     UC52 --- FS
@@ -157,10 +167,11 @@ flowchart LR
 | **Formato padrão da nota** | `.md` ou `.tex` para os cards novos. Cada card pode mudar. | Proposta, a partir de "à sua escolha" no README |
 | **Autor padrão** | O nome que vai no `\author` das notas LaTeX. | `latex.md` |
 | **Compilador LaTeX** | Usa o Tectonic embutido ou o TeX instalado na máquina. | Conversa de 07/11 |
-| **Visualização padrão** | Com que visualização uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
+| **Módulos** | Quais módulos aparecem na barra da esquerda (D-84). É o mesmo que o clique direito na barra. | Figma, Barra de módulos |
+| **Visualização padrão** | Com que módulo uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
 | **Ajustes do grafo** | Mexe nas folgas, na física da disposição por forças e nos limites do zoom semântico, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
 | **Tema** | Escuro por enquanto. Outros temas ficam para o futuro. | Proposta |
-| **Atalhos** | Ctrl F (troca rápida), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
+| **Atalhos** | Ctrl Espaço (runner), Ctrl F (busca na trilha), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
 
 ---
 
@@ -281,7 +292,7 @@ classDiagram
     Trilha "1" *-- "*" Elemento : contém
     Trilha "1" *-- "1..*" Visualizacao : ver 2.3
     Trilha "1" *-- "*" Conexao : só dentro da trilha
-    Trilha "1" *-- "0..1" Biblioteca : só a trilha de fora
+    Trilha "*" ..> "1" Biblioteca : todas usam a mesma, fora do acervo
     Elemento <|-- Card
     Card "1" *-- "0..1" Trilha : grafo interno
     Card "1" *-- "1" Nota
@@ -406,14 +417,14 @@ classDiagram
 - **Relacionados** é a propriedade do card que lista elementos ligados a ele sem fazer parte dele. É a versão em lista do que os links mostram no grafo.
 - Cada tipo de arquivo tem **a sua exibição** (Strategy): o PDF é um card comprido com prévia 9:16, a imagem mostra a miniatura, os outros mostram ícone e nome. Um tipo novo é só uma exibição nova.
 - **EPUB** é lido no próprio app. No grafo aparece como o PDF, num card comprido 9:16, mas com a **capa** no lugar da primeira página; expandido mostra autor, capítulos, tamanho e o quanto já foi lido. Ao contrário do PDF, o texto do EPUB **reflui**: não tem página fixa, então o leitor navega por capítulo (sumário) e guarda a **posição de leitura** do usuário, que volta ao abrir de novo. Um livro da biblioteca pode ter um EPUB no lugar do PDF.
-- A **biblioteca** é da trilha de fora. Os cards do grafo interno (em qualquer nível) usam a biblioteca da trilha em que estão inseridos, sem ter uma própria.
-- O **livro** existe uma vez só, na biblioteca da trilha. No grafo aparece como livro avulso (LivroNoGrafo), e nos cards como referência bibliográfica.
+- A **Biblioteca** é uma pasta local só, **fora do acervo e de qualquer repositório git** (D-85): livros, PDFs, EPUBs e arquivos sensíveis moram nela, e as trilhas e os cards só guardam um link para o arquivo. Assim, quem clona uma trilha vê o link sem o arquivo (como um elemento não encontrado), e nenhum livro vai parar num repositório. Ver 2.6.
+- O **livro** existe uma vez só, na Biblioteca. No grafo aparece como livro avulso (LivroNoGrafo), e nos cards como referência bibliográfica.
 - **Tipo e estado são propriedades**, como tarefas ou bibliografia. O valor da propriedade Tipo aponta para um TipoDeCard (nome e ícone), e o da propriedade Estado aponta para uma das opções de estado (nome e cor).
 - O tipo é só um preset: as propriedades são **copiadas** na criação. Por isso TipoDeCard só guarda a lista inicial, e o card fica com as suas.
 - **Estado é uma seleção**: uma propriedade cujo valor é uma das opções de uma lista, cada opção com nome e cor. O usuário cria os estados que quiser, e cada estado pertence a uma das quatro **categorias** (bloqueado, disponível, em andamento, concluído). As indicações automáticas olham a categoria, não o nome, por isso continuam valendo com estados personalizados.
 - O usuário pode criar **outras seleções** além do estado (prioridade, semestre, área...). Qualquer seleção pode virar as colunas de um kanban.
-- O usuário **não move cards no grafo**: a posição é calculada pelo algoritmo de disposição. No kanban, arrastar um card de coluna muda o valor da propriedade, e não uma posição.
-- **Card solto fica onde foi criado** (decidido em 07/11/2026). Criar um card num ponto do espaço é a única vez em que o usuário escolhe uma posição: o card fica **fixo** ali enquanto não tiver nenhuma conexão (dependência). Enquanto está fixo, ele **repele** os cards em volta, que se afastam numa animação que parece magnética, para não ficar nada por baixo dele. Quando ganha a primeira conexão com outro card, perde a posição fixa e passa a ser arrumado pela disposição junto com os outros. Link não solta o card; só conexão. A posição fixa fica no arquivo do card, em `.secondbrain/cards/<id>`, e é apagada quando a conexão chega. Se depois o card perder todas as conexões, ele continua onde a disposição o deixou e não volta a ficar fixo (proposta).
+- O usuário **quase não move cards no grafo**: a posição é calculada pelo algoritmo de disposição. As exceções são o card solto (abaixo) e, na disposição por dependência, a **coluna** do card, que o usuário escolhe arrastando-o na horizontal (colunas de encaixe, D-83, em `grafo-e-conexoes.md`); a altura continua calculada. No kanban, arrastar um card de coluna muda o valor da propriedade, e não uma posição.
+- **Card solto fica onde foi criado** (decidido em 07/11/2026). Criar um card num ponto do espaço é a única vez em que o usuário escolhe uma posição: o card fica **fixo** ali enquanto não tiver nenhuma conexão (dependência). Enquanto está fixo, ele **repele** os cards em volta, que se afastam numa animação que parece magnética, para não ficar nada por baixo dele. Quando ganha a primeira conexão com outro card, perde a posição fixa e passa a ser arrumado pela disposição junto com os outros. Link não solta o card; só conexão. A posição fixa fica no arquivo do card, em `.secondbrain/cards/<id>`, e é apagada quando a conexão chega. Se depois o card perder todas as conexões, ele continua onde a disposição o deixou e não volta a ficar fixo (proposta). Na disposição por dependência o card solto também pode ser **arrastado para uma coluna** (D-83): ao soltar, ele perde a posição fixa, guarda a coluna e passa a ser arrumado nela; desfazer devolve o card ao ponto onde estava. Arquivos colocados no espaço não têm coluna.
 - **Pasta = grafo interno.** Uma nota pode ter, ao lado, uma pasta com o mesmo nome. Essa pasta é o grafo interno do card: guarda as notas internas e os arquivos ligados a elas. Card sem pasta não tem grafo interno (e não mostra o botão maximizar). Ver a seção 2.4.
 - **Pasta comum só aproxima** (decidido em 08/11/2026, substitui o agrupamento de 07/11). Uma pasta da trilha que não tem nota de mesmo nome (Fundamentos, Matemática) não é card nem grafo interno e **não aparece no grafo**: não há contorno, área nem botão de agrupar. O único efeito dela é a **atração da pasta** na disposição por forças, que puxa os cards da mesma pasta para perto uns dos outros. Nas disposições por dependência e radial, ela não muda a ordem nem a posição dos cards. Ela continua visível no explorador.
 - **Peso vem das propriedades.** Quanto mais propriedades um card tem, mais forte ele é no grafo. Uma **nota pontual** não é um tipo à parte: é um card sem propriedade especial, só texto ou uma anotação. Por ter peso baixo, some nas visões afastadas (macro) e só aparece no zoom próximo, perto do card ligado a ela que está em foco. Se ela está ligada a vários cards, aparece junto de cada um quando o zoom foca nele. A posição dela não é fixa no grafo: é relativa ao card em foco.
@@ -733,6 +744,12 @@ Acervo/                                ← local do disco com todas as notas
     Estatística.tex
     O Andar do Bêbado.pdf              ← arquivo no espaço da trilha
   Idiomas/                             ← outra trilha
+
+Biblioteca/                            ← fora do acervo e de qualquer repositório (D-85)
+  Cálculo/
+    stewart-calculo-vol1.pdf           ← as trilhas só guardam o link
+  Leituras/
+    godel-escher-bach.epub
 ```
 
 ```mermaid
@@ -803,7 +820,8 @@ O arquivo de um card (`cards/<id>.yaml`) guarda:
 - o **título** (`title`) e o **caminho da nota** dentro do acervo (`note`, por exemplo `Engenharia de Computação/calculo-ii.tex`);
 - o **tipo** (`type`) e as **propriedades** (`properties`, cada uma com o seu `kind`): estado, tarefas, progresso, textos, datas, bibliografia, vídeos, relacionados e as que o usuário criar;
 - as **conexões** de que ele depende (`dependencies`: a conexão fica no arquivo do **dependente**) e os **links manuais** que saem dele (`links`);
-- a **posição fixa** do card solto (`fixed`), enquanto ele não tem conexão;
+- a **posição fixa** do card solto (`fixed`), enquanto ele não tem conexão nem coluna;
+- a **coluna** escolhida na disposição por dependência (`column`, D-83), só quando o usuário arrastou o card;
 - o **estado anterior** ao último bloqueio automático, para restaurar depois (D-41).
 
 Por quê:
@@ -817,6 +835,32 @@ Cuidados:
 - **Pasta existente:** ao abrir, o usuário escolhe converter todas as notas em cards de uma vez; se não, o arquivo do card nasce na primeira edição (D-48).
 - **Formato:** YAML, com um campo `version` para migrações (D-53, D-76).
 - **Uma janela por acervo.** Se a nota aberta muda por fora, o app pergunta se recarrega (há configuração para recarregar sempre).
+- **Versões (futuro, D-87):** quando o versionamento chegar, `.secondbrain/` passa a guardar só o acervo geral, e os dados de cada trilha vão para uma pasta `.<nome-da-trilha>/` dentro dele, que é um submódulo git. Não há `.secondbrain/` dentro das trilhas. Ver 2.7.
+
+### 2.6 Biblioteca, Estante e leitor (decidido em 28/11/2026)
+
+**Biblioteca (D-85).** Uma pasta local escolhida nas configurações, fora do acervo. Guarda livros (PDF e EPUB), slides, artigos e qualquer arquivo sensível. O motivo é o versionamento: as trilhas vão virar repositórios git, e livros dentro delas seriam pirataria ao publicar. As notas só guardam o link para o arquivo; quem não tem o arquivo vê o link como elemento não encontrado.
+
+**Estante (módulo da barra).** Mostra a Biblioteca como capas, com dois jeitos de ver (a troca fica no canto da tela):
+- **Grade** (Estante A): capas com a barra de progresso e abinhas coloridas das marcações; chips **Todos**, **Lendo**, **Não iniciados**, **Lidos** e o filtro por trilha; busca por título, autor ou trecho. Clicar num livro abre um painel à direita só com os dados dele: formato, páginas, editora, trilha, progresso, **Continuar leitura**, onde está na Biblioteca e em quantos cards está ligado. O painel não mostra marcações nem notas.
+- **Carrossel** (Estante B): uma fileira de capas por trilha.
+- **Tipos de documento** (decidido em 29/11/2026): chips **Tudo**, **Livros**, **Slides** e **Artigos**. Em Tudo, uma prateleira por tipo. Slides aparecem como miniaturas 16:9; artigos, pela primeira página. O painel de um artigo mostra o resumo, **Copiar citação** (BibTeX) e o DOI.
+
+**Leitor de livros (D-86).** Substitui o Kindle e o Google Play Books no computador. Abre como uma aba de documento.
+- **Modo teatro:** só o texto, numa coluna como um ebook; a interface em volta (barra de módulos, abas, explorador) fica quase preta. Os controles só aparecem ao clicar no meio da página: barra de cima (voltar, sumário, buscar, notas, marcador, Aa, modo teatro), barra de progresso com os capítulos e as setas de página.
+- **Gavetas:** sumário, marcações e notas, e busca no livro.
+- **Painel Aa:** tema (claro, sépia, escuro), estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura.
+- **Modos:** página única, página dupla (como folhas de papel com sombra e número, ou só o texto) e rolagem infinita, um texto contínuo em que os capítulos seguem um após o outro.
+- **Estilos da página:** **LaTeX padrão** (o padrão: Latin Modern embutido, justificado com hifenização, recuo de parágrafo sem espaço entre parágrafos, seções numeradas, número de página centralizado), **Clássico** (EB Garamond, com capitular), **Ebook moderno** (Literata) e **Livro didático** (Source Serif com títulos em Inter).
+- **Marcações** são um sublinhado na cor da nota (D-82); o comentário de uma marcação é uma nota com fita.
+- **Artigos** abrem no mesmo leitor dos livros. Não há extração de referências nem janela de citação (decidido em 29/11/2026).
+- A página dupla existe aqui; a D-77 (sem página dupla) vale só para o papel da nota aberto a partir do grafo.
+
+**Leitor de slides** (decidido em 29/11/2026). Não é modo apresentação nem modo teatro: a vista normal mostra sempre a fileira de miniaturas e os controles. O painel da Estante tem **Continuar do slide N**.
+
+### 2.7 Versões (futuro, D-87)
+
+O acervo é um repositório git, e cada trilha é um repositório independente ligado a ele como submódulo; a Biblioteca fica fora. O módulo **Versões** mostra no centro uma linha por trilha, com **Acervo geral** na primeira, em palavras simples e sem termos de git: "5 cards alterados" com **Salvar versão**, "3 novidades" com **Baixar**, "Só neste computador" com **Publicar**, ou **Sincronizado**. No topo, **Sincronizar tudo** e **Trilha de um link**. Em aberto: um card agregador (como uma disciplina) ter o seu próprio submódulo.
 
 ---
 
@@ -990,10 +1034,10 @@ sequenceDiagram
 
 ## 5. Funcionalidades das telas
 
-Cada interação desenhada na página **Telas v2** do Figma e o que ela faz nos dados. O que está marcado **(proposta)** é o que a tela sugere mas ainda não foi decidido; as dúvidas maiores estão nas perguntas no fim.
+Cada interação desenhada na página **Telas** do Figma e o que ela faz nos dados. O que está marcado **(proposta)** é o que a tela sugere mas ainda não foi decidido; as dúvidas maiores estão nas perguntas no fim.
 
 Regras que valem para todas as linhas:
-- **O usuário nunca move cards.** Arrastar só cria conexões, links ou muda o valor de uma propriedade. A única posição escolhida à mão é o ponto onde um card solto é criado (2.2).
+- **O usuário quase nunca move cards.** Arrastar cria conexões, links ou muda o valor de uma propriedade. As posições escolhidas à mão são só o ponto onde um card solto é criado (2.2) e, na disposição por dependência, a coluna do card (D-83).
 - **Nada é trava.** Toda ação funciona com qualquer card, em qualquer estado.
 - **Tudo o que não é texto vai para `.secondbrain/`** (seção 2.5). O texto da nota só muda quando o usuário escreve nele.
 
@@ -1001,28 +1045,31 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
+| **Barra de módulos** (à esquerda, sempre visível) | Um ícone por módulo, como no VS Code e no Obsidian (D-84): explorador, busca, grafo, kanban, lista (logo abaixo do kanban), calendário, estante, flashcards e versões. Embaixo ficam o tomate do Foco (2.3.4), o acervo e as configurações. | Cada módulo é independente e é uma lente sobre a mesma base. O grafo não é o principal e também pode ser ocultado. |
+| **Clicar num módulo de visualização** (grafo, kanban, lista, calendário, estante, versões) | Mostra o módulo no centro, no lugar do que estava. | Módulos não abrem abas. A barra de cima do centro mostra só a trilha e as ferramentas do módulo. |
+| **Clicar em explorador ou busca** | Troca o painel lateral. Clicar no módulo já aberto recolhe o painel. | |
+| **Clique direito na barra** | Menu com uma caixa de marcar por módulo: marcar mostra, desmarcar oculta. | Ocultar só tira o ícone; nada muda nos dados. |
+| **Documentos abertos** (nota, livro, slides) | Cada um ganha uma aba no topo do centro, como arquivos no VS Code. O × fecha a aba. | Só documentos têm abas (decidido em 29/11/2026). |
 | **Primeira abertura** | O app pede o acervo: **Criar um acervo novo** ou **Abrir uma pasta existente**. | Qualquer pasta serve; o app mostra o que conseguir ler (como na montagem, 2.4). Cria `.secondbrain/` na raiz se ainda não existir. |
 | **Explorador** | Árvore com as trilhas, as pastas, os cards (na cor do estado), as notas e os arquivos, com a contagem de itens de cada pasta. Clicar abre. | Arquivo guardado só pelo caminho mostra ↗. Caminho quebrado aparece riscado em vermelho, com ⚠, e nunca some. |
 | **+ no topo do explorador** | Cria um card novo na mesma pasta do card selecionado (decidido em 07/11/2026). | Sem card selecionado, cria na raiz da trilha aberta (proposta). Abre o editor de card novo. |
-| **Tela inicial** (toda abertura, depois da primeira) | Uma tela no estilo da primeira abertura, com duas listas: **cards modificados recentemente** e **cards com Data perto de hoje** (decidido em 07/11/2026). Clicar num card abre a trilha dele, e a câmera voa até ele. | Recentes: a última mudança na nota ou nas propriedades do card, mais recente primeiro. Perto de hoje: Datas de hoje e dos próximos 7 dias, e as atrasadas de cards que não estão concluídos, mais cedo primeiro (proposta). Mostra cards de todas as trilhas, com a cor da trilha. Esc ou clicar fora vai para a última trilha aberta (proposta). |
-| **Busca do explorador** | É a troca rápida (Ctrl F), aberta pelo campo. | Igual à linha da troca rápida. |
-| **Recolher o explorador** | Vira uma barra de ícones de 52 px; a seta do topo expande de novo. | Só muda o espaço da tela. No grafo a câmera mantém os cards em foco centralizados; na lista a última coluna estica; no kanban as colunas ganham largura. |
+| **Tela inicial** (Início B, quando não há nada aberto no centro) | No topo, os atalhos **Nova nota**, **Nova trilha**, **Ir para arquivo** e **Comandos**, cada um com a sua tecla. Embaixo, três colunas: **Recentes** (cards modificados), **Próximos** (cards com Data perto de hoje) e **Continuar lendo** (livros da Estante com o progresso). Clicar num card abre a trilha dele, e a câmera voa até ele; clicar num livro abre o leitor na última posição. | Recentes: a última mudança na nota ou nas propriedades do card, mais recente primeiro. Próximos: Datas de hoje e dos próximos 7 dias, e as atrasadas de cards que não estão concluídos, mais cedo primeiro (proposta). Mostra cards de todas as trilhas, com a cor da trilha. Continuar lendo: os livros abertos por último (D-84, D-86). |
+| **Busca do explorador (Ctrl F)** | Busca um arquivo dentro da trilha aberta: cards, notas e arquivos dela. ↑↓ navega, ↵ abre, Esc fecha. | Só a trilha aberta; para buscar em tudo, o runner (Ctrl Espaço). |
+| **Recolher o explorador** | Fica só a barra de módulos, de 48 px; clicar no explorador abre o painel de novo. | Só muda o espaço da tela. No grafo a câmera mantém os cards em foco centralizados; na lista a última coluna estica; no kanban as colunas ganham largura. |
 | **+ ao lado da contagem de uma trilha** | Cria um card na raiz da trilha e abre o editor do card. | O botão grande de nova trilha no rodapé saiu (decidido em 19/11/2026): o **+** do topo já cria trilhas. |
 | **Nova trilha** (o **+** do topo do explorador) | Cria a pasta da trilha na hora, como uma linha nova na árvore com o nome em edição, e abre o espaço vazio ao lado. | Sem diálogo (D-16). Esc com o nome vazio desiste e não cria nada (proposta). |
-| **Troca rápida (Ctrl F)** | Busca em todas as trilhas, em três grupos: **Cards**, **Notas e arquivos** e **Trechos** do texto das notas. ↑↓ navega, ↵ abre, Ctrl ↵ abre ao lado, Esc fecha. | Abrir um card troca para a trilha dele, se precisar, e a câmera voa até ele. Abrir um trecho abre a nota naquele ponto. |
+| **Runner (Ctrl Espaço)** | Uma caixa no meio da tela para rodar comandos e buscar arquivos em todas as trilhas, em três grupos: **Cards**, **Notas e arquivos** e **Trechos** do texto das notas. ↑↓ navega, ↵ abre, Ctrl ↵ abre ao lado, Esc fecha. | Abrir um card troca para a trilha dele, se precisar, e a câmera voa até ele. Abrir um trecho abre a nota naquele ponto. |
 | **Paleta de comandos (Ctrl P)** | Todas as ações do app num lugar só, com o atalho de cada uma. | Cada ação é um comando com um atalho editável (Configurações › Atalhos). |
 
 ### 5.2 Barra da trilha
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Abas** Grafo, Kanban, Lista, Calendário, Baralho | Troca a visualização da trilha aberta. Funcionam como as abas de um navegador. | Os dados são os mesmos; cada aba tem o seu próprio filtro (2.3). |
-| **× da aba** (aparece ao passar o mouse) | Tira a visualização da barra do topo. | Só esconde (decidido em 19/11/2026): propriedades, posições no kanban e datas no calendário continuam iguais. Pelo menos uma aba fica sempre na barra. Esconder a aba aberta abre a primeira que sobrou. |
+| **Trilha** (à esquerda) | Mostra o nome da trilha aberta no módulo. | Não há abas Grafo, Kanban, Lista e Calendário: trocar de visualização é clicar noutro módulo da barra da esquerda (D-84, 29/11/2026). Cada módulo tem o seu próprio filtro (2.3). |
 | **A barra é a da janela** | A janela não tem a moldura do Windows (decidido em 19/11/2026): arrastar a barra move a janela, o duplo clique maximiza, as bordas redimensionam, e soltar no topo da tela maximiza ou num lado ocupa metade. | Como no VS Code e no Obsidian. O encaixe imita o do Windows, sem o painel de layouts do Windows 11. |
 | **Minimizar, Maximizar e Fechar** | No canto direito da barra, encostados na borda, na ordem do Windows; cada um com 46 px de largura, a altura toda da barra (40 px) e um símbolo de 10 px. | Com a janela maximizada, Maximizar vira **Restaurar** (dois quadrados), seja qual for o jeito de maximizar: botão, duplo clique na barra ou soltar no topo da tela. Fechar fica vermelho sob o mouse e é o único jeito de sair pela barra: o menu **···** não tem mais **Sair** (decidido em 29/11/2026). |
-| **+ depois das abas** | Lista as visualizações, cada uma com uma caixa: marcar mostra a aba de novo, desmarcar esconde. | Uma aba é uma `Visualizacao` salva da trilha, com nome, tipo e filtro. **Salvar como visualização** no popup de filtros também cria uma aba nova (proposta). |
-| **Primeiro botão da direita** (o ícone muda com a aba) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
-| **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é da aba aberta. O botão fica aceso enquanto essa aba tem filtro. |
+| **Primeiro botão da direita** (o ícone muda com o módulo) | Grafo: disposição e fundo. Kanban: **Agrupar por**. Lista: **Colunas**. Calendário: mês ou semana. | Fica guardado na visualização. |
+| **Filtro** | Abre o popup de regras: propriedade, operador e valor; **Adicionar regra**; × tira uma regra; **Limpar** tira todas. | Ver 2.3.1. O filtro é do módulo aberto. O botão fica aceso enquanto ele tem filtro. |
 | **Ordenar** (só no kanban) | Escolhe a propriedade e a direção. | Ordena os cards dentro de cada coluna. Não aparece no grafo, na lista nem no calendário (2.3). |
 | **Exibição** (olho) | Interruptores de links, conexões, notas e arquivos, e os concluídos normais, apagados ou ocultos. | Só muda o desenho, nunca os dados. |
 
@@ -1030,7 +1077,8 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Criar um card num ponto vazio do espaço** | O card nasce ali e fica fixo; os cards em volta se afastam numa animação magnética. | Fica fixo até ganhar a primeira conexão; daí a disposição passa a arrumá-lo (2.2). Link não solta o card. Clique duplo no vazio como gesto de criar (proposta). |
+| **Arrastar um card na horizontal** (só na disposição por dependência) | O card sobe com sombra e acompanha a coluna mais próxima; ao soltar, encaixa na coluna onde está a maior parte dele. | Colunas de encaixe (D-83). Só vale entre os pré-requisitos e os dependentes; fora disso o card volta. Arrastar na vertical não faz nada. A coluna fica em `column`. Radial e por forças ignoram as colunas. |
+| **Criar um card num ponto vazio do espaço** | O card nasce ali e fica fixo; os cards em volta se afastam numa animação magnética. | Fica fixo até ganhar a primeira conexão ou ser arrastado para uma coluna; daí a disposição passa a arrumá-lo (2.2). Link não solta o card. Clique duplo no vazio como gesto de criar (proposta). |
 | **Escolher a disposição** (por dependência, por forças, radial) | Os cards deslizam até o lugar novo e a câmera centraliza o grafo. | A posição é sempre calculada. Na radial, cada filho fica em volta do próprio pai, todas as setas têm o mesmo comprimento e nenhuma atravessa um card; um card com dois pais fica no ângulo entre eles. Quando um card se ramifica, todas as setas curvam e o pai fica centrado entre os filhos. |
 | **Zoom** (roda do mouse ou − e +) | O card mostra mais ou menos conforme a distância (seção de zoom em `grafo-e-conexoes.md`). | As posições não mudam entre os níveis. Ao afastar, o card médio vira direto uma miniatura sem texto e, no mais longe, uma bolinha na cor do estado, com tamanho pelo peso. Não há nível com texto miniaturizado. |
 | **Hover nos níveis afastados** | Mostra o título e o progresso perto do card e destaca as suas conexões. | Só desenho. |
@@ -1050,7 +1098,7 @@ Regras que valem para todas as linhas:
 | **Soltar um arquivo de fora no espaço** | Pergunta: **mover** para a pasta, ou **deixar onde está** e guardar só o caminho. | O arquivo entra na pasta da trilha, ou na do grafo interno aberto. Nos dois casos aparece como se estivesse na pasta (2.4). |
 | **Nota fantasma: Criar card** (botão tracejado) | Cria um card no grafo interno, com uma nota própria para aprofundar a divisão. | Se o card ainda não tem pasta, ela é criada e ele ganha grafo interno. A divisão continua na nota principal. |
 | **Nota fantasma: ×** | Recusa a sugestão. | A recusa fica no arquivo do card, para a fantasma não voltar; se a divisão mudar de nome, ela volta (proposta). |
-| **Clicar num EPUB** | Abre o leitor do jeito da nota: espia na borda direita e a aba **<** abre ao lado. | O texto reflui na largura do painel. Sumário para pular de capítulo; abre na última posição de leitura. Não tem clique duplo para editor (o EPUB não é uma nota). |
+| **Clicar num EPUB** | Abre o livro do jeito da nota: espia na borda direita e a aba **<** abre ao lado. Para ler de verdade, **Continuar leitura** abre o leitor (2.6) numa aba (proposta). | O texto reflui na largura do painel. Sumário para pular de capítulo; abre na última posição de leitura. Não tem clique duplo para editor (o EPUB não é uma nota). |
 | **Elemento não encontrado** | O arquivo cujo caminho quebrou aparece como "não encontrado". | Nunca é apagado sozinho; o usuário pode apontar o caminho novo ou tirar o elemento (proposta). |
 
 ### 5.4 Compor documento
@@ -1104,14 +1152,16 @@ Regras que valem para todas as linhas:
 |---|---|---|
 | **Título** | Edita o título do card. | Renomeia a nota e a pasta juntas (2.4). |
 | **Abrir nota** | Abre o `.tex` ou o `.md` do card. | |
-| **Tipo, Estado e seleções** (Semestre...) | Cada chip abre as opções. | Trocar o tipo muda só nome e ícone. O estado escolhido vale até uma dependência mudar (seção 3). |
+| **Tipo, Estado e seleções** (Semestre...) | Cada chip abre as opções. | Trocar o tipo muda nome, ícone e forma. O estado escolhido vale até uma dependência mudar (seção 3). |
+| **Chip de forma** (ao lado do tipo) | Escolhe a forma do tipo: comum, fichário, ingresso ou nota (D-82). | A forma é do tipo, então muda o desenho de todos os cards desse tipo, sem mudar regras. |
+| **Cor da nota** (só em card com forma de nota) | Uma paleta com as cinco cores e **sem cor**. | A cor fica no card e também colore as marcações ligadas a ele no leitor (D-86). A fita foi sorteada ao criar e não muda. |
 | **Tarefas** | Alça reordena, a caixa marca, o texto edita no lugar, × remove, **+ Adicionar tarefa**. | Marcar ou desmarcar recalcula o progresso, que pode mudar o estado (seção 3). A ordem das tarefas é do card. |
 | **Datas** | Cada data tem nome, dia e hora opcional; **Adicionar data**. | Seção 2.3. |
-| **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na biblioteca da trilha de fora e depois no card. |
+| **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na Biblioteca (2.6) e depois no card. |
 | **Vídeos** | Colar o link do YouTube traz miniatura, título e duração. | |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **+ de Propriedades** | Abre a lista do que dá para adicionar: tipo, estado, tarefas, data, seleção, texto e barra de progresso. Só aparece o que o card ainda não tem (datas podem repetir). | Vale só para esse card. Um card novo nasce só com o estado; tipo, tarefas e datas entram por aqui (decidido em 19/11/2026). Cada seção some quando a propriedade sai: a lixeira tira as tarefas, e a primeira opção de um chip tira o tipo, o estado ou a seleção. |
-| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`). ↵ vai para a próxima, Shift ↵ volta, Esc fecha. | No grafo e no explorador, Ctrl F é a troca rápida (decidido em 19/11/2026). |
+| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`), com as ocorrências destacadas. ↵ vai para a próxima, Shift ↵ volta, Esc fecha. **Substituir** (uma ou todas) na mesma barra (proposta). | No grafo e no explorador, Ctrl F busca um arquivo na trilha; Ctrl Espaço abre o runner (decidido em 30/11/2026). |
 | **Excluir card** | Manda tudo para a lixeira do sistema: a nota, a pasta do grafo interno (com o que tem dentro) e o arquivo do card em `.secondbrain/` (decidido em 07/11/2026). | Pede confirmação antes (proposta). Como vai para a lixeira, dá para recuperar por lá. As conexões e os links que apontavam para o card somem junto. |
 | **Pronto ou Esc** | Fecha o editor. | Cada mudança é gravada na hora em `.secondbrain/cards/<id>.yaml` (proposta). |
 
@@ -1128,7 +1178,7 @@ Regras que valem para todas as linhas:
 | **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
 | **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
 | **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |
-| **Biblioteca da trilha** | Busca e adiciona livros (na biblioteca e online). | Uma biblioteca só, na trilha de fora; os grafos internos usam a mesma. |
+| **Buscar livro** | Busca e adiciona livros (na Biblioteca e online). | Uma Biblioteca só, fora do acervo, para todas as trilhas e grafos internos (D-85). |
 
 ### 5.10 Configurações
 
@@ -1141,6 +1191,8 @@ Regras que valem para todas as linhas:
 | **Visualização padrão** | Trilha nova abre em grafo, kanban, lista ou calendário; disposição, fundo, mostrar links, mostrar conexões e concluídos (normais, apagados, ocultos). | Cada trilha pode mudar depois. |
 | **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
+| **Módulos** | Uma caixa por módulo da barra, como no clique direito (D-84). | |
+| **Biblioteca** | A pasta da Biblioteca, fora do acervo (D-85). | Mudar a pasta não move os arquivos; os links passam a apontar para a pasta nova. |
 | **Aparência** | Só o tema escuro por enquanto. | |
 | **Atalhos** | Todos editáveis: clicar numa tecla grava a combinação nova. | Conflitos aparecem marcados. |
 
@@ -1157,6 +1209,36 @@ Uma visualização como o kanban, só com os cards que têm a propriedade **Flas
 | **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
 | **Clique duplo num cartão** | Abre o editor do card, na seção Flashcard. | |
 | **Estudar um card** | O menu do cartão estuda só os itens dele. | |
+
+### 5.12 Estante (decidido em 28/11/2026)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Grade ou Carrossel** | Troca entre as capas em grade e uma fileira por trilha. | Fica guardado (proposta). |
+| **Chips Todos, Lendo, Não iniciados, Lidos** e **Todas as trilhas** | Filtram as capas. | Só desenho. |
+| **Chips Tudo, Livros, Slides, Artigos** | Escolhem o tipo de documento; Tudo mostra uma prateleira por tipo. | Decidido em 29/11/2026. |
+| **Clicar numa capa** | Abre o painel à direita com os dados do livro, o progresso e **Continuar leitura**. | Sem marcações nem notas no painel (D-85). |
+| **Continuar leitura** (ou clique duplo na capa) | Abre o leitor numa aba, na última posição. | Slides abrem no leitor de slides; artigos, no leitor de livros. |
+
+### 5.13 Leitor (decidido em 28/11/2026)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Clicar no meio da página** | Mostra ou esconde os controles. | Modo teatro (D-86). |
+| **Setas, ← → ou roda do mouse** | Passa a página (ou rola, na rolagem infinita). | A posição de leitura é guardada sozinha. |
+| **Barra de progresso** | Mostra a página, o capítulo e quanto falta para o fim dele; arrastar pula. | |
+| **Sumário, Buscar, Marcações** | Abrem as gavetas. | |
+| **Selecionar um trecho** | Marca com a cor da nota e permite escrever um comentário. | A marcação é uma nota com fita (D-82). |
+| **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O estilo padrão é o LaTeX padrão. |
+
+### 5.14 Versões (futuro, D-87)
+
+| Interação | O que acontece | Regra |
+|---|---|---|
+| **Salvar versão** | Guarda as mudanças daquela trilha. | Uma linha por trilha, sem termos de git (2.7). |
+| **Baixar** e **Publicar** | Trazem as novidades ou mandam a trilha que só existe neste computador. | A Biblioteca nunca vai junto (D-85). |
+| **Sincronizar tudo** | Faz as duas coisas em todas as trilhas. | |
+| **Trilha de um link** | Clona uma trilha de outra pessoa como submódulo. | Os livros dela aparecem como links sem arquivo. |
 
 ---
 
