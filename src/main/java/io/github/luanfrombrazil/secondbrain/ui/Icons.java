@@ -129,33 +129,11 @@ public final class Icons {
     }
 
     /**
-     * The Windows 11 caption glyphs, {@link #WINDOW_GLYPH} pixels wide with a 1 px line:
-     * "minimize", "maximize", "restore" (two squares, the back one only where it shows) and "close".
-     * Drawn on half pixels so the lines stay sharp; the color comes from the CSS (-fx-stroke).
+     * The Windows 11 caption glyphs, {@link #WINDOW_GLYPH} pixels wide with a line of one screen
+     * pixel: "minimize", "maximize", "restore" (two squares, the back one only where it shows) and
+     * "close". The color comes from the CSS (-fx-stroke of .window-glyph).
      */
     public static Node windowGlyph(String name) {
-        double s = WINDOW_GLYPH;
-        double e = s - 0.5;
-        String path = switch (name) {
-            case "minimize" -> "M0.5 " + (s / 2 - 0.5) + "H" + e;
-            case "maximize" -> "M0.5 0.5H" + e + "V" + e + "H0.5Z";
-            // Front square at the bottom left; the back one, 2 px up and to the right, shows only
-            // above and to the right of it.
-            case "restore" -> "M0.5 2.5H" + (e - 2) + "V" + e + "H0.5Z"
-                    + "M2.5 2.5V0.5H" + e + "V" + (e - 2) + "H" + (e - 2);
-            case "close" -> "M0.5 0.5L" + e + " " + e + "M" + e + " 0.5L0.5 " + e;
-            default -> throw new IllegalArgumentException(name);
-        };
-        SVGPath shape = new SVGPath();
-        shape.setContent(path);
-        shape.setFill(Color.TRANSPARENT);
-        shape.setStroke(DEFAULT);
-        shape.setStrokeWidth(1);
-        shape.setStrokeLineCap(StrokeLineCap.SQUARE);
-        shape.getStyleClass().add("window-glyph");
-        javafx.scene.shape.Rectangle grid = new javafx.scene.shape.Rectangle(s, s, Color.TRANSPARENT);
-        Group group = new Group(grid, shape);
-        group.setMouseTransparent(true);
-        return group;
+        return new WindowGlyph(name);
     }
 }

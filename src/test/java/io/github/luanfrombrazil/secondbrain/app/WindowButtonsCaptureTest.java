@@ -78,25 +78,68 @@ class WindowButtonsCaptureTest {
         }
     }
 
-    /** The whole window, its top right corner and its top left (the tabs), each zoomed twice. */
+    /**
+     * The whole window, its top right corner (zoomed four times, to compare the lines pixel by
+     * pixel) and its top left (the tabs), at the screen's scale, as the screen shows them.
+     * The lines of minimize, maximize and restore must be sharp: no pixel half lit.
+     */
     private static void capture(Scene scene, Path folder, String name) throws java.io.IOException {
         scene.getRoot().applyCss();
         scene.getRoot().layout();
-        WritableImage image = scene.snapshot(null);
+        double s = scene.getWindow().getRenderScaleX();
+        javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
+        parameters.setTransform(new javafx.scene.transform.Scale(s, s));
+        WritableImage image = scene.getRoot().snapshot(parameters, null);
         BufferedImage full = new BufferedImage((int) image.getWidth(), (int) image.getHeight(), BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < full.getHeight(); y++) {
             for (int x = 0; x < full.getWidth(); x++) {
                 full.setRGB(x, y, image.getPixelReader().getArgb(x, y));
             }
         }
-        ImageIO.write(full, "png", folder.resolve(name + ".png").toFile());
+        String suffix = "-" + Math.round(s * 100);
+        ImageIO.write(full, "png", folder.resolve(name + suffix + ".png").toFile());
         int width = full.getWidth();
-        write(full.getSubimage(width - 360, 0, 360, 64), folder.resolve(name + "-top-right.png"));
-        write(full.getSubimage(0, 0, Math.min(640, width), 64), folder.resolve(name + "-top-left.png"));
+        int corner = (int) Math.round(170 * s);
+        write(full.getSubimage(width - corner, 0, corner, (int) Math.round(48 * s)), 4,
+                folder.resolve(name + suffix + "-top-right.png"));
+        write(full.getSubimage(0, 0, Math.min((int) Math.round(640 * s), width), (int) Math.round(48 * s)), 2,
+                folder.resolve(name + suffix + "-top-left.png"));
+        for (javafx.scene.Node button : scene.getRoot().lookupAll(".window-button")) {
+            Button b = (Button) button;
+            if (b.getStyleClass().contains("window-close")) {
+                continue;
+            }
+            javafx.geometry.Bounds box = b.getGraphic().localToScene(b.getGraphic().getBoundsInLocal());
+            int x0 = (int) Math.floor(box.getMinX() * s) - 1;
+            int y0 = (int) Math.floor(box.getMinY() * s) - 1;
+            int x1 = (int) Math.ceil(box.getMaxX() * s) + 1;
+            int y1 = (int) Math.ceil(box.getMaxY() * s) + 1;
+            int background = luminance(full.getRGB(x0 - 3, y0));
+            int strongest = 0;
+            for (int y = y0; y < y1; y++) {
+                for (int x = x0; x < x1; x++) {
+                    strongest = Math.max(strongest, Math.abs(luminance(full.getRGB(x, y)) - background));
+                }
+            }
+            int half = 0;
+            for (int y = y0; y < y1; y++) {
+                for (int x = x0; x < x1; x++) {
+                    int d = Math.abs(luminance(full.getRGB(x, y)) - background);
+                    if (d > strongest * 0.25 && d < strongest * 0.75) {
+                        half++;
+                    }
+                }
+            }
+            assertEquals(0, half, b.getTooltip().getText() + " has blurred pixels at " + suffix);
+        }
     }
 
-    private static void write(BufferedImage part, Path file) throws java.io.IOException {
-        BufferedImage zoomed = new BufferedImage(part.getWidth() * 2, part.getHeight() * 2, BufferedImage.TYPE_INT_ARGB);
+    private static int luminance(int argb) {
+        return (((argb >> 16) & 0xff) + ((argb >> 8) & 0xff) + (argb & 0xff)) / 3;
+    }
+
+    private static void write(BufferedImage part, int zoom, Path file) throws java.io.IOException {
+        BufferedImage zoomed = new BufferedImage(part.getWidth() * zoom, part.getHeight() * zoom, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = zoomed.createGraphics();
         g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                 java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
