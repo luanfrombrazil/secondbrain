@@ -789,6 +789,7 @@ classDiagram
 - Assim o acervo continua navegável fora do app, em qualquer gerenciador de arquivos, coerente com o princípio "os arquivos são seus".
 - Renomear um card renomeia a nota e a pasta juntas.
 - **Ao adicionar um arquivo**, o usuário escolhe: **mover** para a Biblioteca, ou **deixar onde está** e o app guarda só o caminho. Nos dois casos o arquivo aparece no grafo onde foi solto. Assim as trilhas só têm notas, e o `.gitignore` fica simples (D-96).
+- **Arquivos que ainda estão nas trilhas** (movidos antes da D-96 ou colocados à mão: PDF, EPUB, imagens, slides, documentos) vão para a Biblioteca ao abrir o acervo. Um PDF ao lado de uma nota com o mesmo nome (nota exportada) fica onde está. Os links dos cards continuam valendo, e um caminho para o arquivo escrito na nota, como `\includegraphics{...}`, passa a apontar para a Biblioteca.
 - Um arquivo guardado só pelo caminho pode ser apagado ou movido por fora, e os links quebram. Isso é responsabilidade do usuário. O app só precisa mostrar o elemento como "arquivo não encontrado", em vez de sumir com ele ou dar erro.
 - **Montagem (em estudo):** apontar uma pasta externa para uma trilha, como se ela estivesse dentro do acervo. Aceita qualquer pasta, mesmo fora da estrutura nota + pasta com o mesmo nome, e exibe o que conseguir: `.md` e `.tex` viram cards, arquivos conhecidos viram elementos, e o resto é ignorado.
 

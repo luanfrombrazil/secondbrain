@@ -440,6 +440,110 @@ public final class Vault implements AutoCloseable {
     }
 
     private static final String LIBRARY_FOLDER = "library";
+    private static final java.util.Set<String> LIBRARY_FILES = java.util.Set.of("pdf", "epub", "png", "jpg", "jpeg",
+            "gif", "svg", "webp", "bmp", "ppt", "pptx", "odp", "doc", "docx", "odt", "djvu", "mobi");
+
+    /**
+     * Brings the files that still live inside the tracks into the Biblioteca (D-96): the files
+     * moved into the vault before, and the documents and pictures put in a track's folders by
+     * hand. A PDF beside a note of the same name (an exported note) stays. The records of the
+     * files follow them, so the cards' links keep working, and a path to the file written in a
+     * note ({@code \includegraphics{...}}, {@code \href{...}}) is rewritten to the new place.
+     *
+     * @return how many files were moved
+     */
+    public int moveFilesToLibrary() throws IOException {
+        Path library = libraryFolder();
+        Map<Path, Path> moved = new LinkedHashMap<>();
+        for (FileElement element : List.copyOf(elements.values())) {
+            Path file = location(element).toAbsolutePath().normalize();
+            if (!element.moved() || file.startsWith(library.toAbsolutePath().normalize()) || !Files.isRegularFile(file)) {
+                continue;
+            }
+            Path target = intoLibrary(file, library);
+            moved.put(file, target);
+            boolean inside = target.toAbsolutePath().normalize().startsWith(root.toAbsolutePath().normalize());
+            saveElement(new FileElement(element.id(), target.getFileName().toString(),
+                    inside ? root.relativize(target).toString().replace('\\', '/') : target.toString(), inside,
+                    element.trackId(), element.parentId(), element.point()));
+        }
+        for (Track track : tracks) {
+            Path folder = root.resolve(track.folder());
+            if (!Files.isDirectory(folder)) {
+                continue;
+            }
+            List<Path> loose;
+            try (Stream<Path> walk = Files.walk(folder)) {
+                loose = walk.filter(Files::isRegularFile).filter(this::belongsInLibrary).toList();
+            }
+            for (Path file : loose) {
+                moved.put(file.toAbsolutePath().normalize(), intoLibrary(file, library));
+            }
+        }
+        if (!moved.isEmpty()) {
+            rewriteNotePaths(moved);
+        }
+        return moved.size();
+    }
+
+    private boolean belongsInLibrary(Path file) {
+        String name = file.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || name.startsWith(".")) {
+            return false;
+        }
+        String extension = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!LIBRARY_FILES.contains(extension)) {
+            return false;
+        }
+        Path base = file.resolveSibling(name.substring(0, dot));
+        boolean exportedNote = extension.equals("pdf")
+                && (Files.exists(Path.of(base + ".tex")) || Files.exists(Path.of(base + ".md")));
+        return !exportedNote;
+    }
+
+    /** Moves the file to the Biblioteca under a free name, and gives its new place. */
+    private static Path intoLibrary(Path file, Path library) throws IOException {
+        String name = file.getFileName().toString();
+        Path target = library.resolve(name);
+        for (int i = 2; Files.exists(target); i++) {
+            int dot = name.lastIndexOf('.');
+            target = library.resolve(dot > 0 ? name.substring(0, dot) + "-" + i + name.substring(dot) : name + "-" + i);
+        }
+        return Files.move(file, target);
+    }
+
+    /** In every note, a path in braces to a moved file now points at its place in the Biblioteca. */
+    private void rewriteNotePaths(Map<Path, Path> moved) throws IOException {
+        List<Path> notes = new ArrayList<>();
+        for (Track track : tracks) {
+            collectNotes(track.cards(), notes);
+        }
+        for (Path note : notes) {
+            if (!Files.isRegularFile(note)) {
+                continue;
+            }
+            Path folder = note.toAbsolutePath().normalize().getParent();
+            String text = Files.readString(note);
+            String changed = text;
+            for (var entry : moved.entrySet()) {
+                for (String old : List.of(relative(folder, entry.getKey()), relative(root.toAbsolutePath().normalize(), entry.getKey()))) {
+                    changed = changed.replace("{" + old + "}", "{" + relative(folder, entry.getValue()) + "}");
+                }
+            }
+            if (!changed.equals(text)) {
+                Files.writeString(note, changed);
+            }
+        }
+    }
+
+    private static String relative(Path from, Path to) {
+        try {
+            return from.relativize(to.toAbsolutePath().normalize()).toString().replace('\\', '/');
+        } catch (IllegalArgumentException otherDrive) {
+            return to.toAbsolutePath().toString().replace('\\', '/');
+        }
+    }
     /** The settings key of an external Biblioteca, chosen in the settings; absent for the default one. */
     public static final String EXTERNAL_LIBRARY = "externalLibrary";
 

@@ -116,4 +116,34 @@ class VaultTest {
             assertThrows(VaultInUseException.class, () -> Vault.open(root));
         }
     }
+
+    @Test
+    void filesInsideTheTracksMoveToTheLibraryAndKeepTheirLinks() throws IOException {
+        try (Vault vault = Vault.open(root)) {
+            Track track = vault.createTrack("Cálculo");
+            Card card = vault.createCard(track, null, "Cálculo II");
+            Path cardFolder = Files.createDirectories(root.resolve(track.folder()).resolve("calculo-ii"));
+            Path picture = Files.writeString(cardFolder.resolve("sela.png"), "png");
+            // A file moved into the vault before D-96, with its record, and one put there by hand.
+            var element = new FileElement("f1", "sela.png", root.relativize(picture).toString().replace('\\', '/'),
+                    true, null, null, null);
+            vault.saveElement(element);
+            Path loose = Files.writeString(root.resolve(track.folder()).resolve("livro.epub"), "epub");
+            Path exported = Files.writeString(vault.notePath(card).resolveSibling("calculo-ii.pdf"), "pdf");
+            Files.writeString(vault.notePath(card), "\\includegraphics{calculo-ii/sela.png}\n");
+
+            assertEquals(2, vault.moveFilesToLibrary());
+
+            Path library = root.resolve(".secondbrain/library");
+            assertTrue(Files.exists(library.resolve("sela.png")));
+            assertTrue(Files.exists(library.resolve("livro.epub")));
+            assertFalse(Files.exists(picture));
+            assertFalse(Files.exists(loose));
+            assertTrue(Files.exists(exported), "an exported note stays beside its note");
+            assertEquals(library.resolve("sela.png"), vault.location(vault.elements().get("f1")));
+            String note = Files.readString(vault.notePath(card));
+            assertTrue(note.contains(".secondbrain/library/sela.png"), note);
+            assertEquals(0, vault.moveFilesToLibrary());
+        }
+    }
 }

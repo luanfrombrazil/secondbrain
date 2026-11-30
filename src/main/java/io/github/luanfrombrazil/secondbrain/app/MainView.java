@@ -213,6 +213,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         externalLibrary = vault.externalLibrary();
         libraryFolder = vault.libraryFolder();
+        // Files left inside the tracks, from before D-96 or put there by hand, go to the Biblioteca.
+        int brought = vault.moveFilesToLibrary();
+        if (brought > 0) {
+            System.err.println(brought + " arquivo(s) das trilhas foram para a Biblioteca.");
+        }
         reading.putAll(vault.readData(READING));
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
