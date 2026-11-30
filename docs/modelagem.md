@@ -1161,7 +1161,7 @@ Regras que valem para todas as linhas:
 | **Vídeos** | Colar o link do YouTube traz miniatura, título e duração. | |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **+ de Propriedades** | Abre a lista do que dá para adicionar: tipo, estado, tarefas, data, seleção, texto e barra de progresso. Só aparece o que o card ainda não tem (datas podem repetir). | Vale só para esse card. Um card novo nasce só com o estado; tipo, tarefas e datas entram por aqui (decidido em 19/11/2026). Cada seção some quando a propriedade sai: a lixeira tira as tarefas, e a primeira opção de um chip tira o tipo, o estado ou a seleção. |
-| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`). ↵ vai para a próxima, Shift ↵ volta, Esc fecha. | No grafo e no explorador, Ctrl F busca um arquivo na trilha; Ctrl Espaço abre o runner (decidido em 30/11/2026). |
+| **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`), com as ocorrências destacadas. ↵ vai para a próxima, Shift ↵ volta, Esc fecha. **Substituir** (uma ou todas) na mesma barra (proposta). | No grafo e no explorador, Ctrl F busca um arquivo na trilha; Ctrl Espaço abre o runner (decidido em 30/11/2026). |
 | **Excluir card** | Manda tudo para a lixeira do sistema: a nota, a pasta do grafo interno (com o que tem dentro) e o arquivo do card em `.secondbrain/` (decidido em 07/11/2026). | Pede confirmação antes (proposta). Como vai para a lixeira, dá para recuperar por lá. As conexões e os links que apontavam para o card somem junto. |
 | **Pronto ou Esc** | Fecha o editor. | Cada mudança é gravada na hora em `.secondbrain/cards/<id>.yaml` (proposta). |
 
