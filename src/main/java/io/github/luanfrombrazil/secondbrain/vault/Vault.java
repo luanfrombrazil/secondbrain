@@ -1,7 +1,10 @@
 package io.github.luanfrombrazil.secondbrain.vault;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.card.CardShape;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
+import io.github.luanfrombrazil.secondbrain.card.NoteColor;
+import io.github.luanfrombrazil.secondbrain.card.NoteTape;
 import io.github.luanfrombrazil.secondbrain.note.NoteDocument;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.Properties;
@@ -27,6 +30,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -45,6 +49,8 @@ public final class Vault implements AutoCloseable {
     private final FileLock lock;
     private final List<Track> tracks = new ArrayList<>();
     private final Map<String, FileElement> elements = new HashMap<>();
+    /** Draws the tape of each new card (D-82). */
+    private final Random tapes = new Random();
 
     private Vault(Path root, FileChannel lockChannel, FileLock lock) {
         this.root = root;
@@ -114,6 +120,8 @@ public final class Vault implements AutoCloseable {
         Files.writeString(note, noteTemplate(track, title), StandardCharsets.UTF_8);
 
         Card card = new Card(UUID.randomUUID().toString(), title, root.relativize(note).toString().replace('\\', '/'));
+        // Drawn once, so a card that becomes a note keeps the same tape for good.
+        card.setTape(NoteTape.draw(tapes), NoteTape.drawAngle(tapes));
         track.firstOption(StateOption.Category.AVAILABLE)
                 .ifPresent(option -> card.properties().add(new StateProperty(option.id())));
         // Only the state: tasks, dates, a type and the rest come when the user adds them.
@@ -156,6 +164,16 @@ public final class Vault implements AutoCloseable {
         }
         if (card.fixedPoint() != null) {
             data.put("fixed", List.of(card.fixedPoint()[0], card.fixedPoint()[1]));
+        }
+        if (card.noteColor() != null) {
+            data.put("noteColor", card.noteColor().key());
+        }
+        if (card.hasStoredTape()) {
+            data.put("tape", card.tape().key());
+            data.put("tapeAngle", card.tapeAngle());
+        }
+        if (card.column() != null) {
+            data.put("column", card.column());
         }
         List<Map<String, Object>> properties = new ArrayList<>();
         for (Property property : card.properties()) {
@@ -551,7 +569,8 @@ public final class Vault implements AutoCloseable {
         }
         for (Map<String, Object> type : (List<Map<String, Object>>) data.getOrDefault("types", List.of())) {
             track.types().add(new CardType((String) type.get("id"), (String) type.get("name"),
-                    (String) type.get("icon"), (List<String>) type.get("properties")));
+                    (String) type.get("icon"), (List<String>) type.get("properties"),
+                    CardShape.fromKey(type.get("shape"))));
         }
         for (Map<String, Object> selection : (List<Map<String, Object>>) data.getOrDefault("selections", List.of())) {
             List<Selection.Option> options = new ArrayList<>();
@@ -570,9 +589,17 @@ public final class Vault implements AutoCloseable {
         card.dependencies().addAll((List<String>) data.getOrDefault("dependencies", List.of()));
         card.links().addAll((List<String>) data.getOrDefault("links", List.of()));
         card.refusedSections().addAll((List<String>) data.getOrDefault("refusedSections", List.of()));
+        card.setNoteColor(NoteColor.fromKey(data.get("noteColor")));
+        NoteTape tape = NoteTape.fromKey(data.get("tape"));
+        if (tape != null) {
+            card.setTape(tape, data.get("tapeAngle") instanceof Number angle ? angle.doubleValue() : 0);
+        }
         List<Number> fixed = (List<Number>) data.get("fixed");
         if (fixed != null) {
             card.setFixedPoint(new double[]{fixed.get(0).doubleValue(), fixed.get(1).doubleValue()});
+        }
+        if (data.get("column") instanceof Number column) {
+            card.setColumn(column.intValue());
         }
         for (Map<String, Object> entry : (List<Map<String, Object>>) data.getOrDefault("properties", List.of())) {
             Properties.fromData((String) entry.get("kind"), entry).ifPresent(card.properties()::add);
@@ -595,6 +622,7 @@ public final class Vault implements AutoCloseable {
         data.put("name", type.name());
         data.put("icon", type.icon());
         data.put("properties", type.initialProperties());
+        data.put("shape", type.shape().key());
         return data;
     }
 

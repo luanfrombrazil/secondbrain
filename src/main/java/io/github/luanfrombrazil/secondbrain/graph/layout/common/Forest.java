@@ -21,25 +21,40 @@ public final class Forest {
     private final Map<String, Integer> leaves = new HashMap<>();
 
     public Forest(Graph graph) {
+        this(graph, connectedLayers(graph));
+    }
+
+    /**
+     * @param layers the layer of each node to arrange, such as the columns of the dependency layout;
+     *               the main parent is the first prerequisite in the closest layer before it
+     */
+    public Forest(Graph graph, Map<String, Integer> layers) {
         Comparator<String> order = Comparator.naturalOrder();
         for (Node node : graph.nodes()) {
-            if (graph.loose(node.id())) {
+            if (!layers.containsKey(node.id())) {
                 continue;
             }
             children.putIfAbsent(node.id(), new ArrayList<>());
-            int layer = graph.layer(node.id());
-            if (layer == 0) {
+            String parent = graph.dependenciesOf(node.id()).stream()
+                    .filter(layers::containsKey)
+                    .max(Comparator.comparingInt(layers::get))
+                    .orElse(null);
+            if (parent == null) {
                 roots.add(node.id());
                 continue;
             }
-            String parent = graph.dependenciesOf(node.id()).stream()
-                    .filter(d -> graph.layer(d) == layer - 1)
-                    .findFirst().orElseThrow();
             children.computeIfAbsent(parent, p -> new ArrayList<>()).add(node.id());
         }
         roots.sort(order);
         children.values().forEach(list -> list.sort(order));
         roots.forEach(this::countLeaves);
+    }
+
+    private static Map<String, Integer> connectedLayers(Graph graph) {
+        Map<String, Integer> layers = new HashMap<>();
+        graph.nodes().stream().filter(node -> !graph.loose(node.id()))
+                .forEach(node -> layers.put(node.id(), graph.layer(node.id())));
+        return layers;
     }
 
     private int countLeaves(String id) {

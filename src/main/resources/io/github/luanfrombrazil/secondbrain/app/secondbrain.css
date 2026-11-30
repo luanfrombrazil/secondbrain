@@ -179,9 +179,9 @@
 .icon-button {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-padding: 6;
-    -fx-min-width: 30;
-    -fx-min-height: 30;
+    -fx-padding: 5;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
     -fx-cursor: hand;
 }
 
@@ -931,10 +931,6 @@
     -fx-opacity: 1;
 }
 
-/* Sair, in red, at the end of the ··· menu. */
-.menu-item.danger-item .label {
-    -fx-text-fill: -sb-blocked;
-}
 
 /* Without the system frame, a thin line marks the window's edge. */
 .app-frame {
@@ -944,7 +940,7 @@
 
 .start-bar {
     -fx-min-height: 40;
-    -fx-padding: 0 12 0 16;
+    -fx-padding: 0 0 0 16;
 }
 
 /* The tab as one piece: the button never paints its own background, the tab does,
@@ -959,9 +955,9 @@
 .view-tab {
     -fx-padding: 0 6 0 0;
     -fx-background-radius: 6;
-    -fx-min-height: 32;
-    -fx-pref-height: 32;
-    -fx-max-height: 32;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-max-height: 30;
 }
 
 .view-tab:hover,
@@ -983,4 +979,43 @@
 
 .view-tab .tab-close:hover {
     -fx-background-color: -sb-hover;
+}
+
+/* Minimize, maximize/restore and close, as in Windows 11: 46 px wide, the bar's full height,
+   square, 10 px glyphs; a discreet gray under the mouse, and red with a white glyph on close. */
+.window-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+    -fx-min-width: 46;
+    -fx-pref-width: 46;
+    -fx-max-width: 46;
+    -fx-alignment: center;
+}
+
+.window-button .window-glyph {
+    -fx-stroke: -sb-text;
+}
+
+.window-button:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.window-button:pressed {
+    -fx-background-color: -sb-raised;
+}
+
+.window-button.window-close:hover {
+    -fx-background-color: #c42b1c;
+}
+
+.window-button.window-close:pressed {
+    -fx-background-color: #b22a1b;
+}
+
+.window-button.window-close:hover .window-glyph,
+.window-button.window-close:pressed .window-glyph {
+    -fx-stroke: white;
 }

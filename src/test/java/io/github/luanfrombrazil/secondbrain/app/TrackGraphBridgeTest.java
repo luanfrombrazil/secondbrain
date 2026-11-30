@@ -2,6 +2,7 @@ package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
+import io.github.luanfrombrazil.secondbrain.graph.view.data.Look;
 import io.github.luanfrombrazil.secondbrain.track.Track;
 import org.junit.jupiter.api.Test;
 
@@ -61,5 +62,38 @@ class TrackGraphBridgeTest {
         TrackGraphBridge.View view = TrackGraphBridge.build(track, track.cards(), notes::get);
 
         assertEquals(List.of(new Edge("a", "b")), view.graph().links());
+    }
+
+    @Test
+    void theTypeShapeReachesTheGraphWithWhatOnlyThatShapeShows() {
+        Track track = new Track("t", "T", "#fff", "t");
+        track.states().add(new io.github.luanfrombrazil.secondbrain.track.StateOption(
+                "done", "Concluído", "#3a8f5c", io.github.luanfrombrazil.secondbrain.track.StateOption.Category.DONE));
+        track.types().add(new io.github.luanfrombrazil.secondbrain.card.CardType("course", "Disciplina", "", List.of(),
+                io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER));
+        track.types().add(new io.github.luanfrombrazil.secondbrain.card.CardType("idea", "Nota", "", List.of(),
+                io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE));
+        Card course = new Card("a", "Cálculo II", "t/calculo-ii.tex");
+        course.setTypeId("course");
+        Card limits = new Card("b", "Limites", "t/calculo-ii/limites.tex");
+        limits.properties().add(new io.github.luanfrombrazil.secondbrain.property.StateProperty("done"));
+        Card derivatives = new Card("c", "Derivadas", "t/calculo-ii/derivadas.tex");
+        derivatives.dependencies().add("b");
+        course.innerCards().addAll(List.of(limits, derivatives));
+        Card idea = new Card("d", "Ideia", "t/ideia.tex");
+        idea.setTypeId("idea");
+        idea.setNoteColor(io.github.luanfrombrazil.secondbrain.card.NoteColor.GREEN);
+        idea.setTape(io.github.luanfrombrazil.secondbrain.card.NoteTape.ONE_CORNER, 2);
+        track.cards().addAll(List.of(course, idea));
+
+        var cards = TrackGraphBridge.build(track, track.cards(), c -> "").cards();
+
+        var binder = (Look.Container) cards.get("a").look();
+        assertEquals(1, binder.done());
+        assertEquals(2, binder.total());
+        assertEquals(List.of(0, 1), binder.preview().stream().map(Look.Dot::column).toList());
+        var note = (Look.Note) cards.get("d").look();
+        assertEquals(Look.Tape.ONE_CORNER, note.tape());
+        assertEquals(javafx.scene.paint.Color.web("#7FC890"), note.color());
     }
 }

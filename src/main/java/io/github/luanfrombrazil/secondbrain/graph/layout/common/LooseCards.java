@@ -24,7 +24,7 @@ public final class LooseCards {
     private LooseCards() {
     }
 
-    /** @param arranged the positions of the connected cards */
+    /** @param arranged the positions of the connected cards, and of loose ones the layout placed itself */
     public static Map<String, Point> place(Graph graph, Map<String, Point> arranged, double rowGap) {
         Map<String, Point> positions = new HashMap<>(arranged);
         placeInStrip(graph, positions, rowGap);
@@ -76,7 +76,7 @@ public final class LooseCards {
         double stripTop = positions.isEmpty() ? 0 : bottom + 1.6 * stepY;
         int i = 0;
         for (Node node : graph.nodes()) {
-            if (graph.loose(node.id()) && node.fixed() == null) {
+            if (graph.loose(node.id()) && node.fixed() == null && !positions.containsKey(node.id())) {
                 positions.put(node.id(), new Point(
                         left + (i % PER_STRIP_ROW) * stepX,
                         stripTop + (i / PER_STRIP_ROW) * stepY));

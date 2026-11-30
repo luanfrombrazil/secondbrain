@@ -1,7 +1,9 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.card.CardShape;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
+import io.github.luanfrombrazil.secondbrain.card.NoteColor;
 import io.github.luanfrombrazil.secondbrain.property.DateProperty;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.Property;
@@ -83,6 +85,13 @@ final class CardEditorPane extends BorderPane {
             return name;
         }
     }
+
+    /** The shapes the user may give a type (D-82); deck, flashcard and file belong to the app. */
+    private static final List<Choice> SHAPES = List.of(new Choice("container", "Forma: Disciplina"),
+            new Choice("topic", "Forma: Assunto"), new Choice("task", "Forma: Atividade"),
+            new Choice("note", "Forma: Nota"));
+    /** In the order of {@link NoteColor}. */
+    private static final List<String> NOTE_COLOR_NAMES = List.of("Amarelo", "Rosa", "Verde", "Azul", "Lilás");
 
     private static final String NONE = "—";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -173,6 +182,14 @@ final class CardEditorPane extends BorderPane {
             List<Choice> types = new ArrayList<>(List.of(new Choice(null, "Remover tipo")));
             track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
             chips.getChildren().add(chip(types, card.typeId(), id -> apply(() -> editor.setType(card, id))));
+            track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst().ifPresent(type -> {
+                // The shape belongs to the type: changing it here changes every card of the type (D-82).
+                chips.getChildren().add(chip(SHAPES, type.shape().key(),
+                        key -> apply(() -> editor.setTypeShape(type.id(), CardShape.fromKey(key)))));
+                if (type.shape() == CardShape.NOTE) {
+                    chips.getChildren().add(notePalette());
+                }
+            });
         }
         if (card.property(StateProperty.class).isPresent()) {
             List<Choice> states = new ArrayList<>(List.of(new Choice(null, "Remover estado")));
@@ -200,6 +217,30 @@ final class CardEditorPane extends BorderPane {
         }
         header.getStyleClass().add("editor-header");
         return header;
+    }
+
+    /** The note's colors and "no color", as dots; the chosen one has a ring. */
+    private Node notePalette() {
+        HBox palette = new HBox(2);
+        palette.setAlignment(Pos.CENTER_LEFT);
+        List<NoteColor> colors = new ArrayList<>(Arrays.asList(NoteColor.values()));
+        colors.add(null);
+        for (NoteColor color : colors) {
+            Circle dot = new Circle(6, color == null ? Color.web("#9da0a8") : Color.web(color.hex()));
+            if (color == card.noteColor()) {
+                dot.setStroke(Color.web("#dfe1e5"));
+                dot.setStrokeWidth(2);
+            }
+            Button button = new Button();
+            button.setGraphic(dot);
+            button.getStyleClass().add("icon-button");
+            String name = color == null ? "Sem cor" : NOTE_COLOR_NAMES.get(color.ordinal());
+            button.setTooltip(new Tooltip(name));
+            button.setAccessibleText(name);
+            button.setOnAction(e -> apply(() -> editor.setNoteColor(card, color)));
+            palette.getChildren().add(button);
+        }
+        return palette;
     }
 
     private String selectionOf(Selection selection) {

@@ -4,10 +4,17 @@ import io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel;
 import io.github.luanfrombrazil.secondbrain.graph.view.camera.Camera;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.Frame;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.Pen;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainter;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainters;
 import io.github.luanfrombrazil.secondbrain.graph.Edge;
 import io.github.luanfrombrazil.secondbrain.graph.Node;
+import io.github.luanfrombrazil.secondbrain.graph.Point;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.effect.BlurType;
+import javafx.scene.effect.DropShadow;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
@@ -43,6 +50,9 @@ public final class GraphRenderer {
 
     private static final Color COLOR_CONTROL_HOVER = Color.web("#ffffff", 0.08);
     private static final Color COLOR_EXPANDED_SHADOW = Color.web("#000000", 0.35);
+    private static final Color COLOR_LIFT_SHADOW = Color.web("#000000", 0.55);
+    /** How far, in pixels, a card being dragged to another column rises. */
+    private static final double LIFT = 6;
     /** Vertical centre of the first task, measured from the top of the card. */
     private static final double TASKS_TOP = 50;
     private static final double ROW = 17;
@@ -76,6 +86,8 @@ public final class GraphRenderer {
 
     private final Map<Integer, Font> fonts =new HashMap<>();
     private final Map<Integer, Font> boldFonts = new HashMap<>();
+    /** Draws the cards whose shape is not the plain card (D-82). */
+    private final Pen pen = new Pen();
 
     int draw(GraphView t, GraphicsContext g, Camera c, double width, double height) {
         viewWidth = width;
@@ -115,9 +127,13 @@ public final class GraphRenderer {
                 expandedCards.add(card);
                 continue;
             }
+            if (card.id().equals(t.lifted)) {
+                continue;
+            }
             if (t.levelTransition < 1) {
                 // Both levels draw the same card: it stays solid and only what is inside fades.
-                if (!card.isFile() && t.level != ZoomLevel.FARTHEST && t.previousLevel != ZoomLevel.FARTHEST) {
+                if (ShapePainters.of(card.look()) == null && t.level != ZoomLevel.FARTHEST
+                        && t.previousLevel != ZoomLevel.FARTHEST) {
                     double e = c.scale();
                     double w = Node.WIDTH * e;
                     double h = Node.HEIGHT * e;
@@ -134,6 +150,7 @@ public final class GraphRenderer {
         for (CardData card : expandedCards) {
             drawExpanded(t, g, c, card, t.visuals.get(card.id()));
         }
+        drawLifted(t, g, c);
         drawHandles(t, g, c);
         drawConnectionInProgress(t, g, c);
         drawTooltip(t, g, c);
@@ -142,7 +159,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand and maximize buttons, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, MAXIMIZE, TASK }
+        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -590,33 +607,26 @@ public final class GraphRenderer {
         return 3 + 9 * card.weight();
     }
 
-    /** A file placed in the graph: a smaller page with its name and a folded corner. */
-    private void drawFile(GraphicsContext g, Camera c, CardData card, double cx, double cy, boolean selected) {
+    /** The card being dragged to another column: raised a little, with a soft shadow under it, over everything. */
+    private void drawLifted(GraphView t, GraphicsContext g, Camera c) {
+        CardData card = t.lifted == null ? null : t.cards.get(t.lifted);
+        GraphView.Visual v = card == null ? null : t.visuals.get(card.id());
+        if (v == null || showsExpanded(t, card)) {
+            return;
+        }
         double e = c.scale();
-        double w = Node.WIDTH * 0.6 * e;
-        double h = Node.HEIGHT * 0.8 * e;
-        double x = cx - w / 2;
-        double y = cy - h / 2;
-        double fold = Math.max(4, 14 * e);
-        g.setFill(COLOR_CARD);
-        g.fillPolygon(new double[]{x, x + w - fold, x + w, x + w, x},
-                new double[]{y, y, y + fold, y + h, y + h}, 5);
-        g.setStroke(selected ? COLOR_SELECTION : card.stateColor());
-        g.setLineWidth(selected ? 2 : 1.2);
-        g.strokePolygon(new double[]{x, x + w - fold, x + w, x + w, x},
-                new double[]{y, y, y + fold, y + h, y + h}, 5);
-        g.strokeLine(x + w - fold, y, x + w - fold, y + fold);
-        g.strokeLine(x + w - fold, y + fold, x + w, y + fold);
-        if (card.inError()) {
-            g.setStroke(COLOR_BLOCKED);
-            g.setLineDashes(6, 5);
-            g.strokeRect(x - 3, y - 3, w + 6, h + 6);
-            g.setLineDashes((double[]) null);
+        GraphView.Visual raised = new GraphView.Visual(new Point(v.x, v.y - LIFT / e));
+        if (t.level != ZoomLevel.FARTHEST) {
+            double w = Node.WIDTH * e;
+            double h = Node.HEIGHT * e;
+            double corner = Math.max(3, 16 * e);
+            g.save();
+            g.setEffect(new DropShadow(BlurType.GAUSSIAN, COLOR_LIFT_SHADOW, 24, 0, 0, LIFT + 4));
+            g.setFill(COLOR_CARD);
+            g.fillRoundRect(c.screenX(raised.x) - w / 2, c.screenY(raised.y) - h / 2, w, h, corner, corner);
+            g.restore();
         }
-        if (e > 0.3) {
-            text(g, (card.inError() ? "\u26a0 " : "") + card.title(), x + 10 * e, y + h / 2, w - 20 * e,
-                    13 * e, false, COLOR_TEXT, VPos.CENTER);
-        }
+        drawCard(t, g, c, card, raised, t.level);
     }
 
     private void drawCard(GraphView t, GraphicsContext g, Camera c, CardData card,
@@ -624,8 +634,12 @@ public final class GraphRenderer {
         double cx = c.screenX(v.x);
         double cy = c.screenY(v.y);
         boolean selected = t.isSelected(card.id());
+        ShapePainter painter = ShapePainters.of(card.look());
         if (renderLevel == ZoomLevel.FARTHEST) {
             double r = dotRadius(card);
+            if (painter != null && painter.paintDot(pen.use(g), card, cx, cy, r, selected)) {
+                return;
+            }
             g.setFill(card.stateColor());
             g.fillOval(cx - r, cy - r, 2 * r, 2 * r);
             if (selected) {
@@ -635,16 +649,21 @@ public final class GraphRenderer {
             }
             return;
         }
-        if (card.isFile()) {
-            drawFile(g, c, card, cx, cy, selected);
-            return;
-        }
 
         double e = c.scale();
         double w = Node.WIDTH * e;
         double h = Node.HEIGHT * e;
         double x = cx - w / 2;
         double y = cy - h / 2;
+        if (painter != null) {
+            painter.paint(pen.use(g), card, new Frame(x, y, w, h, e, renderLevel, selected, renderLevel == t.level,
+                    t.revealed.contains(card.id()), (kind, index, cx0, cy0, cw, ch) -> {
+                        Control control = new Control(card.id(), kind, index, cx0, cy0, cw, ch);
+                        controls.add(control);
+                        return control.contains(t.mouseX, t.mouseY);
+                    }));
+            return;
+        }
         if (renderLevel != ZoomLevel.FAR) {
             g.setFill(COLOR_SHADOW);
             double corner = Math.max(3, 16 * e);
