@@ -1,122 +1,83 @@
 # SecondBrain
 
-> Nome provisório. Projeto em fase de **planejamento**.
+> Nome provisório. Em desenvolvimento.
 
-Um aplicativo de notas no estilo de um vault, um second brain: guarda o que você já sabe e organiza o que vem depois. As notas ficam num **grafo de cards** espalhados num espaço infinito, ligados por **links** e por **dependências**, e agrupados em **grafos** independentes. Com funcionalidades acompanham o fluxo de quem estuda, pesquisa e desenvolve.
+Um app para organizar o que você estuda, pesquisa e planeja. Suas notas viram cards ligados entre si, e você vê o caminho inteiro: do que já sabe até o que vem depois.
 
-Cada card é a miniaturização de uma nota em **Markdown** ou **LaTeX**, à sua escolha: linguagens de marcação simples, que dão para escrever rápido e abrem fora do app. Cada card também pode ter a seu próprio **grafo interna**, com cards menores, arquivos e notas.
+Pense numa graduação, num idioma ou num projeto grande. Hoje esse conhecimento fica espalhado: a ementa num PDF, as anotações num editor, as provas no calendário, os livros numa pasta, as tarefas numa lista. No SecondBrain tudo isso se ne. Cada matéria, capítulo ou etapa é um card com a sua nota, as suas tarefas, as suas datas e os livros que você usa, e os cards se ligam pela ordem em que fazem sentido. Assim dá para ver de uma vez o que você já domina, o que está estudando agora e o que ainda depende de outra coisa.
+
+O mesmo conteúdo aparece do jeito que a hora pede: um mapa para planejar, um quadro para acompanhar o andamento, um calendário para não perder prazos, uma estante para ler. Você escreve suas notas em LaTeX ou Markdown, lê seus livros, revisa com flashcards e mantém o foco com pomodoro, sem trocar de programa. 
+
+![Uma trilha de estudo no grafo](docs/imagens/01-grafo-criar-conexao.png)
 
 ---
 
-## Telas
+## O que ele faz por você
 
-<sub>Protótipos do Figma; a interface atual do app ainda é provisória.</sub>
+### Monte o seu plano de estudo como uma árvore
 
-**Grafo: criar conexão arrastando**
+Ligue as matérias, os capítulos ou as etapas de um projeto pela ordem em que precisam acontecer. O app arruma tudo sozinho e mostra o que já dá para começar e o que ainda depende de outra coisa, como uma árvore de habilidades de jogo. Cada card pode ter o seu próprio grafo por dentro, com os assuntos daquela matéria.
 
-![Grafo: criar conexão arrastando](docs/imagens/01-grafo-criar-conexao.png)
+![Arrastando um card para outra coluna do plano](docs/imagens/15-colunas.png)
 
-**Kanban agrupado por estado**
+### Mostra as mesmas notas do jeito que você precisa
+
+As notas são as mesmas, e você escolhe como ver: grafo, kanban por estado, lista ou calendário com as suas provas e entregas. Mudou num lugar, mudou em todos.
 
 ![Kanban agrupado por estado](docs/imagens/02-kanban-por-estado.png)
 
-**Edição do card com a nota (duplo clique)**
+![Calendário com as datas das trilhas e do Google](docs/imagens/07-calendario-evento-google.png)
 
-![Edição do card com a nota (duplo clique)](docs/imagens/03-edicao-do-card-com-nota.png)
+### Escreve em LaTeX com o PDF ao lado
 
-**Grafo com o explorador recolhido**
+Notas em LaTeX com o PDF compilado do lado, sem instalar nada além do app. Um clique duplo no PDF leva direto à linha do texto. Tarefas, datas e bibliografia ficam no próprio card.
 
-![Grafo com o explorador recolhido](docs/imagens/04-grafo-explorador-recolhido.png)
+![Editando o card e a nota LaTeX](docs/imagens/03-edicao-do-card-com-nota.png)
 
-**Disposição radial em bolinhas**
+### Junta os seus livros num lugar só
 
-![Disposição radial em bolinhas](docs/imagens/05-radial-bolinhas.png)
+Uma estante com seus livros, artigos e slides. O leitor guarda onde você parou, tem modo noturno, página dupla ou rolagem contínua, e as marcações ficam ligadas às suas notas.
 
-**Disposição radial afastada (miniaturas)**
+![Estante](docs/imagens/11-estante.png)
 
-![Disposição radial afastada (miniaturas)](docs/imagens/06-radial-miniaturas.png)
+![Leitor de livros](docs/imagens/12-leitor-modo-teatro.png)
 
-**Calendário com evento do Google**
+### Mantenha o foco
 
-![Calendário com evento do Google](docs/imagens/07-calendario-evento-google.png)
+Pomodoro com um clique, captura rápida de qualquer programa do Windows para uma caixa de entrada, e lembretes que esperam a sua pausa.
 
----
+![Foco](docs/imagens/13-foco.png)
 
-## A ideia em uma imagem
+### Revisa com flashcards
 
-```
-Trilha "Engenharia de Computação"
+Qualquer card vira flashcard, com repetição espaçada para revisar na hora certa.
 
-  [Cálculo I] ──► [Integração e Séries] ──► [Várias Variáveis I] ──► [Várias Variáveis II] ──► [EDO]
-                          │                          │
-                          └──► [Estatística]         └──► [Fundamentos de Mecânica] ──► [OFT]
-                                    ┊
-                                    ┊ (link)
-                                    ┊
-                             (O Andar do Bêbado)
+![Flashcards por fase](docs/imagens/16-flashcards.png)
 
-Trilha "Idiomas"
+### Abre onde você parou
 
-  [Línguas] ──► [Francês] ──► [A1] ──► [A2] ──► [B1] ...
-            └─► [Inglês]  ──► [A1] ──► [A2] ──► [B1] ...
-```
+A tela inicial mostra o que você mexeu por último, as próximas datas e os livros que está lendo.
 
-- **Setas contínuas:** dependências. Ordena os cards para estruturar um plano de estudo, pesquisa ou de projeto. 
-- **Linha pontilhada:** link, para navegar de uma nota a outra.
-- **Disposição:** a imagem mostra a auto-organização horizontal, em que cada card fica à direita do que vem antes dele. O grafo também pode ser arrumado em outros arranjos, como uma grafo circular ao redor de um card.
-- **Cor da faixa no topo do card:** um estado ou propriedade do card..
+![Tela inicial](docs/imagens/14-inicio.png)
 
 ---
 
-## Princípios
+## Seus arquivos continuam seus
 
-1. **O grafo é a tela principal.** As notas são cards num espaço infinito.
-2. **Um card é uma nota.** O card do grafo é uma miniatura da nota completa.
-3. **Dependência é estrutura.** As conexões definem a ordem e permitem uma espécie de gameficação do aprendizado.
-4. **Menos é mais, mais é mais.** O zoom semântico decide o que aparece em cada nível. Zoom-out mostra mais cards com menos detalhes e ao dar zoom em um card é possível visualizar mais informações e metadados.
-5. **Os arquivos são seus.** As notas são `.md` ou `.tex`, sem sintaxe nem pacote próprios, e funcionam em qualquer editor ou distribuição LaTeX. 
+As notas são arquivos `.tex` ou `.md` comuns, numa pasta do seu computador. Abrem em qualquer editor, mesmo sem o app.
 
 ---
 
-## Conceitos
+## Estado do projeto
 
-| Termo             | O que é                                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Trilha**        | Um grafo de cards independentes, como "Matérias da Engenharia de Computação", "Idiomas" ou "Leituras".                                                                    |
-| **Card**          | Uma nota no grafo. Tem título, estado, e propriedades: como tarefas e progresso.                                                                                          |
-| **Tipo de card**  | Preset inicial criado pelo usuário: nome e ícone compartilhados, mais as propriedades que o card recebe ao ser criado.                                                                                                     |
-| **Propriedades**  | Campos personalizados do card. Alguns já vêm prontos, como:  tarefas, progresso, bibliografia, vídeos e relacionados.                                                     |
-| **Grafo interno** | O grafo de dentro de um card, como os assuntos de Cálculo II. Usa os mesmos cards, de forma recursiva.                                                                    |
-| **Nota**          | O texto do card, um arquivo `.md` ou `.tex`.                                                                                                                              |
-| **Conexão**       | Ordem, precedência e dependência entre cards. Linha contínua com seta.                                                                                                    |
-| **Link**          | Um link entre notas e elementos do grafo, para navegar entre eles. Linha tracejada.                                                                                       |
-| **Nota pontual**  | Uma nota pequena e simples, (um livro avulso, um artigo, um PDF), que fica perto de um card e só aparece quando você se aproxima dele.                                    |
-| **Nota fantasma** | Uma sugestão de novo card que aparece, translucida e com contorno tracejado, ao lado de um card com elementos especiais (`\section`, `\chapter` ou um título em Markdown) |
+Em desenvolvimento, em Java 25 com JavaFX. As telas acima são os protótipos do Figma; a interface do app ainda está sendo construída.
 
----
-
-## Estado do card
-
-O estado aparece numa **faixa colorida no topo do card**, sem rótulo de texto.
-É possivel criar estados personalizados, escolher uma cor RGB ou Hexadecimal para o estado.
-
-Exemplos:
-
-| Cor      | Estado       |
-| -------- | ------------ |
-| Azul     | Em andamento |
-| Amarelo  | Disponível   |
-| Vermelho | Bloqueado    |
-| Verde    | Concluído    |
-
----
-
-## Documentação
-
-| Documento                                    | Conteúdo                                                                                      |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [Grafo e conexões](docs/grafo-e-conexoes.md) | Trilhas, conexões, dependências, zoom semântico, auto-organização e bolinhas                  |
-| [Cards e notas](docs/cards-e-notas.md)       | Tipos de card, estrutura, grafo, arquivos, notas pontuais, notas fantasmas e o editor do card |
-| [LaTeX](docs/latex.md)                       | Formato das notas, leitura, edição e compilação                                               |
-| [Interface](docs/interface.md)               | Telas desenhadas no Figma, uma por uma                                                        |
-| [Stack](docs/stack.md)                       | Java 25, JavaFX e Maven: versões, como rodar e os pacotes do código                           |
+| Documento | Conteúdo |
+| --- | --- |
+| [Modelagem](docs/modelagem.md) | Casos de uso, modelo de dados e cada interação das telas |
+| [Grafo e conexões](docs/grafo-e-conexoes.md) | Trilhas, dependências, disposições e zoom |
+| [Cards e notas](docs/cards-e-notas.md) | Tipos de card, propriedades e o editor |
+| [LaTeX](docs/latex.md) | Formato das notas e compilação |
+| [Interface](docs/interface.md) | Telas desenhadas no Figma |
+| [Implementação](docs/implementacao.md) | Fases, branches e como rodar |
+| [Stack](docs/stack.md) | Versões, como rodar e os pacotes do código |
