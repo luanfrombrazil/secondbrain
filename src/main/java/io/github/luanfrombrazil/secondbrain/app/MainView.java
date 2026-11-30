@@ -265,9 +265,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         graphTab.setToggleGroup(group);
         kanbanTab.setToggleGroup(group);
         calendarTab.setToggleGroup(group);
-        graphTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("graph", 16));
-        kanbanTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("kanban", 16));
-        calendarTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("calendar", 16));
+        graphTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("graph", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
+        kanbanTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("kanban", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
+        calendarTab.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("calendar", io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
         graphTab.setSelected(true);
         // A tab cannot be unselected by clicking it again: one view is always showing.
         group.selectedToggleProperty().addListener((o, before, now) -> {
@@ -441,7 +441,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** A square button with one of the screens' icons and a tooltip. */
     static Button iconButton(String icon, String tip) {
         Button button = new Button();
-        button.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon(icon, 16));
+        button.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon(icon,
+                io.github.luanfrombrazil.secondbrain.ui.Icons.TOOLBAR));
         button.getStyleClass().add("icon-button");
         button.setTooltip(new javafx.scene.control.Tooltip(tip));
         button.setAccessibleText(tip);
@@ -592,11 +593,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
             settings.setOnAction(a -> GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting, explorerOption()));
-            // No close button on the window: leaving the app is here, in red.
-            javafx.scene.control.MenuItem quit = new javafx.scene.control.MenuItem("Sair");
-            quit.getStyleClass().add("danger-item");
-            quit.setOnAction(a -> javafx.application.Platform.exit());
-            showMenu(more, List.of(preamble, settings, new javafx.scene.control.SeparatorMenuItem(), quit));
+            // Leaving the app is the × of the window, not an item here.
+            showMenu(more, List.of(preamble, settings));
         });
 
         Pane space = new Pane();
@@ -611,32 +609,62 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         HBox bar = new HBox(6, path, divider, tabs(), space, graphTools, kanbanTools, more, windowButtons());
         bar.setFillHeight(false);
         bar.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(0, 12, 0, 12));
-        bar.setMinHeight(48);
-        bar.setPrefHeight(48);
+        // The window buttons touch the right edge, as in Windows: no padding on that side.
+        bar.setPadding(new Insets(0, 0, 0, 12));
+        bar.setMinHeight(TITLE_BAR);
+        bar.setPrefHeight(TITLE_BAR);
         bar.getStyleClass().add("track-bar");
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(bar);
         return bar;
     }
 
-    /** Minimize and maximize, set apart from the rest of the bar; there is no close button. */
+    /** The height of the bar that is also the window's title bar, as in IntelliJ's New UI. */
+    static final double TITLE_BAR = 40;
+
+    /**
+     * Minimize, maximize (restore while maximized) and close, in the Windows order and look:
+     * 46 px wide, the whole height of the bar, 10 px glyphs; close turns red under the mouse.
+     */
     static HBox windowButtons() {
-        Button minimize = iconButton("minus", "Minimizar");
+        Button minimize = windowButton("minimize", "Minimizar");
         minimize.setOnAction(e -> {
             if (minimize.getScene().getWindow() instanceof Stage stage) {
                 stage.setIconified(true);
             }
         });
-        Button maximize = iconButton("square", "Maximizar ou restaurar");
+        Button maximize = windowButton("maximize", "Maximizar");
         maximize.setOnAction(e -> {
             if (maximize.getScene().getWindow() instanceof Stage stage) {
                 io.github.luanfrombrazil.secondbrain.ui.WindowFrame.toggleMaximize(stage);
             }
         });
-        HBox buttons = new HBox(2, minimize, maximize);
+        // The same state whichever way the window was maximized: button, double click, drag to the top.
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.onMaximizedChanged(maximize, maximized -> {
+            String tip = maximized ? "Restaurar" : "Maximizar";
+            maximize.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.windowGlyph(maximized ? "restore" : "maximize"));
+            maximize.getTooltip().setText(tip);
+            maximize.setAccessibleText(tip);
+        });
+        Button close = windowButton("close", "Fechar");
+        close.getStyleClass().add("window-close");
+        close.setOnAction(e -> javafx.application.Platform.exit());
+        HBox buttons = new HBox(0, minimize, maximize, close);
         buttons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        buttons.setMinHeight(TITLE_BAR);
+        buttons.setPrefHeight(TITLE_BAR);
         HBox.setMargin(buttons, new Insets(0, 0, 0, 28));
         return buttons;
+    }
+
+    private static Button windowButton(String glyph, String tip) {
+        Button button = new Button();
+        button.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.windowGlyph(glyph));
+        button.getStyleClass().add("window-button");
+        button.setTooltip(new javafx.scene.control.Tooltip(tip));
+        button.setAccessibleText(tip);
+        button.setFocusTraversable(false);
+        button.setMaxHeight(Double.MAX_VALUE);
+        return button;
     }
 
     private void editPreamble() {

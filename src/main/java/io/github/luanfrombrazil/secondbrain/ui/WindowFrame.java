@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.ui;
 
+import javafx.collections.MapChangeListener;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -13,6 +14,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The app draws its own title bar, as VS Code and Obsidian do, so what Windows did for the
@@ -26,6 +28,8 @@ public final class WindowFrame {
     private static final double MIN_WIDTH = 900;
     private static final double MIN_HEIGHT = 560;
     private static final String RESTORE = "secondbrain.restore";
+    /** Set while the window fills the work area; a window snapped to a side is not maximized. */
+    private static final String MAXIMIZED = "secondbrain.maximized";
 
     private WindowFrame() {
     }
@@ -47,8 +51,8 @@ public final class WindowFrame {
             if (!dragging[0] || stage == null) {
                 return;
             }
-            if (isMaximized(stage)) {
-                // Leaving the maximized window: it comes back to its size under the mouse.
+            if (stage.getProperties().containsKey(RESTORE)) {
+                // Leaving the maximized (or snapped) window: it comes back to its size under the mouse.
                 Rectangle2D before = restoreBounds(stage);
                 double ratio = grab[0] / stage.getWidth();
                 restore(stage);
@@ -135,7 +139,29 @@ public final class WindowFrame {
     }
 
     public static boolean isMaximized(Stage stage) {
-        return stage != null && stage.getProperties().containsKey(RESTORE);
+        return stage != null && stage.getProperties().containsKey(MAXIMIZED);
+    }
+
+    /**
+     * Calls {@code update} with whether the node's window is maximized, now and on every change:
+     * the button, a double click on the bar, a drag to the top of the screen or away from it.
+     * The node may not be in a window yet; it starts following one as soon as it is.
+     */
+    public static void onMaximizedChanged(Node node, Consumer<Boolean> update) {
+        MapChangeListener<Object, Object> listener = change -> {
+            if (MAXIMIZED.equals(change.getKey())) {
+                update.accept(change.wasAdded());
+            }
+        };
+        node.sceneProperty().flatMap(Scene::windowProperty).subscribe((before, now) -> {
+            if (before instanceof Stage old) {
+                old.getProperties().removeListener(listener);
+            }
+            if (now instanceof Stage stage) {
+                stage.getProperties().addListener(listener);
+            }
+            update.accept(now instanceof Stage stage && isMaximized(stage));
+        });
     }
 
     /** Fills the screen's work area, leaving the taskbar visible, or gives the old size back. */
@@ -151,16 +177,18 @@ public final class WindowFrame {
     }
 
     private static void maximize(Stage stage) {
-        if (!isMaximized(stage)) {
+        if (!stage.getProperties().containsKey(RESTORE)) {
             stage.getProperties().put(RESTORE,
                     new Rectangle2D(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()));
         }
         Rectangle2D area = screenOf(stage.getX() + stage.getWidth() / 2, stage.getY() + 10).getVisualBounds();
         apply(stage, area);
+        stage.getProperties().put(MAXIMIZED, Boolean.TRUE);
     }
 
     private static void snap(Stage stage, Rectangle2D bounds) {
-        if (!isMaximized(stage)) {
+        stage.getProperties().remove(MAXIMIZED);
+        if (!stage.getProperties().containsKey(RESTORE)) {
             stage.getProperties().put(RESTORE,
                     new Rectangle2D(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()));
         }
@@ -170,6 +198,7 @@ public final class WindowFrame {
     private static void restore(Stage stage) {
         Rectangle2D bounds = restoreBounds(stage);
         stage.getProperties().remove(RESTORE);
+        stage.getProperties().remove(MAXIMIZED);
         stage.setWidth(bounds.getWidth());
         stage.setHeight(bounds.getHeight());
     }
