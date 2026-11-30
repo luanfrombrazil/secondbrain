@@ -4,6 +4,7 @@ module io.github.luanfrombrazil.secondbrain {
     requires java.desktop;
     requires java.prefs;
     requires java.logging;
+    requires java.xml;
     requires org.fxmisc.richtext;
     requires org.fxmisc.flowless;
     requires org.apache.pdfbox;

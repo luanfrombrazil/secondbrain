@@ -492,6 +492,32 @@ public final class Vault implements AutoCloseable {
         return Files.exists(file) ? YamlFiles.read(file) : Map.of();
     }
 
+    /**
+     * A small data file of the app in .secondbrain/ (the reading positions, the cache of the
+     * Biblioteca...), empty when it does not exist yet.
+     *
+     * @param name a plain name, such as "reading"; the file is name.yaml
+     */
+    public Map<String, Object> readData(String name) throws IOException {
+        Path file = dataFile(name);
+        if (!Files.exists(file)) {
+            return Map.of();
+        }
+        Map<String, Object> data = YamlFiles.read(file);
+        return data == null ? Map.of() : data;
+    }
+
+    public void saveData(String name, Map<String, Object> data) throws IOException {
+        YamlFiles.write(dataFile(name), new LinkedHashMap<>(data));
+    }
+
+    private Path dataFile(String name) {
+        if (!name.matches("[a-z][a-z0-9-]*")) {
+            throw new IllegalArgumentException("Not a data file name: " + name);
+        }
+        return root.resolve(APP_FOLDER).resolve(name + ".yaml");
+    }
+
     public void saveSettings(Map<String, Object> settings) throws IOException {
         Map<String, Object> data = new LinkedHashMap<>(settings);
         data.put("version", VERSION);

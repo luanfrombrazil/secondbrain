@@ -1,0 +1,760 @@
+package io.github.luanfrombrazil.secondbrain.shelf;
+
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import javafx.css.PseudoClass;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.TextAlignment;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
+
+/**
+ * The Estante module (D-85, D-93): the Biblioteca as covers, in a grid or in one row per track,
+ * with a panel of the chosen document on the right. It shows only what it is given: the files,
+ * the cards and the reading positions stay with the app.
+ */
+public final class ShelfView extends BorderPane {
+
+    public enum Kind {
+        BOOK("Livros", "livro", "livros"),
+        SLIDES("Slides", "apresentação", "apresentações"),
+        ARTICLE("Artigos", "artigo", "artigos");
+
+        private final String label;
+        private final String one;
+        private final String many;
+
+        Kind(String label, String one, String many) {
+            this.label = label;
+            this.one = one;
+            this.many = many;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /**
+     * A mark made while reading, shown as a little tab on the edge of the cover.
+     *
+     * @param at    where in the document, from 0 (start) to 1 (end)
+     * @param color the color of the note (D-82)
+     */
+    public record Mark(double at, Color color) {
+    }
+
+    /**
+     * One document on the shelf.
+     *
+     * @param trackName   the track of the cards linked to it, or null for none
+     * @param progress    from 0 to 1
+     * @param page        the page the reading stopped at, or 0
+     * @param where       "Biblioteca / Cálculo": the folder of the file
+     * @param linkedCards the titles of the cards linked to the file
+     * @param published   "Cengage, 2013" or "NeurIPS 2017"; null when unknown
+     * @param citation    the BibTeX of an article, or null
+     */
+    public record Book(String id, Kind kind, String title, String author, String format, String published,
+                       int pages, String trackName, Color trackColor, Color cover, double progress, int page,
+                       boolean done, List<Mark> marks, String fileName, String where, List<String> linkedCards,
+                       String summary, String doi, String citation) {
+    }
+
+    /** What the shelf asks the app to do. */
+    public interface Host {
+        /** Continuar leitura, or a double click on a cover. */
+        void open(String id);
+
+        /** The Biblioteca folder is chosen, or changed. */
+        void chooseFolder();
+
+        /** Copiar citação: puts the text in the clipboard. */
+        void copy(String text);
+
+        /** Shows the file in the system's file manager. */
+        default void reveal(String id) {
+        }
+    }
+
+    private enum Status {
+        ALL("Todos"), READING("Lendo"), NOT_STARTED("Não iniciados"), DONE("Lidos");
+
+        private final String label;
+
+        Status(String label) {
+            this.label = label;
+        }
+
+        boolean accepts(Book book) {
+            return switch (this) {
+                case ALL -> true;
+                case READING -> !book.done() && book.progress() > 0;
+                case NOT_STARTED -> !book.done() && book.progress() <= 0;
+                case DONE -> book.done();
+            };
+        }
+    }
+
+    private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
+    private static final double COVER_WIDTH = 120;
+    private static final double COVER_HEIGHT = 172;
+
+    private final Host host;
+    private final List<Book> books = new ArrayList<>();
+    private final TextField search = new TextField();
+    private final Label count = new Label();
+    private final HBox filters = new HBox(8);
+    private final VBox content = new VBox(18);
+    private final ScrollPane scroll = new ScrollPane(content);
+    private final VBox panel = new VBox();
+    private final StackPane body = new StackPane();
+    private Kind kind;
+    private Status status = Status.ALL;
+    private String track;
+    private boolean carousel;
+    private String selected;
+    private boolean hasFolder = true;
+
+    public ShelfView(Host host) {
+        this.host = host;
+        getStyleClass().add("shelf");
+        Label title = new Label("Estante");
+        title.getStyleClass().add("shelf-title");
+        count.getStyleClass().add("home-meta");
+        search.setPromptText("Título, autor, trecho…");
+        search.getStyleClass().add("shelf-search");
+        search.textProperty().addListener((o, a, b) -> refresh());
+        Node searchIcon = Icons.icon("search", 16);
+        StackPane searchBox = new StackPane(search, searchIcon);
+        StackPane.setAlignment(searchIcon, Pos.CENTER_LEFT);
+        StackPane.setMargin(searchIcon, new Insets(0, 0, 0, 10));
+        searchBox.setPrefWidth(240);
+        searchBox.setMaxWidth(240);
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox header = new HBox(12, title, count, space, searchBox);
+        header.setAlignment(Pos.CENTER_LEFT);
+        // The count sits on the title's baseline, as in the screens.
+        HBox.setMargin(count, new Insets(6, 0, 0, 0));
+        filters.setAlignment(Pos.CENTER_LEFT);
+
+        content.setPadding(new Insets(0, 32, 32, 32));
+        content.getStyleClass().add("shelf-content");
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("shelf-scroll");
+        VBox top = new VBox(20, header, filters);
+        top.setPadding(new Insets(24, 32, 20, 32));
+        VBox main = new VBox(top, scroll);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        body.getChildren().setAll(main);
+        setCenter(body);
+
+        panel.getStyleClass().add("shelf-panel");
+        panel.setPrefWidth(340);
+        panel.setMinWidth(340);
+        panel.setMaxWidth(340);
+    }
+
+    /** Shows the documents; without a Biblioteca folder, the shelf asks for one. */
+    public void show(List<Book> documents, boolean folderChosen) {
+        books.clear();
+        books.addAll(documents);
+        hasFolder = folderChosen;
+        if (selected != null && books.stream().noneMatch(b -> b.id().equals(selected))) {
+            selected = null;
+        }
+        if (selected == null && !books.isEmpty()) {
+            selected = books.getFirst().id();
+        }
+        refresh();
+    }
+
+    /** For tests: the documents passing the filters, in order. */
+    public List<String> shownIds() {
+        return filtered().stream().map(Book::id).toList();
+    }
+
+    public void select(String id) {
+        selected = id;
+        refresh();
+    }
+
+    public String selected() {
+        return selected;
+    }
+
+    public void setKind(Kind wanted) {
+        kind = wanted;
+        refresh();
+    }
+
+    public void setCarousel(boolean rows) {
+        carousel = rows;
+        refresh();
+    }
+
+    private void refresh() {
+        if (!hasFolder) {
+            showEmpty("A Biblioteca é uma pasta fora do acervo, para livros, slides e artigos (D-85).",
+                    "Escolher a pasta da Biblioteca");
+            return;
+        }
+        if (books.isEmpty()) {
+            showEmpty("Nenhum PDF ou EPUB na pasta da Biblioteca ainda.", "Trocar a pasta da Biblioteca");
+            return;
+        }
+        body.getChildren().getFirst().setVisible(true);
+        if (body.getChildren().size() > 1) {
+            body.getChildren().remove(1, body.getChildren().size());
+        }
+        fillFilters();
+        List<Book> shown = filtered();
+        count.setText(kind == null ? shown.size() + (shown.size() == 1 ? " item" : " itens")
+                : shown.size() + " " + (shown.size() == 1 ? kind.one : kind.many));
+        content.getChildren().clear();
+        if (shown.isEmpty()) {
+            Label none = new Label("Nada encontrado com esses filtros.");
+            none.getStyleClass().add("home-empty");
+            content.getChildren().add(none);
+        } else if (carousel) {
+            rowsBy(shown, b -> b.trackName() == null ? "Sem trilha" : b.trackName(), true);
+        } else if (kind == null) {
+            rowsBy(shown, b -> b.kind().label(), false);
+        } else {
+            content.getChildren().add(grid(shown));
+        }
+        Book chosen = books.stream().filter(b -> b.id().equals(selected)).findFirst().orElse(null);
+        if (chosen == null) {
+            setRight(null);
+        } else {
+            fillPanel(chosen);
+            setRight(panel);
+        }
+    }
+
+    private void showEmpty(String text, String action) {
+        Label message = new Label(text);
+        message.getStyleClass().add("home-empty");
+        message.setWrapText(true);
+        message.setTextAlignment(TextAlignment.CENTER);
+        message.setMaxWidth(380);
+        Button choose = new Button(action);
+        choose.getStyleClass().add("primary-button");
+        choose.setOnAction(e -> host.chooseFolder());
+        Label title = new Label("Estante");
+        title.getStyleClass().add("shelf-title");
+        VBox box = new VBox(14, Icons.icon("shelf", 40), title, message, choose);
+        box.setAlignment(Pos.CENTER);
+        box.getStyleClass().add("shelf-empty");
+        body.getChildren().getFirst().setVisible(false);
+        if (body.getChildren().size() > 1) {
+            body.getChildren().set(1, box);
+        } else {
+            body.getChildren().add(box);
+        }
+        setRight(null);
+    }
+
+    private List<Book> filtered() {
+        String query = plain(search.getText() == null ? "" : search.getText().strip());
+        Predicate<Book> matches = b -> query.isEmpty() || plain(b.title()).contains(query)
+                || (b.author() != null && plain(b.author()).contains(query))
+                || (b.summary() != null && plain(b.summary()).contains(query));
+        return books.stream()
+                .filter(b -> kind == null || b.kind() == kind)
+                .filter(b -> track == null || track.equals(b.trackName()))
+                .filter(status::accepts)
+                .filter(matches)
+                .toList();
+    }
+
+    /** Tudo, Livros, Slides, Artigos; then the track and the reading state. */
+    private void fillFilters() {
+        filters.getChildren().clear();
+        filters.getChildren().add(chip("Tudo", kind == null, () -> setKind(null)));
+        for (Kind option : Kind.values()) {
+            long n = books.stream().filter(b -> b.kind() == option).count();
+            if (n > 0) {
+                filters.getChildren().add(chip(option.label() + " " + n, kind == option, () -> setKind(option)));
+            }
+        }
+        Region divider = new Region();
+        divider.getStyleClass().add("bar-divider");
+        HBox.setMargin(divider, new Insets(0, 4, 0, 4));
+        filters.getChildren().add(divider);
+        filters.getChildren().add(dropdown(track == null ? "Todas as trilhas" : track, menu -> {
+            ToggleGroup group = new ToggleGroup();
+            List<String> names = new ArrayList<>(books.stream().map(Book::trackName).filter(Objects::nonNull)
+                    .distinct().sorted().toList());
+            names.addFirst(null);
+            for (String name : names) {
+                RadioMenuItem item = new RadioMenuItem(name == null ? "Todas as trilhas" : name);
+                item.setToggleGroup(group);
+                item.setSelected(Objects.equals(name, track));
+                item.setOnAction(e -> {
+                    track = name;
+                    refresh();
+                });
+                menu.getItems().add(item);
+            }
+        }));
+        filters.getChildren().add(dropdown(status == Status.ALL ? "Todos os estados" : status.label, menu -> {
+            ToggleGroup group = new ToggleGroup();
+            for (Status option : Status.values()) {
+                long n = books.stream().filter(b -> kind == null || b.kind() == kind).filter(option::accepts).count();
+                RadioMenuItem item = new RadioMenuItem(option == Status.ALL ? "Todos os estados" : option.label + "  " + n);
+                item.setToggleGroup(group);
+                item.setSelected(option == status);
+                item.setOnAction(e -> {
+                    status = option;
+                    refresh();
+                });
+                menu.getItems().add(item);
+            }
+        }));
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        Button grid = toggle("list", "Grade", !carousel, () -> setCarousel(false));
+        Button rows = toggle("layers", "Carrossel por trilha", carousel, () -> setCarousel(true));
+        HBox switcher = new HBox(0, grid, rows);
+        switcher.getStyleClass().add("shelf-switch");
+        filters.getChildren().addAll(space, switcher);
+    }
+
+    private Node chip(String text, boolean on, Runnable action) {
+        Button chip = new Button(text);
+        chip.getStyleClass().add("shelf-chip");
+        chip.pseudoClassStateChanged(ON, on);
+        chip.setOnAction(e -> action.run());
+        return chip;
+    }
+
+    private Node dropdown(String text, java.util.function.Consumer<ContextMenu> fill) {
+        Button button = new Button(text, Icons.icon("chevron-down", 14));
+        button.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+        button.setGraphicTextGap(6);
+        button.getStyleClass().add("shelf-chip");
+        button.setOnAction(e -> {
+            ContextMenu menu = new ContextMenu();
+            fill.accept(menu);
+            menu.show(button, javafx.geometry.Side.BOTTOM, 0, 4);
+        });
+        return button;
+    }
+
+    private Button toggle(String icon, String tip, boolean on, Runnable action) {
+        Button button = new Button();
+        button.setGraphic(Icons.icon(icon, 16, on ? Color.web("#dfe1e5") : Icons.DEFAULT));
+        button.getStyleClass().add("shelf-toggle");
+        button.pseudoClassStateChanged(ON, on);
+        button.setTooltip(new Tooltip(tip));
+        button.setOnAction(e -> action.run());
+        return button;
+    }
+
+    /** Sections with a title and a count: one per kind (Tudo) or one per track (carousel). */
+    private void rowsBy(List<Book> shown, java.util.function.Function<Book, String> key, boolean byTrack) {
+        Map<String, List<Book>> groups = new LinkedHashMap<>();
+        if (!byTrack) {
+            for (Kind option : Kind.values()) {
+                List<Book> of = shown.stream().filter(b -> b.kind() == option).toList();
+                if (!of.isEmpty()) {
+                    groups.put(option.label(), of);
+                }
+            }
+        } else {
+            shown.stream().map(key).distinct()
+                    .sorted((a, b) -> "Sem trilha".equals(a) ? 1 : "Sem trilha".equals(b) ? -1 : a.compareTo(b))
+                    .forEach(name -> groups.put(name, shown.stream().filter(b -> key.apply(b).equals(name)).toList()));
+        }
+        for (var group : groups.entrySet()) {
+            Label name = new Label(group.getKey());
+            name.getStyleClass().add("shelf-section");
+            if (byTrack) {
+                Color color = group.getValue().getFirst().trackColor();
+                name.setGraphic(new javafx.scene.shape.Circle(4, color == null ? Color.web("#7a7e86") : color));
+                name.setGraphicTextGap(10);
+            }
+            Label n = new Label(String.valueOf(group.getValue().size()));
+            n.getStyleClass().add("home-meta");
+            Pane space = new Pane();
+            HBox.setHgrow(space, Priority.ALWAYS);
+            Button all = new Button("Ver tudo");
+            all.getStyleClass().add("link-button");
+            Kind of = group.getValue().getFirst().kind();
+            String trackName = group.getValue().getFirst().trackName();
+            all.setOnAction(e -> {
+                if (byTrack) {
+                    track = trackName;
+                    carousel = false;
+                    refresh();
+                } else {
+                    setKind(of);
+                }
+            });
+            HBox heading = new HBox(8, name, n, space, all);
+            heading.setAlignment(Pos.CENTER_LEFT);
+            HBox row = new HBox(34);
+            group.getValue().forEach(book -> row.getChildren().add(item(book)));
+            ScrollPane line = new ScrollPane(row);
+            line.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            line.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+            line.setFitToHeight(true);
+            line.getStyleClass().add("shelf-row");
+            line.setPadding(new Insets(4, 0, 8, 4));
+            // Room for the scroll bar under the covers, so it never hides the progress.
+            line.minHeightProperty().bind(row.heightProperty().add(26));
+            content.getChildren().add(new VBox(10, heading, line));
+        }
+    }
+
+    private Node grid(List<Book> shown) {
+        FlowPane grid = new FlowPane(34, 26);
+        grid.setPadding(new Insets(4, 0, 0, 4));
+        shown.forEach(book -> grid.getChildren().add(item(book)));
+        return grid;
+    }
+
+    /** One cover with its title, author, format, progress and, when finished, ✓ Lido. */
+    private Node item(Book book) {
+        Node cover = cover(book, 1);
+        StackPane frame = new StackPane(cover);
+        frame.getStyleClass().add("shelf-cover");
+        frame.pseudoClassStateChanged(ON, book.id().equals(selected));
+        frame.setAlignment(Pos.TOP_LEFT);
+        double width = book.kind() == Kind.SLIDES ? 212 : COVER_WIDTH;
+        Label title = new Label(book.title());
+        title.getStyleClass().add("shelf-item-title");
+        title.setMaxWidth(width);
+        Label author = new Label(book.author() == null ? "" : book.author());
+        author.getStyleClass().add("home-meta");
+        author.setMaxWidth(width - 36);
+        Label format = new Label(book.format());
+        format.getStyleClass().add("shelf-format");
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox byline = new HBox(4, author, space, format);
+        byline.setAlignment(Pos.CENTER_LEFT);
+        byline.setMaxWidth(width);
+        VBox box = new VBox(4, frame, title, byline);
+        VBox.setMargin(title, new Insets(8, 0, 0, 0));
+        if (book.done()) {
+            Label done = new Label("Lido", Icons.icon("check", 12, Color.web("#3a8f5c")));
+            done.getStyleClass().add("shelf-done");
+            box.getChildren().add(done);
+        } else if (book.progress() > 0) {
+            box.getChildren().add(progress(book.progress(), width));
+        }
+        box.setPrefWidth(width + 10);
+        box.setMaxWidth(width + 10);
+        box.getStyleClass().add("shelf-item");
+        box.setOnMouseClicked(e -> {
+            if (e.getClickCount() == 2) {
+                host.open(book.id());
+            } else {
+                select(book.id());
+            }
+        });
+        return box;
+    }
+
+    private static Node progress(double value, double width) {
+        Region track = new Region();
+        track.getStyleClass().add("progress-track");
+        Region fill = new Region();
+        fill.getStyleClass().add("progress-fill");
+        fill.setMaxWidth(value <= 0 ? 0 : width * Math.max(0.02, Math.min(1, value)));
+        StackPane bar = new StackPane(track, fill);
+        StackPane.setAlignment(fill, Pos.CENTER_LEFT);
+        bar.setMinSize(width, 3);
+        bar.setPrefSize(width, 3);
+        bar.setMaxSize(width, 3);
+        VBox.setMargin(bar, new Insets(6, 0, 0, 0));
+        return bar;
+    }
+
+    /**
+     * The cover drawn as in the screens: a colored book with a spine, the title, a short rule
+     * and the author; slides as a 16:9 card with the number of slides; an article as a page.
+     */
+    static Node cover(Book book, double scale) {
+        return switch (book.kind()) {
+            case SLIDES -> slidesCover(book, scale);
+            case ARTICLE -> articleCover(book, scale);
+            case BOOK -> bookCover(book, scale);
+        };
+    }
+
+    private static Node bookCover(Book book, double scale) {
+        double w = COVER_WIDTH * scale;
+        double h = COVER_HEIGHT * scale;
+        Rectangle paper = new Rectangle(w, h, book.cover());
+        paper.setArcWidth(4);
+        paper.setArcHeight(4);
+        Rectangle spine = new Rectangle(7 * scale, h, book.cover().deriveColor(0, 1, 0.8, 1));
+        Label title = new Label(book.title());
+        title.getStyleClass().add("cover-title");
+        title.setStyle("-fx-font-size: " + Math.round(12 * scale) + "px;");
+        title.setWrapText(true);
+        title.setMaxWidth(w - 22 * scale);
+        title.setMaxHeight(h * 0.55);
+        Rectangle rule = new Rectangle(24 * scale, 2 * scale, Color.web("#ffffff", 0.75));
+        Label author = new Label(book.author() == null ? "" : book.author());
+        author.getStyleClass().add("cover-author");
+        author.setStyle("-fx-font-size: " + Math.round(9 * scale) + "px;");
+        author.setMaxWidth(w - 26 * scale);
+        Pane page = new Pane(paper, spine, title, rule, author);
+        title.relocate(14 * scale, 16 * scale);
+        rule.relocate(16 * scale, 128 * scale);
+        author.relocate(16 * scale, 136 * scale);
+        page.setPrefSize(w + 7, h);
+        page.setMinSize(w + 7, h);
+        page.setMaxSize(w + 7, h);
+        // The little tabs of the marks, sticking out of the right edge where they are in the book.
+        for (Mark mark : book.marks()) {
+            Rectangle tab = new Rectangle(7, 5, mark.color());
+            tab.setArcWidth(2);
+            tab.setArcHeight(2);
+            tab.relocate(w - 1, 12 * scale + mark.at() * (h - 24 * scale));
+            page.getChildren().add(tab);
+        }
+        Rectangle clip = new Rectangle(w + 7, h);
+        page.setClip(clip);
+        return page;
+    }
+
+    private static Node slidesCover(Book book, double scale) {
+        double w = 212 * scale;
+        double h = 119 * scale;
+        Rectangle card = new Rectangle(w, h, book.cover());
+        card.setArcWidth(6);
+        card.setArcHeight(6);
+        Label title = new Label(book.title());
+        title.getStyleClass().add("cover-title");
+        title.setStyle("-fx-font-size: " + Math.round(14 * scale) + "px;");
+        title.setWrapText(true);
+        title.setMaxWidth(w - 28 * scale);
+        Rectangle rule = new Rectangle(40 * scale, 2 * scale, Color.web("#ffffff", 0.7));
+        Pane page = new Pane(card, title, rule);
+        title.relocate(14 * scale, 30 * scale);
+        rule.relocate(14 * scale, 76 * scale);
+        if (book.author() != null) {
+            Label sub = new Label(book.author());
+            sub.getStyleClass().add("cover-author");
+            sub.setStyle("-fx-font-size: " + Math.round(8 * scale) + "px;");
+            sub.setMaxWidth(w - 28 * scale);
+            page.getChildren().add(sub);
+            sub.relocate(14 * scale, 88 * scale);
+        }
+        if (book.pages() > 0) {
+            Label pages = new Label(String.valueOf(book.pages()));
+            pages.getStyleClass().add("slides-count");
+            page.getChildren().add(pages);
+            pages.relocate(w - 48 * scale, 8 * scale);
+        }
+        page.setPrefSize(w, h);
+        page.setMinSize(w, h);
+        page.setMaxSize(w, h);
+        return page;
+    }
+
+    private static Node articleCover(Book book, double scale) {
+        double w = COVER_WIDTH * scale;
+        double h = 160 * scale;
+        Rectangle paper = new Rectangle(w, h, Color.web("#f3f1ec"));
+        Label title = new Label(book.title());
+        title.getStyleClass().add("article-title");
+        title.setStyle("-fx-font-size: " + Math.round(7 * scale) + "px;");
+        title.setWrapText(true);
+        title.setTextAlignment(TextAlignment.CENTER);
+        title.setAlignment(Pos.CENTER);
+        title.setPrefWidth(w - 20 * scale);
+        Pane page = new Pane(paper, title);
+        title.relocate(10 * scale, 9 * scale);
+        Color ink = Color.web("#b9b8b2");
+        page.getChildren().add(line(28 * scale, 33 * scale, w - 56 * scale, 1, Color.web("#8c8b86")));
+        page.getChildren().add(line(22 * scale, 40 * scale, w - 44 * scale, 10 * scale, Color.web("#dcdbd6")));
+        // Two columns of text, as on the first page of a paper.
+        double column = (w - 30 * scale) / 2;
+        for (int i = 0; i < 13; i++) {
+            double y = (58 + i * 7) * scale;
+            page.getChildren().add(line(10 * scale, y, column, 2 * scale, ink));
+            page.getChildren().add(line(20 * scale + column, y, i == 12 ? column * 0.6 : column, 2 * scale, ink));
+        }
+        for (Mark mark : book.marks()) {
+            Rectangle tab = new Rectangle(7, 5, mark.color());
+            tab.relocate(w - 1, 12 * scale + mark.at() * (h - 24 * scale));
+            page.getChildren().add(tab);
+        }
+        page.setPrefSize(w + 7, h);
+        page.setMinSize(w + 7, h);
+        page.setMaxSize(w + 7, h);
+        return page;
+    }
+
+    private static Rectangle line(double x, double y, double w, double h, Color color) {
+        Rectangle rect = new Rectangle(w, h, color);
+        rect.relocate(x, y);
+        return rect;
+    }
+
+    /** The panel of the chosen document: only its data, the progress and Continuar leitura (D-85). */
+    private void fillPanel(Book book) {
+        panel.getChildren().clear();
+        Node cover = cover(book, 1);
+        StackPane coverBox = new StackPane(cover);
+        coverBox.setPadding(new Insets(28, 0, 8, 0));
+        Label title = new Label(book.title());
+        title.getStyleClass().add("shelf-panel-title");
+        title.setWrapText(true);
+        title.setTextAlignment(TextAlignment.CENTER);
+        title.setMaxWidth(292);
+        title.setAlignment(Pos.CENTER);
+        Label author = new Label(book.author() == null ? "" : book.author());
+        author.getStyleClass().add("label-text");
+        author.setWrapText(true);
+        author.setTextAlignment(TextAlignment.CENTER);
+        VBox heading = new VBox(4, title, author);
+        heading.setAlignment(Pos.CENTER);
+        heading.setPadding(new Insets(10, 0, 16, 0));
+
+        VBox data = new VBox(6);
+        data.getChildren().add(row("Formato", book.format()));
+        if (book.pages() > 0) {
+            data.getChildren().add(row(book.kind() == Kind.SLIDES ? "Slides" : "Páginas", String.valueOf(book.pages())));
+        }
+        if (book.published() != null) {
+            data.getChildren().add(row(book.kind() == Kind.ARTICLE ? "Publicado em" : "Editora", book.published()));
+        }
+        data.getChildren().add(row("Trilha", book.trackName() == null ? "—" : book.trackName()));
+
+        Region bar = new Region();
+        Node progress = progress(book.progress(), 292);
+        VBox.setMargin(progress, new Insets(0));
+        String where = book.done() ? "Lido" : book.page() > 0
+                ? (book.kind() == Kind.SLIDES ? "slide " : "p. ") + book.page() + (book.pages() > 0 ? " de " + book.pages() : "")
+                : "Não iniciado";
+        Label place = new Label(where);
+        place.getStyleClass().add("home-mono");
+        Label percent = new Label(Math.round(book.progress() * 100) + "%");
+        percent.getStyleClass().add("home-mono");
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox placeRow = new HBox(place, space, percent);
+        Button open = new Button(book.progress() > 0 && !book.done()
+                ? (book.kind() == Kind.SLIDES && book.page() > 0 ? "Continuar do slide " + book.page() : "Continuar leitura")
+                : "Começar a ler");
+        open.getStyleClass().add("primary-button");
+        open.setMaxWidth(Double.MAX_VALUE);
+        open.setOnAction(e -> host.open(book.id()));
+        VBox reading = new VBox(8, progress, placeRow, open);
+        reading.setPadding(new Insets(18, 0, 20, 0));
+        reading.getStyleClass().add("shelf-panel-section");
+
+        Label inLibrary = new Label("Na biblioteca");
+        inLibrary.getStyleClass().add("label-text");
+        VBox library = new VBox(10, inLibrary, fact("file", book.fileName(), book.where(), () -> host.reveal(book.id())));
+        if (!book.linkedCards().isEmpty()) {
+            int n = book.linkedCards().size();
+            library.getChildren().add(fact("link", "Ligado em " + n + (n == 1 ? " card" : " cards"),
+                    String.join(" · ", book.linkedCards()), null));
+        }
+        library.setPadding(new Insets(18, 0, 18, 0));
+        library.getStyleClass().add("shelf-panel-section");
+        VBox inner = new VBox(coverBox, heading, data, bar, reading, library);
+        if (book.kind() == Kind.ARTICLE && (book.summary() != null || book.citation() != null || book.doi() != null)) {
+            VBox article = new VBox(10);
+            article.getStyleClass().add("shelf-panel-section");
+            article.setPadding(new Insets(18, 0, 18, 0));
+            if (book.summary() != null) {
+                Label label = new Label("Resumo");
+                label.getStyleClass().add("label-text");
+                Label summary = new Label(book.summary());
+                summary.getStyleClass().add("label-text");
+                summary.setWrapText(true);
+                article.getChildren().addAll(label, summary);
+            }
+            if (book.citation() != null) {
+                Button copy = new Button("Copiar citação (BibTeX)");
+                copy.setOnAction(e -> host.copy(book.citation()));
+                article.getChildren().add(copy);
+            }
+            if (book.doi() != null) {
+                Label doi = new Label("DOI " + book.doi());
+                doi.getStyleClass().add("home-meta");
+                article.getChildren().add(doi);
+            }
+            inner.getChildren().add(article);
+        }
+        inner.setPadding(new Insets(0, 24, 24, 24));
+        ScrollPane panelScroll = new ScrollPane(inner);
+        panelScroll.setFitToWidth(true);
+        panelScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        panelScroll.getStyleClass().add("shelf-scroll");
+        VBox.setVgrow(panelScroll, Priority.ALWAYS);
+        panel.getChildren().setAll(panelScroll);
+    }
+
+    private static Node row(String name, String value) {
+        Label left = new Label(name);
+        left.getStyleClass().add("label-text");
+        Label right = new Label(value);
+        right.setWrapText(true);
+        right.setTextAlignment(TextAlignment.RIGHT);
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        HBox row = new HBox(12, left, space, right);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private static Node fact(String icon, String title, String detail, Runnable action) {
+        Label name = new Label(title);
+        name.setWrapText(true);
+        Label sub = new Label(detail == null ? "" : detail);
+        sub.getStyleClass().add("home-meta");
+        sub.setWrapText(true);
+        VBox texts = new VBox(2, name, sub);
+        HBox row = new HBox(10, Icons.icon(icon, 16), texts);
+        row.setAlignment(Pos.TOP_LEFT);
+        if (action != null) {
+            row.getStyleClass().add("shelf-fact");
+            row.setOnMouseClicked(e -> action.run());
+            Tooltip.install(row, new Tooltip("Mostrar na pasta"));
+        }
+        return row;
+    }
+
+    private static String plain(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+}

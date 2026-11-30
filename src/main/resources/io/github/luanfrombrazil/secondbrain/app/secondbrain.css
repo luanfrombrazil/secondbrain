@@ -1275,3 +1275,178 @@
 .search-results .list-cell:filled:selected {
     -fx-background-color: -sb-selected;
 }
+
+/* Estante (D-85, D-93) */
+.shelf,
+.shelf-scroll,
+.shelf-scroll > .viewport,
+.shelf-content,
+.shelf-row,
+.shelf-row > .viewport {
+    -fx-background-color: -sb-app;
+}
+
+.shelf-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 20px;
+    -fx-text-fill: -sb-text;
+}
+
+.shelf-search {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 7 10 7 34;
+}
+
+.shelf-chip {
+    -fx-background-color: transparent;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 4 10 4 10;
+    -fx-text-fill: -sb-text-2;
+    -fx-cursor: hand;
+}
+
+.shelf-chip:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.shelf-chip:on {
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: -sb-text;
+}
+
+.shelf-switch {
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.shelf-toggle {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 5;
+    -fx-padding: 5 8 5 8;
+    -fx-cursor: hand;
+}
+
+.shelf-toggle:on {
+    -fx-background-color: -sb-selected;
+}
+
+.shelf-section {
+    -fx-font-size: 15px;
+    -fx-text-fill: -sb-text;
+}
+
+.link-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-text-3;
+    -fx-padding: 2 0 2 0;
+    -fx-cursor: hand;
+}
+
+.link-button:hover {
+    -fx-text-fill: -sb-text;
+}
+
+.shelf-item {
+    -fx-cursor: hand;
+}
+
+.shelf-cover {
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-border-insets: -4;
+    -fx-border-radius: 6;
+}
+
+.shelf-cover:on {
+    -fx-border-color: -sb-accent;
+}
+
+.shelf-item:hover .shelf-cover {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 14, 0.2, 0, 4);
+}
+
+.shelf-item-title {
+    -fx-text-fill: -sb-text;
+}
+
+.shelf-format {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 9px;
+    -fx-text-fill: -sb-text-3;
+}
+
+.shelf-done {
+    -fx-text-fill: #3a8f5c;
+    -fx-font-size: 11px;
+    -fx-graphic-text-gap: 4;
+    -fx-padding: 2 0 0 0;
+}
+
+.cover-title {
+    -fx-font-family: "Roboto";
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.cover-author {
+    -fx-text-fill: rgba(255, 255, 255, 0.85);
+}
+
+.article-title {
+    -fx-font-family: "Roboto";
+    -fx-font-weight: bold;
+    -fx-text-fill: #2b2b2b;
+}
+
+.slides-count {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 9px;
+    -fx-text-fill: white;
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-background-radius: 3;
+    -fx-padding: 1 12 1 12;
+}
+
+.shelf-panel {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-grid;
+    -fx-border-width: 0 0 0 1;
+}
+
+.shelf-panel .shelf-scroll,
+.shelf-panel .shelf-scroll > .viewport {
+    -fx-background-color: -sb-deep;
+}
+
+.shelf-panel-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 17px;
+    -fx-text-fill: -sb-text;
+}
+
+.shelf-panel-section {
+    -fx-border-color: -sb-grid transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.shelf-fact {
+    -fx-cursor: hand;
+}
+
+.shelf-fact:hover .label {
+    -fx-underline: true;
+}
+
+.shelf-empty {
+    -fx-padding: 40;
+}

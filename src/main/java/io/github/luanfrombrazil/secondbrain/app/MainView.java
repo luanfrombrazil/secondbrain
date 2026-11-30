@@ -203,6 +203,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (saved.get(HIDDEN_MODULES) instanceof List<?> modules) {
             modules.forEach(module -> hiddenModules.add(String.valueOf(module)));
         }
+        if (saved.get(LIBRARY) instanceof String folder && !folder.isBlank()) {
+            libraryFolder = java.nio.file.Path.of(folder);
+        }
+        reading.putAll(vault.readData(READING));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
@@ -281,6 +285,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         // The app opens on the start page (Início B), in a tab of its own.
         openHome();
+        scanLibrary();
     }
 
     /** For tests: whether a note and a card are open for editing. */
@@ -335,7 +340,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String SEARCH = "search";
     private static final String SETTINGS = "settings";
     private static final String VAULT = "vault";
-    private static final List<String> VIEWS = List.of("graph", "kanban", "calendar");
+    private static final String SHELF = "shelf";
+    private static final List<String> VIEWS = List.of("graph", "kanban", "calendar", SHELF);
 
     private static List<io.github.luanfrombrazil.secondbrain.shell.BarModule> modules() {
         var view = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.VIEW;
@@ -347,6 +353,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("graph", "Grafo", "graph", shift(KeyCode.G), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("kanban", "Kanban", "kanban", shift(KeyCode.K), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(SHELF, "Estante", "shelf", shift(KeyCode.L), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SETTINGS, "Configurações", "sliders", null, action, true));
     }
@@ -394,6 +401,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         activeDoc = null;
         if ("calendar".equals(id)) {
             calendarView.refresh();
+        } else if (SHELF.equals(id)) {
+            scanLibrary();
         }
         showCenter(viewArea());
     }
@@ -405,6 +414,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return switch (openView) {
             case "calendar" -> calendarView;
             case "kanban" -> kanbanView;
+            case SHELF -> shelfView;
             default -> graphArea;
         };
     }
@@ -502,7 +512,127 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void refreshHome() {
         java.util.function.Function<Card, java.time.Instant> changed = vault::lastChanged;
         homeView.show(HomeBridge.recent(vault.tracks(), changed, java.time.Instant.now()),
-                HomeBridge.upcoming(vault.tracks(), java.time.LocalDateTime.now()), List.of());
+                HomeBridge.upcoming(vault.tracks(), java.time.LocalDateTime.now()),
+                ShelfBridge.continueReading(shelfBooks(), reading, 3));
+    }
+
+    // The Estante (D-85): the Biblioteca is a folder outside the vault, chosen once.
+    private static final String LIBRARY = "libraryFolder";
+    private static final String READING = "reading";
+    private static final String LIBRARY_CACHE = "library-cache";
+    private java.nio.file.Path libraryFolder;
+    private List<io.github.luanfrombrazil.secondbrain.library.LibraryItem> libraryItems = List.of();
+    /** Where the reading stopped in each document, by its path inside the Biblioteca. */
+    private final Map<String, Object> reading = new HashMap<>();
+    private final io.github.luanfrombrazil.secondbrain.shelf.ShelfView shelfView =
+            new io.github.luanfrombrazil.secondbrain.shelf.ShelfView(new io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Host() {
+                @Override
+                public void open(String id) {
+                    openBook(id);
+                }
+
+                @Override
+                public void chooseFolder() {
+                    chooseLibrary();
+                }
+
+                @Override
+                public void copy(String text) {
+                    javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+                    content.putString(text);
+                    javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+                }
+
+                @Override
+                public void reveal(String id) {
+                    libraryItem(id).ifPresent(item -> openOutside(item.file().getParent()));
+                }
+            });
+    private boolean scanning;
+
+    io.github.luanfrombrazil.secondbrain.shelf.ShelfView shelfView() {
+        return shelfView;
+    }
+
+    private List<io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Book> shelfBooks() {
+        if (libraryFolder == null) {
+            return List.of();
+        }
+        return ShelfBridge.books(libraryFolder, libraryItems, reading, vault.tracks(), vault.elements(), vault::location);
+    }
+
+    private java.util.Optional<io.github.luanfrombrazil.secondbrain.library.LibraryItem> libraryItem(String key) {
+        return libraryItems.stream().filter(item -> item.key(libraryFolder).equals(key)).findFirst();
+    }
+
+    /** Reads the Biblioteca in the background: opening every PDF takes a while the first time. */
+    void scanLibrary() {
+        showShelf();
+        if (libraryFolder == null || scanning) {
+            return;
+        }
+        scanning = true;
+        java.nio.file.Path folder = libraryFolder;
+        Thread worker = new Thread(() -> {
+            try {
+                var scan = io.github.luanfrombrazil.secondbrain.library.LibraryScanner.scan(folder, vault.readData(LIBRARY_CACHE));
+                vault.saveData(LIBRARY_CACHE, scan.cache());
+                javafx.application.Platform.runLater(() -> {
+                    scanning = false;
+                    if (folder.equals(libraryFolder)) {
+                        libraryItems = scan.items();
+                        showShelf();
+                        if (workspace.getCenter() == homeView) {
+                            refreshHome();
+                        }
+                    }
+                });
+            } catch (IOException | RuntimeException e) {
+                javafx.application.Platform.runLater(() -> {
+                    scanning = false;
+                    status.setText("Erro ao ler a Biblioteca: " + e.getMessage());
+                });
+            }
+        }, "library-scan");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showShelf() {
+        shelfView.show(shelfBooks(), libraryFolder != null);
+    }
+
+    private void chooseLibrary() {
+        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
+        chooser.setTitle("Pasta da Biblioteca");
+        if (libraryFolder != null && Files.isDirectory(libraryFolder)) {
+            chooser.setInitialDirectory(libraryFolder.toFile());
+        }
+        java.io.File folder = chooser.showDialog(getScene().getWindow());
+        if (folder != null) {
+            libraryFolder = folder.toPath();
+            libraryItems = List.of();
+            saveSettings();
+            scanLibrary();
+        }
+    }
+
+    /** Continuar leitura: the document opens in the reader, in a tab. */
+    private void openBook(String id) {
+        libraryItem(id).ifPresent(item -> {
+            Map<String, Object> entry = new HashMap<>();
+            if (reading.get(id) instanceof Map<?, ?> old) {
+                old.forEach((k, v) -> entry.put(String.valueOf(k), v));
+            }
+            entry.put("opened", System.currentTimeMillis());
+            reading.put(id, entry);
+            saveReading();
+            openOutside(item.file());
+        });
+    }
+
+    private void saveReading() {
+        attempt(() -> vault.saveData(READING, reading));
     }
 
     private io.github.luanfrombrazil.secondbrain.home.HomeView.Actions homeActions() {
@@ -534,7 +664,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
             @Override
             public void openBook(String id) {
-                // The shelf comes with the Biblioteca.
+                MainView.this.openBook(id);
             }
         };
     }
@@ -2174,6 +2304,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(HIDDEN_MODULES, new ArrayList<>(moduleBar.hidden()));
             settings.put(BAR_ON_RIGHT, barOnRight);
             settings.put(PANEL_ON_RIGHT, panelOnRight);
+            if (libraryFolder != null) {
+                settings.put(LIBRARY, libraryFolder.toString());
+            }
             vault.saveSettings(settings);
         });
     }
