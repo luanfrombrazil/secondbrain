@@ -66,16 +66,35 @@ Uma aba das configurações com os ajustes do grafo que vieram do laboratório. 
 3. **Editor no lugar do card, com o PDF à direita:** o espaço desliza para a esquerda.
 4. **Interface única** (1920×1080): editor do card, `.tex` e PDF.
 
-## Telas v2
+## Página Telas
 
-A página **Telas v2** do Figma é a versão atual. Cada interação dela, com o que faz nos dados, está em [modelagem.md, seção 5](modelagem.md). As seções:
+A página **Telas** do Figma é a versão atual (a página Ideias guarda só ideias novas, ainda não aprovadas). Cada interação, com o que faz nos dados, está em [modelagem.md, seção 5](modelagem.md). As seções:
 
-- **Componentes v2:** ícones, botão, chip de opção, barra da trilha (uma variante por visualização), explorador, cartão, nota fantasma e elementos (imagem, repositório, arquivo só pelo caminho, arquivo não encontrado).
+- **Componentes:** ícones, botão, chip de opção, barra da trilha (uma variante por visualização, com Minimizar, Maximizar e Fechar), explorador com a barra de módulos, cartão, nota fantasma e elementos (imagem, repositório, arquivo só pelo caminho, arquivo não encontrado).
 - **Visualizações:** kanban agrupado por estado e por outra seleção, lista, grafo com filtros, calendário em mês e em semana.
 - **Grafo:** criar conexão arrastando, notas fantasmas, zoom próximo com elementos, adicionar arquivo, link automático, buscar arquivo e soltar num card.
-- **Notas, bibliografia e LaTeX:** compilando, erro, biblioteca e compor documento.
+- **Notas, bibliografia e LaTeX:** compilando, erro, busca de livros e compor documento.
 - **App:** primeira abertura, troca rápida (Ctrl F), paleta de comandos (Ctrl P) e as configurações, incluindo a aba **Grafo** com os ajustes da física e do zoom.
-- **Explorador recolhido, card expandido, níveis de zoom, disposição radial, prévia do PDF e edição do card.**
+- **Explorador recolhido, card expandido, níveis de zoom, disposição radial, prévia do PDF, edição do card, nota Markdown, Google Calendar e card novo fixo.**
+- **Flashcards e baralho:** colunas por fase, sessão de estudo, seção Flashcard do editor e o menu do **+** de Propriedades.
+- **Barra de módulos e tela inicial:** o Início B e o menu do clique direito na barra.
+- **Estante:** grade com o painel do livro (Estante A), carrossel por trilha (Estante B) e a Estante com slides e artigos, com o leitor de slides.
+- **Leitor (modo teatro):** lendo, controles depois de um clique, sumário, marcações e notas, busca, página dupla com o painel Aa, páginas como papel e rolagem infinita, mais os quatro estilos de página.
+- **Versões:** a tela do módulo Versões, uma linha por trilha.
+- **Colunas de encaixe (D-83):** a coluna pela dependência, arrastando um card e o card na coluna nova. O guia das colunas é só explicação e não aparece no app.
+- **Formas dos cards (D-82):** disciplina, atividade, baralho, arquivo, flashcard e nota com fita, também no zoom bolinha.
+- **Foco, caixa de entrada e lembretes (D-88 a D-91):** montar sessão, sessão em andamento com o anel do tomate (azul no foco, verde na pausa), questionário, opções avançadas, e as notificações do Windows com a caixinha de captura.
+
+## Estante e leitor
+
+- **Estante:** capas em grade com progresso e abinhas das marcações, ou em carrossel por trilha. O painel do livro mostra só dados, progresso e Continuar leitura (D-85).
+- **Leitor em modo teatro:** só o texto numa coluna, com a interface em volta quase preta; os controles aparecem com um clique no meio da página (D-86). Regras em [modelagem.md, 2.6 e 5.13](modelagem.md).
+
+## Foco
+
+- **Tomate monocromático** embaixo na barra de módulos. Clicar abre um menu horizontal: relógio com as divisões de foco e pausa, minutos, Pular pausas curtas e Iniciar foco; o **›** abre as opções avançadas.
+- **Sem texto de tempo:** durante a sessão, um anel de progresso em volta do tomate, azul no foco e verde na pausa.
+- **Captura rápida:** o atalho do sistema sempre abre uma caixinha flutuante já com a seleção ou a área de transferência colada; Enter salva na caixa de entrada. Regras em [modelagem.md, 2.3.4](modelagem.md).
 
 ## Quadro de ideias
 
