@@ -23,6 +23,26 @@ Exemplos:
 | Artigo     | Folha               | Autores, DOI, PDF                                          |
 | Projeto    | Ramificação do git  | Repositório, tarefas                                       |
 
+## Formas dos cards
+
+Cada tipo escolhe uma **forma**. A forma muda só o desenho do card, nunca as regras: qualquer card continua editável. Protótipos na página **Ideias** do Figma.
+
+| Forma | Desenho |
+| --- | --- |
+| **Disciplina** | Fichário: aba na cor do estado, pilha de cards atrás, prévia do grafo interno em bolinhas e barra de progresso. Expandida, cresce no lugar e mostra o grafo interno com as mesmas formas; as setas continuam presas na borda dela. |
+| **Assunto** | O card comum, com a faixa de estado. |
+| **Atividade** | Ingresso: canhoto com o dia do prazo, picote, subtarefas e contagem regressiva. Concluída, o canhoto mostra ✓ e o título fica riscado. |
+| **Nota** | Papel de vidro na cor escolhida pelo usuário, com o grafo aparecendo por trás, preso com fita translúcida. |
+| **Baralho** | Capa própria, anel com as cartas do dia e as contagens de novas, aprendendo e revisão; a borda das cartas aparece embaixo. |
+| **Flashcard** | Lombada à esquerda na cor do baralho; pergunta em cima e resposta borrada embaixo até revelar. As notas da revisão (De novo, Difícil, Bom, Fácil) ficam na tela de revisão, fora do card. Só aparece dentro do baralho. |
+| **Arquivo** | Cabeçalho com nome e extensão e, embaixo, a miniatura: página atual do PDF, capa do EPUB ou a própria imagem. |
+
+Baralho, Flashcard e Arquivo são formas do próprio app. As outras quatro o usuário escolhe para os seus tipos.
+
+**Fita da nota:** sorteada quando a nota é criada e gravada no card, para não mudar depois. Chances: fita no centro levemente torta 50%, fita deslocada à direita 24,4%, duas fitas nos cantos 18,3% e uma fita só no canto 7,3%.
+
+**Zoom bolinha:** disciplina é um quadrado com sombra de pilha, assunto é um círculo, atividade é um anel (cheio quando concluída), nota é um quadradinho na cor dela, baralho são duas cartas, flashcard não aparece e arquivo é uma folhinha com o canto cortado.
+
 ## Estrutura do card
 
 Inspirada nas caixas de um diagrama de classes, com compartimentos separados por linhas:

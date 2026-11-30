@@ -18,7 +18,7 @@
 
 ## Disposição
 
-O grafo pode ser arrumado de várias formas. O usuário não move os cards: escolhe a disposição, e a posição é calculada. A exceção é o card solto, ver "Edição no espaço".
+O grafo pode ser arrumado de várias formas. O usuário escolhe a disposição, e a posição é calculada. Na disposição por dependência ele também pode escolher a **coluna** de um card arrastando-o (ver "Colunas de encaixe"); a altura continua calculada. A outra exceção é o card solto, ver "Edição no espaço".
 
 - **Por dependência (horizontal):** cada card fica à direita de tudo de que depende, e a ordem dentro de cada coluna diminui os cruzamentos. É um layout em camadas, no estilo do algoritmo de Sugiyama.
 - **Por forças:** os cards se repelem e cada conexão ou link puxa os dois cards um para o outro. Notas que se referenciam muito ficam juntas, e os clusters aparecem sozinhos. A simulação assenta sozinha; o usuário não arrasta cards.
@@ -33,6 +33,18 @@ Escolher uma disposição faz os cards deslizarem até o lugar novo, e a câmera
 Na disposição por dependência, **os vazios são esperas.** Um card que junta pré-requisitos de ramos diferentes fica empurrado para a direita, depois de todos eles. É o caso de Ciência de Dados e Compiladores na grade de Engenharia de Computação, que esperam Linguagens Formais, Algoritmos e Estruturas de Dados e o Cálculo.
 
 A inspiração é a **árvore de habilidades de jogos**: alocar pontos nas habilidades anteriores libera as próximas, e a posição já mostra o que vem antes.
+
+### Colunas de encaixe
+
+O espaço da disposição por dependência é dividido em **colunas invisíveis**, que se estendem sem fim para os dois lados. Nada na tela mostra as colunas: não há faixa, linha nem número. Elas só servem de encaixe (decidido em 28/11/2026, D-83).
+
+- **Arrastar escolhe a coluna.** O usuário arrasta o card na horizontal e, ao soltar, ele encaixa na coluna onde está a maior parte dele. Durante o arraste o card já acompanha a coluna mais próxima, levantado com sombra. Arrastar na vertical não faz nada: a altura vem do layout, com as mesmas regras de setas de sempre.
+- **Um card fica entre os pré-requisitos e os dependentes.** Só pode ficar à direita de todos os seus pré-requisitos e à esquerda de todos os seus dependentes. Soltar fora desse intervalo não vale: o card volta para onde estava e nada mais se mexe. Para levá-lo mais longe, o usuário primeiro move a cadeia (por exemplo, leva os pré-requisitos de Cálculo I para colunas anteriores e só depois move Cálculo I).
+- **Pré-requisito novo vai uma coluna antes.** Quando um card vira pré-requisito de outro, ele se posiciona na coluna logo antes do dependente, mesmo que seja uma coluna à esquerda de tudo ("coluna -1"). O dependente é a referência e não se mexe.
+- **Card sem pré-requisito e sem dependente** pode ficar em qualquer coluna, por exemplo Estatística ao lado de Cálculo II.
+- Card que nunca foi arrastado fica na coluna mínima pela cadeia, como antes.
+
+A coluna escolhida fica no arquivo do card em `.secondbrain/` (campo `column`). As disposições radial e por forças ignoram as colunas. Protótipo na seção "Colunas de encaixe" da página Ideias do Figma.
 
 ## Edição no espaço
 

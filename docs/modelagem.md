@@ -499,7 +499,7 @@ classDiagram
 - **Lista:** uma linha por card, com as propriedades escolhidas como colunas.
 - **Calendário (em estudo):** mostra os cards no dia da sua propriedade de data, em mês ou semana. Arrastar um card para um dia atribui essa data à nota, inclusive uma data futura, para marcar um compromisso ou a entrega do documento que a nota é. Como no kanban, arrastar muda o valor de uma propriedade.
 - **Data é uma propriedade como as outras:** o card pode não ter nenhuma, ter uma ou ter várias, e o usuário dá o nome e o sentido de cada uma (prova, entrega, revisão). No calendário, um card com várias datas aparece em cada um desses dias, com o nome da data. Arrastar um card sem data cria uma; arrastar uma das datas de um card move só ela (proposta).
-- **Data é o único jeito de pôr algo no calendário** (decidido em 07/11/2026). Uma "tarefa com data" é só um card que tem a propriedade Data: não existe prazo dentro de uma tarefa do checklist. Uma entrega ou uma lista de exercícios com dia vira um card (ou uma nota pontual) com uma Data.
+- **Data é o único jeito de pôr um card no calendário** (decidido em 07/11/2026; os lembretes soltos da D-91 são a exceção, porque não são cards). Uma "tarefa com data" é só um card que tem a propriedade Data: não existe prazo dentro de uma tarefa do checklist. Uma entrega ou uma lista de exercícios com dia vira um card (ou uma nota pontual) com uma Data.
 - **Cada visualização é de uma trilha só.** Um kanban não junta cards de trilhas diferentes. **A exceção é o calendário** (decidido em 07/11/2026): cada trilha é um calendário, com a sua cor, como os "Meus calendários" do Google. O calendário de qualquer trilha mostra as datas de **todas** as trilhas, cada uma na cor da sua trilha, e uma lista com uma caixa por trilha liga ou desliga cada uma (`Calendario.trilhasVisiveis`).
 - **Ordenação é só do kanban** (decidido em 07/11/2026): o botão Ordenar decide a ordem dos cards dentro de cada coluna, e não aparece nas outras visualizações. Nenhuma ordem é guardada à mão: soltar um card no meio de uma coluna troca só o valor, e ele vai para o lugar que a ordenação manda. A lista tem a sua própria forma de ordenar, clicando no cabeçalho de uma coluna. No grafo a posição vem da disposição, e no calendário cada dia segue a hora (os de dia inteiro primeiro).
 - **Cada filtro vive dentro da visualização em que foi criado** (decidido em 07/11/2026): "só disponíveis", "só do tipo Disciplina", "esconder concluídos". Ele é salvo como parte da visualização, não é um objeto à parte, não tem nome e não é reaproveitado em outras visualizações ou trilhas. Trocar de aba troca de filtro. **Salvar como visualização** cria uma aba nova com uma cópia das regras, que daí em diante mudam separadas. Ver 2.3.1.
@@ -600,7 +600,7 @@ A parte de calendário segue o **iCalendar** (RFC 5545), o padrão que o Google 
 
 #### 2.3.3 Flashcards e repetição espaçada (decidido em 19/11/2026)
 
-Qualquer card pode virar flashcard, como no Anki, sem sair do grafo. **A trilha não é um baralho:** ela só contém cards, e alguns deles têm a propriedade **Flashcard**. A visualização **Baralho** (5.11) junta esses cards do nível aberto.
+Qualquer card pode virar flashcard, como no Anki, sem sair do grafo. **A repetição espaçada é feita inteiramente no app** (D-92): não há exportação para o Anki. **A trilha não é um baralho:** ela só contém cards, e alguns deles têm a propriedade **Flashcard**. A visualização **Baralho** (5.11) junta esses cards do nível aberto.
 
 ```mermaid
 classDiagram
@@ -645,8 +645,72 @@ classDiagram
 - **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil**. Cada botão mostra o próximo intervalo antes do clique.
 - **Fases:** **novo** (nunca estudado), **aprendendo** (passos curtos, 1 min e 10 min), **revisão** (intervalos em dias) e **reaprendendo** (depois de um De novo numa revisão). De novo na revisão conta um **lapso**.
 - **Sepultar:** esconde o item até o dia seguinte, sem mexer no agendamento.
-- **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **SM-2** é o padrão; o **FSRS** entra depois pela mesma interface, com a retenção desejada nas configurações.
+- **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **FSRS** é o padrão desde o início (D-92), com a retenção desejada nas configurações (por exemplo 90%); o **SM-2** fica como opção pela mesma interface. Para o FSRS o item guarda também `estabilidade` e `dificuldade`; a `facilidade` só é usada pelo SM-2.
 - **O estado do card não muda pelo estudo:** estudar não conclui o card. A fase de cada item é própria do flashcard.
+
+#### 2.3.4 Foco, caixa de entrada, nota diária e lembretes (decidido em 29/11/2026)
+
+Três ideias que estavam no futuro entram no escopo atual (D-88 a D-91). Nenhuma delas é regra: o usuário pode ignorar uma pausa, deixar um card na caixa de entrada para sempre ou nunca abrir o Diário.
+
+**Foco (pomodoro, D-88).** É um módulo da barra (D-84), mas sem página própria: um ícone de **tomate monocromático**, igual aos outros ícones, fica **embaixo na barra**, junto do acervo e das configurações. Clicar abre um **menu suspenso horizontal**, como o Focus Sessions do relógio do Windows: à esquerda um **relógio analógico** cujas marcações de minuto mostram as divisões de foco e pausa; à direita a caixa de minutos, a opção **Pular pausas curtas** e o botão **Iniciar foco**. Durante a sessão o mesmo relógio mostra o ponteiro e o tempo já feito, e um **anel de progresso** em volta do tomate, na barra, mostra o bloco atual: azul durante o foco, verde durante a pausa (sem texto de tempo na barra). O usuário define a duração total (X minutos) e o app divide em blocos do pomodoro clássico.
+
+```mermaid
+classDiagram
+    class ConfiguracaoDoFoco {
+        foco: 25 min
+        pausaCurta: 5 min
+        pausaLonga: 15 min
+        blocosAtePausaLonga: 4
+        perguntas: PerguntaDoFoco[]
+    }
+    class SessaoDeFoco {
+        inicio
+        fim
+        duracaoPlanejada
+        blocos: foco | pausaCurta | pausaLonga
+        respostas
+    }
+    class PerguntaDoFoco {
+        texto
+        tipo: escala1a5 | opcoes | texto
+        opcoes
+    }
+    ConfiguracaoDoFoco "1" *-- "*" PerguntaDoFoco
+    SessaoDeFoco "1" --> "*" PerguntaDoFoco : respostas
+```
+
+- **Pausas:** 25 min de foco, 5 min de pausa e, a cada 4 blocos, uma pausa longa de 15 min. Os quatro números são editáveis no próprio menu: um botão **›** na borda direita abre a coluna **Avançado**, com a duração do foco, da pausa curta e da pausa longa, de quantos em quantos focos vem a pausa longa, e as chaves Começar pausas sozinho, Começar focos sozinho, Questionário no fim e Som ao trocar, mais o link Editar perguntas. Esses valores ficam salvos para as próximas sessões. **Pular pausas curtas** tira as pausas de 5 min daquela sessão (a pausa longa continua). Sessões de mais de 60 min dão mais de uma volta no relógio (proposta: cada volta é um anel mais para dentro).
+- **A sessão não se liga a nenhum card nem trilha.** Guarda só o tempo, os blocos e as respostas.
+- **Questionário no fim da sessão:** perguntas padrão (Produtividade 1 a 5; Perdeu o foco? nenhuma, poucas ou muitas vezes; Energia 1 a 5; comentário opcional), e o usuário adiciona, tira ou edita perguntas nas configurações do Foco. Pular o questionário é permitido; a sessão fica sem respostas.
+- **Journal (futuro):** as sessões e as respostas guardadas são a base de um journal com métricas ao longo do tempo (minutos por dia, sequência de dias, média de produtividade). Por isso as respostas ficam com o texto e o tipo da pergunta da época, para uma pergunta editada depois não mudar o passado (proposta).
+- **Onde fica:** `.secondbrain/focus/settings.yaml` e as sessões em `.secondbrain/focus/sessions/<ano>-<mês>.yaml` (proposta).
+
+**Caixa de entrada (D-89).** Um lugar para cards soltos, sem trilha, para anotar rápido sem escolher onde. Depois o usuário move cada card para uma trilha (arrastando no explorador ou pelo editor do card).
+
+- **Atalho do sistema:** funciona em qualquer programa do Windows, mesmo com o app minimizado (o app continua rodando na bandeja, ver D-91).
+  - O atalho **sempre abre a caixinha flutuante**, com o texto já colado para revisar: o **texto selecionado** no programa aberto ou, sem seleção, o texto da **área de transferência**. Sem nenhum dos dois, a caixinha abre vazia.
+  - **Enter** salva o card na caixa de entrada e **Esc** fecha sem salvar.
+- **Título e texto:** o título é a primeira linha (cortada), e o texto inteiro vai para o corpo da nota `.tex`, com os caracteres especiais do LaTeX escapados (proposta). A data da captura fica registrada no card.
+- **No disco:** uma pasta `Caixa de entrada/` na raiz do acervo, que não é trilha e não tem estados nem tipos; no explorador aparece no topo, acima das trilhas (proposta).
+
+**Nota diária (D-90).** Uma trilha especial **Diário**, com um card por dia, ligada ao calendário. A caixa de entrada e o Diário são coisas separadas: capturar não escreve na nota do dia.
+
+- **Criada só quando usada:** a nota de hoje nasce quando o usuário clica em **Hoje** (tela inicial ou calendário) ou começa a escrever nela. Dias sem uso não têm nota.
+- Cada nota diária é um card com uma Data de dia inteiro naquele dia, então aparece no calendário como qualquer outra Data. O nome do arquivo é a data (`2026-11-29.tex`) (proposta).
+
+**Lembretes e notificações (D-91).** Seguem o `VALARM` do iCalendar.
+
+| No app | No iCalendar | No Google Calendar | Observação |
+|---|---|---|---|
+| **Aviso** de uma Data | `VALARM` dentro do `VEVENT` | `reminders.overrides` | Uma Data pode ter vários avisos. |
+| `antecedencia` | `TRIGGER:-PT10M` | `minutes` | Relativo ao início: "10 min antes", "1 dia antes". |
+| tipo de aviso | `ACTION:DISPLAY` | `method: popup` | Só notificação na tela. |
+| **Lembrete solto** | `VTODO` com `DUE` e `VALARM` | tarefa ou evento com aviso | Lembrete sem card, como "ligar pro banco às 15h" (proposta de mapeamento). |
+
+- **Dois jeitos:** avisos dentro de uma **Data** de card, ou **lembretes soltos**, sem card, que também aparecem no calendário. O lembrete solto é a exceção à regra "Data é o único jeito de pôr algo no calendário".
+- **Notificação nativa do Windows:** ao fechar a janela o app fica na bandeja do sistema e avisa mesmo minimizado. Clicar na notificação abre o card (ou o lembrete).
+- **Silêncio no Foco:** durante um bloco de foco os avisos esperam a próxima pausa, como no Focus Sessions.
+- **Onde fica:** os avisos ficam na Data, no YAML do card; os lembretes soltos em `.secondbrain/reminders.yaml` (proposta).
 
 ### 2.4 Como o modelo aparece no disco
 
