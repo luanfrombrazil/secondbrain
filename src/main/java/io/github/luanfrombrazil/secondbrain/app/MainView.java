@@ -1408,9 +1408,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         javafx.scene.control.MenuItem date = new javafx.scene.control.MenuItem("Data…");
         date.setOnAction(e -> askName("Data", "Nome da data:").ifPresent(n -> choose.accept(TypeTemplate.DATE + n)));
         items.add(date);
-        javafx.scene.control.MenuItem text = new javafx.scene.control.MenuItem("Texto…");
-        text.setOnAction(e -> askName("Texto", "Nome do texto:").ifPresent(n -> choose.accept(TypeTemplate.TEXT + n)));
-        items.add(text);
         if (!track.selections().isEmpty()) {
             javafx.scene.control.Menu selection = new javafx.scene.control.Menu("Seleção");
             for (var option : track.selections()) {
