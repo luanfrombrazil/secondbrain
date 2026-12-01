@@ -507,18 +507,24 @@ public final class ReaderView extends StackPane {
         HBox.setHgrow(size, Priority.ALWAYS);
         HBox sizeRow = new HBox(10, small, size, big);
         sizeRow.setAlignment(Pos.CENTER);
-        aaPanel.getChildren().addAll(
-                section("Tema", themes),
-                section("Estilo da página", style),
-                section("Tamanho", sizeRow),
-                section("Espaçamento entre linhas", segmented(ReaderSettings.Spacing.values(), settings.spacing(),
-                        s -> s.label, s -> change(settings.with(s)))),
-                section("Margens", segmented(ReaderSettings.Margins.values(), settings.margins(),
-                        m -> m.label, m -> change(settings.with(m)))),
-                section("Alinhamento", segmented(new Boolean[]{false, true}, settings.justified(),
-                        j -> j ? "Justificado" : "Esquerda", j -> change(settings.justified(j)))),
-                section("Leitura", segmented(ReaderSettings.Mode.values(), settings.mode(),
-                        m -> m.label, m -> change(settings.with(m)))));
+        aaPanel.getChildren().add(section("Tema", themes));
+        // A PDF is already set by whoever made it: only the theme, the margins and the reading mode apply.
+        boolean text = !(pages instanceof PdfPages);
+        if (text) {
+            aaPanel.getChildren().addAll(
+                    section("Estilo da página", style),
+                    section("Tamanho", sizeRow),
+                    section("Espaçamento entre linhas", segmented(ReaderSettings.Spacing.values(), settings.spacing(),
+                            s -> s.label, s -> change(settings.with(s)))));
+        }
+        aaPanel.getChildren().add(section("Margens", segmented(ReaderSettings.Margins.values(), settings.margins(),
+                m -> m.label, m -> change(settings.with(m)))));
+        if (text) {
+            aaPanel.getChildren().add(section("Alinhamento", segmented(new Boolean[]{false, true}, settings.justified(),
+                    j -> j ? "Justificado" : "Esquerda", j -> change(settings.justified(j)))));
+        }
+        aaPanel.getChildren().add(section("Leitura", segmented(ReaderSettings.Mode.values(), settings.mode(),
+                m -> m.label, m -> change(settings.with(m)))));
     }
 
     private static Node section(String name, Node control) {
@@ -532,6 +538,12 @@ public final class ReaderView extends StackPane {
         HBox row = new HBox(0);
         row.getStyleClass().add("reader-segmented");
         ToggleGroup group = new ToggleGroup();
+        // One option is always chosen: clicking the chosen one again keeps it.
+        group.selectedToggleProperty().addListener((o, before, now) -> {
+            if (now == null && before != null) {
+                before.setSelected(true);
+            }
+        });
         for (T option : options) {
             ToggleButton button = new ToggleButton(name.apply(option));
             button.setToggleGroup(group);

@@ -124,6 +124,15 @@ class ShelfScreenshotTest {
                             throw new AssertionError("The arrow did not turn the page: " + first);
                         }
                         write(scene.snapshot(null), folder.resolve("reader.png"));
+                        // Each page style of the screens, on the same page.
+                        for (var style : io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style.values()) {
+                            reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT
+                                    .with(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Theme.SEPIA).with(style));
+                            view.applyCss();
+                            view.layout();
+                            write(scene.snapshot(null), folder.resolve("reader-" + style.name().toLowerCase() + ".png"));
+                        }
+                        reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT);
                         reader.showAa();
                         waitFor(() -> true, () -> {
                             view.applyCss();

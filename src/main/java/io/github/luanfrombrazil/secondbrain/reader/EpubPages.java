@@ -115,26 +115,12 @@ final class EpubPages implements Pages {
         column.setMinWidth(width);
         int section = 0;
         boolean firstParagraph = true;
+        javafx.scene.paint.Color accent = javafx.scene.paint.Color.web("#b5523b");
+        double size = settings.size();
         for (EpubBook.Block block : chapters.get(index).blocks()) {
             if (block.heading()) {
                 section++;
-                if (style.latex && block.level() <= 2) {
-                    Text number = new Text((index + 1) + (section > 1 ? "." + (section - 1) : ""));
-                    number.setFont(Font.font(style.headings(), FontWeight.BOLD, settings.size() * 0.7));
-                    number.setFill(javafx.scene.paint.Color.web("#c9825b"));
-                    TextFlow numbered = new TextFlow(number);
-                    numbered.setPadding(new Insets(section > 1 ? settings.size() * 1.2 : 0, 0, 4, 0));
-                    column.getChildren().add(numbered);
-                }
-                Text title = new Text(block.text());
-                double scale = block.level() == 1 ? 1.65 : block.level() == 2 ? 1.35 : 1.12;
-                title.setFont(Font.font(style.headings(), FontWeight.BOLD, settings.size() * scale));
-                title.setFill(settings.theme().ink);
-                TextFlow heading = new TextFlow(title);
-                heading.setPadding(new Insets(style.latex && block.level() <= 2 ? 0 : settings.size() * 1.2, 0,
-                        settings.size() * 0.8, 0));
-                heading.setLineSpacing(2);
-                column.getChildren().add(heading);
+                headings(column, style, block, index, section, accent);
                 firstParagraph = true;
                 continue;
             }
@@ -142,21 +128,116 @@ final class EpubPages implements Pages {
             text.setFont(body);
             text.setFill(settings.theme().ink);
             TextFlow paragraph = new TextFlow();
-            // LaTeX: the first paragraph after a heading is not indented; the others are, with no space between.
-            if (style.latex && !firstParagraph) {
+            boolean indented = style != ReaderSettings.Style.MODERN;
+            // Every style but the modern ebook indents its paragraphs, except the first after a heading.
+            if (indented && !firstParagraph) {
                 Region indent = new Region();
-                indent.setPrefWidth(settings.size() * 1.5);
-                indent.setMinWidth(settings.size() * 1.5);
+                indent.setPrefWidth(size * 1.5);
+                indent.setMinWidth(size * 1.5);
                 paragraph.getChildren().add(indent);
+            }
+            if (style == ReaderSettings.Style.CLASSIC && firstParagraph && !block.text().isEmpty()) {
+                // The classic book opens the chapter with a large red initial.
+                Text initial = new Text(block.text().substring(0, 1));
+                initial.setFont(Font.font(style.body(), size * 2.6));
+                initial.setFill(accent);
+                text.setText(block.text().substring(1));
+                paragraph.getChildren().add(initial);
             }
             paragraph.getChildren().add(text);
             paragraph.setLineSpacing(lineGap);
             paragraph.setTextAlignment(settings.justified() ? TextAlignment.JUSTIFY : TextAlignment.LEFT);
-            paragraph.setPadding(new Insets(0, 0, style.latex ? lineGap : settings.size() * 0.9, 0));
+            // The modern ebook separates paragraphs with space; the others only by the indent.
+            paragraph.setPadding(new Insets(0, 0, indented ? lineGap : size * 0.9, 0));
             column.getChildren().add(paragraph);
             firstParagraph = false;
         }
         return column;
+    }
+
+    /**
+     * The heading of each page style, as in the screens: LaTeX with the number above in red and a
+     * bold serif title; the classic book with a centered italic line, a centered title and an
+     * ornament; the modern ebook with a plain bold title; the textbook with a red kicker under a
+     * rule and the number in red beside a sans-serif title.
+     */
+    private void headings(VBox column, ReaderSettings.Style style, EpubBook.Block block, int index, int section,
+                          javafx.scene.paint.Color accent) {
+        double size = settings.size();
+        javafx.scene.paint.Color ink = settings.theme().ink;
+        javafx.scene.paint.Color faint = ink.deriveColor(0, 1, 1, 0.6);
+        String number = (index + 1) + (section > 1 ? "." + (section - 1) : "");
+        double scale = block.level() == 1 ? 1.65 : block.level() == 2 ? 1.35 : 1.12;
+        double top = section > 1 ? size * 1.4 : 0;
+        switch (style) {
+            case CLASSIC -> {
+                Text line = new Text("Capítulo " + (index + 1) + (section > 1 ? " · Seção " + (section - 1) : ""));
+                line.setFont(Font.font(style.body(), javafx.scene.text.FontPosture.ITALIC, size * 0.8));
+                line.setFill(faint);
+                column.getChildren().add(keep(new TextFlow(line), TextAlignment.CENTER, top, size * 0.4));
+                Text title = new Text(block.text());
+                title.setFont(Font.font(style.body(), size * scale * 1.05));
+                title.setFill(ink);
+                column.getChildren().add(keep(new TextFlow(title), TextAlignment.CENTER, 0, size * 0.3));
+                Text ornament = new Text("❧");
+                ornament.setFont(Font.font(style.body(), size));
+                ornament.setFill(faint);
+                column.getChildren().add(keep(new TextFlow(ornament), TextAlignment.CENTER, 0, size * 0.9));
+            }
+            case MODERN -> {
+                Text title = new Text(block.text());
+                title.setFont(Font.font(style.headings(), FontWeight.BOLD, size * scale));
+                title.setFill(ink);
+                column.getChildren().add(keep(new TextFlow(title), TextAlignment.LEFT, top + size * 0.4, size * 0.9));
+            }
+            case TEXTBOOK -> {
+                Region rule = new Region();
+                rule.setMinHeight(1);
+                rule.setPrefHeight(1);
+                rule.setMaxHeight(1);
+                rule.setStyle("-fx-background-color: " + web(faint) + ";");
+                VBox.setMargin(rule, new Insets(top, 0, size * 0.5, 0));
+                column.getChildren().add(rule);
+                Text kicker = new Text(("Capítulo " + (index + 1)).toUpperCase(java.util.Locale.ROOT));
+                kicker.setFont(Font.font("Roboto Medium", size * 0.62));
+                kicker.setFill(accent);
+                column.getChildren().add(keep(new TextFlow(kicker), TextAlignment.LEFT, 0, size * 0.9));
+                Text red = new Text(number + "  ");
+                red.setFont(Font.font("Roboto Medium", size * scale));
+                red.setFill(accent);
+                Text title = new Text(block.text());
+                title.setFont(Font.font("Roboto Medium", size * scale));
+                title.setFill(ink);
+                column.getChildren().add(keep(new TextFlow(red, title), TextAlignment.LEFT, 0, size * 0.9));
+            }
+            default -> {
+                if (block.level() <= 2) {
+                    Text numbered = new Text(number);
+                    numbered.setFont(Font.font(style.headings(), FontWeight.BOLD, size * 0.7));
+                    numbered.setFill(accent);
+                    column.getChildren().add(keep(new TextFlow(numbered), TextAlignment.LEFT, top, 4));
+                    top = 0;
+                }
+                Text title = new Text(block.text());
+                title.setFont(Font.font(style.headings(), FontWeight.BOLD, size * scale));
+                title.setFill(ink);
+                column.getChildren().add(keep(new TextFlow(title), TextAlignment.LEFT, top, size * 0.8));
+            }
+        }
+    }
+
+    /** A heading line: it stays with what follows it, never alone at the foot of a page. */
+    private static TextFlow keep(TextFlow flow, TextAlignment alignment, double top, double bottom) {
+        flow.setTextAlignment(alignment);
+        flow.setPadding(new Insets(top, 0, bottom, 0));
+        flow.setLineSpacing(2);
+        flow.getStyleClass().add("keep-with-next");
+        return flow;
+    }
+
+    private static String web(javafx.scene.paint.Color color) {
+        return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.2f)", (int) Math.round(color.getRed() * 255),
+                (int) Math.round(color.getGreen() * 255), (int) Math.round(color.getBlue() * 255), color.getOpacity());
     }
 
     @Override
@@ -498,7 +579,7 @@ final class EpubPages implements Pages {
                         lines.add(top + flow.getPadding().getTop() + step * i);
                     }
                     // A heading keeps its first line with the next one: no heading alone at the foot of a page.
-                    if (flow.getChildren().stream().anyMatch(n -> n instanceof Text t && t.getFont().getStyle().contains("Bold"))) {
+                    if (flow.getStyleClass().contains("keep-with-next")) {
                         lines.removeLast();
                     }
                 } else {
