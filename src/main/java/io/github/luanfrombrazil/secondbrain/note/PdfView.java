@@ -124,20 +124,47 @@ public final class PdfView extends BorderPane {
         toolbar.setManaged(visible);
     }
 
+    /**
+     * Shows the PDF page by page as each one is drawn, the first one at once: a long document no
+     * longer stays blank until its last page is ready. A page already shown is replaced in place,
+     * so a new compilation does not make the paper jump.
+     */
     public void show(Path pdf) {
         current = pdf;
         long request = latestRequest.incrementAndGet();
         Thread.ofVirtual().start(() -> {
-            try {
-                List<WritableImage> images = render(pdf);
-                Platform.runLater(() -> {
-                    if (request == latestRequest.get()) {
+            try (PDDocument document = Loader.loadPDF(Files.readAllBytes(pdf))) {
+                PDFRenderer renderer = new PDFRenderer(document);
+                int count = document.getNumberOfPages();
+                for (int i = 0; i < count && request == latestRequest.get(); i++) {
+                    WritableImage image = toImage(renderer.renderImageWithDPI(i, DPI, ImageType.RGB));
+                    int index = i;
+                    boolean last = i == count - 1;
+                    Platform.runLater(() -> {
+                        if (request != latestRequest.get()) {
+                            return;
+                        }
                         double position = scroll.getVvalue();
-                        pages.getChildren().setAll(images.stream().map(this::pageView).toList());
-                        fitToWidth();
+                        ImageView view = pageView(image);
+                        if (index < pages.getChildren().size()) {
+                            pages.getChildren().set(index, view);
+                        } else {
+                            pages.getChildren().add(view);
+                        }
+                        if (last && pages.getChildren().size() > count) {
+                            pages.getChildren().remove(count, pages.getChildren().size());
+                        }
+                        if (index == 0) {
+                            fitToWidth();
+                        } else {
+                            view.setFitWidth(image.getWidth() * zoom);
+                        }
                         scroll.setVvalue(position);
-                    }
-                });
+                        // The scroll pane would keep its old picture until the next scroll.
+                        pages.requestLayout();
+                        scroll.requestLayout();
+                    });
+                }
             } catch (IOException e) {
                 // keeps showing the last good pages
             }

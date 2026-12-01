@@ -185,8 +185,10 @@ final class PdfPages implements Pages {
                 sheet.getChildren().add(view(image, h / ratio, h));
             } else {
                 draw(index, done -> {
-                    if (sheet.getScene() != null) {
+                    // The sheet may not be on screen yet when the first page opens: it only must still be shown.
+                    if (spread.getChildren().contains(sheet) && sheet.getChildren().size() == 1) {
                         sheet.getChildren().add(view(done, h / ratio, h));
+                        spread.requestLayout();
                     }
                 });
             }
