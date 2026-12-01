@@ -94,6 +94,8 @@ final class CardEditorPane extends BorderPane {
     private static final List<String> NOTE_COLOR_NAMES = List.of("Amarelo", "Rosa", "Verde", "Azul", "Lilás");
 
     private static final String NONE = "—";
+    /** The item of the type chip that creates a type. */
+    private static final String NEW_TYPE = "secondbrain:new-type";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** The repetitions the editor offers; any other RRULE written by hand is kept as it is. */
@@ -154,13 +156,10 @@ final class CardEditorPane extends BorderPane {
         box.getChildren().clear();
         Track track = editor.track();
         stripe.setStyle("-fx-background-color: " + web(TrackGraphBridge.color(track, card)) + ";");
+        // Every field shows, empty or not; the card only gains a property once its field is filled.
         box.getChildren().add(header(track));
-        if (card.properties().stream().anyMatch(DateProperty.class::isInstance)) {
-            box.getChildren().add(datesSection());
-        }
-        if (card.property(TasksProperty.class).isPresent()) {
-            box.getChildren().add(tasksSection());
-        }
+        box.getChildren().add(tasksSection());
+        box.getChildren().add(datesSection());
         box.getChildren().add(propertiesSection(track));
     }
 
@@ -183,12 +182,22 @@ final class CardEditorPane extends BorderPane {
         HBox top = new HBox(4, title, note, inner, close);
         top.setAlignment(Pos.TOP_LEFT);
 
-        // Chips only for what the card has; the first option of a chip takes it away.
+        // Every chip shows, with "Sem tipo", "Sem estado" or the selection's name when it is empty.
         FlowPane chips = new FlowPane(8, 8);
+        List<Choice> types = new ArrayList<>(List.of(new Choice(null, "Sem tipo")));
+        track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
+        types.add(new Choice(NEW_TYPE, "Novo tipo…"));
+        chips.getChildren().add(chip(types, card.typeId(), id -> {
+            if (NEW_TYPE.equals(id)) {
+                ask("Novo tipo", "Nome do tipo:").ifPresentOrElse(name -> apply(() -> {
+                    CardType created = editor.createType(name);
+                    editor.setType(card, created.id());
+                }), this::refresh);
+            } else {
+                apply(() -> editor.setType(card, id));
+            }
+        }));
         if (card.typeId() != null) {
-            List<Choice> types = new ArrayList<>(List.of(new Choice(null, "Remover tipo")));
-            track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
-            chips.getChildren().add(chip(types, card.typeId(), id -> apply(() -> editor.setType(card, id))));
             track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst().ifPresent(type -> {
                 // The shape belongs to the type: changing it here changes every card of the type (D-82).
                 chips.getChildren().add(chip(SHAPES, type.shape().key(),
@@ -198,8 +207,8 @@ final class CardEditorPane extends BorderPane {
                 }
             });
         }
-        if (card.property(StateProperty.class).isPresent()) {
-            List<Choice> states = new ArrayList<>(List.of(new Choice(null, "Remover estado")));
+        {
+            List<Choice> states = new ArrayList<>(List.of(new Choice(null, "Sem estado")));
             for (StateOption option : track.states()) {
                 states.add(new Choice(option.id(), option.name(), Color.web(option.color())));
             }
@@ -208,10 +217,7 @@ final class CardEditorPane extends BorderPane {
         }
         for (Selection selection : track.selections()) {
             String current = selectionOf(selection);
-            if (current == null) {
-                continue;
-            }
-            List<Choice> options = new ArrayList<>(List.of(new Choice(null, "Remover " + selection.name())));
+            List<Choice> options = new ArrayList<>(List.of(new Choice(null, selection.name() + ": —")));
             selection.options().forEach(option ->
                     options.add(new Choice(option.id(), selection.name() + ": " + option.name())));
             chips.getChildren().add(chip(options, current,
@@ -260,7 +266,7 @@ final class CardEditorPane extends BorderPane {
     private Node datesSection() {
         List<DateProperty> dates = card.properties().stream()
                 .filter(DateProperty.class::isInstance).map(DateProperty.class::cast).toList();
-        VBox section = section("Datas", String.valueOf(dates.size()));
+        VBox section = section("Datas", dates.isEmpty() ? "" : String.valueOf(dates.size()));
         for (DateProperty date : dates) {
             Label name = new Label(date.name().isBlank() ? "Data" : date.name());
             name.getStyleClass().add("row-title");
@@ -354,14 +360,10 @@ final class CardEditorPane extends BorderPane {
         List<TasksProperty.Task> tasks = card.property(TasksProperty.class).map(TasksProperty::tasks).orElse(List.of());
         long done = tasks.stream().filter(TasksProperty.Task::done).count();
         VBox section = section("Tarefas", tasks.isEmpty() ? "" : done + "/" + tasks.size());
-        Button dropTasks = iconButton("trash", "Tirar as tarefas do card");
-        dropTasks.getStyleClass().add("section-add");
-        dropTasks.setOnAction(e -> apply(() -> editor.removeAll(card, TasksProperty.class)));
-        ((HBox) section.getChildren().getFirst()).getChildren().add(dropTasks);
         if (!tasks.isEmpty()) {
             // The bar of the header, as in the screens.
             HBox head = (HBox) section.getChildren().getFirst();
-            head.getChildren().add(head.getChildren().size() - 1, progressBar((double) done / tasks.size()));
+            head.getChildren().add(progressBar((double) done / tasks.size()));
         }
         for (int i = 0; i < tasks.size(); i++) {
             int index = i;
@@ -380,31 +382,17 @@ final class CardEditorPane extends BorderPane {
             section.getChildren().add(row);
         }
         section.getChildren().add(addField("Adicionar tarefa", text -> apply(() -> editor.addTask(card, text))));
-        CheckBox progress = new CheckBox("Mostrar a barra de progresso no card");
-        progress.getStyleClass().add("subtle-check");
-        progress.setSelected(card.property(ProgressProperty.class).isPresent());
-        progress.setOnAction(e -> apply(() -> editor.setProgressShown(card, progress.isSelected())));
-        section.getChildren().add(progress);
         return section;
     }
 
     /**
-     * The + of Propriedades is the one way to give the card something new (5.8): a type, the
-     * state, tasks, a date, a selection, a text or the progress bar. Each kind shows once added.
+     * The texts of the card, each a name and a value, then an empty line to write a new one: the
+     * card gains the text when its value is written, and loses it when the value is erased.
      */
     private Node propertiesSection(Track track) {
         List<TextProperty> texts = card.properties().stream()
                 .filter(TextProperty.class::isInstance).map(TextProperty.class::cast).toList();
         VBox section = section("Propriedades", "");
-        HBox head = (HBox) section.getChildren().getFirst();
-        Button add = iconButton("plus", "Adicionar propriedade");
-        add.getStyleClass().add("section-add");
-        add.setOnAction(e -> {
-            javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
-            menu.getItems().setAll(propertyChoices(track));
-            menu.show(add, javafx.geometry.Side.BOTTOM, 0, 4);
-        });
-        head.getChildren().add(add);
         for (TextProperty text : texts) {
             Label name = new Label(text.name());
             name.getStyleClass().add("row-detail");
@@ -412,7 +400,9 @@ final class CardEditorPane extends BorderPane {
             value.setPromptText("Valor");
             value.getStyleClass().add("inline-field");
             commitOnEnterOrLeave(value, entered -> {
-                if (!entered.equals(text.value())) {
+                if (entered.isBlank()) {
+                    apply(() -> editor.removeProperty(card, text));
+                } else if (!entered.equals(text.value())) {
                     apply(() -> editor.setTextValue(card, text, entered));
                 }
             });
@@ -424,78 +414,34 @@ final class CardEditorPane extends BorderPane {
             row.getStyleClass().add("editor-row");
             section.getChildren().add(row);
         }
-        return section;
-    }
-
-    /** The kinds the + offers; what the card already has is left out, and dates can repeat. */
-    private List<javafx.scene.control.MenuItem> propertyChoices(Track track) {
-        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
-        if (card.typeId() == null) {
-            javafx.scene.control.Menu type = new javafx.scene.control.Menu("Tipo");
-            for (CardType option : track.types()) {
-                javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(option.name());
-                item.setOnAction(e -> apply(() -> editor.setType(card, option.id())));
-                type.getItems().add(item);
+        // The empty line: a name and a value; the text only exists once both are written.
+        TextField newName = new TextField();
+        newName.setPromptText("Nome");
+        newName.getStyleClass().add("inline-field");
+        newName.setPrefWidth(110);
+        TextField newValue = new TextField();
+        newValue.setPromptText("Valor");
+        newValue.getStyleClass().add("inline-field");
+        HBox.setHgrow(newValue, Priority.ALWAYS);
+        Runnable commit = () -> {
+            String name = newName.getText() == null ? "" : newName.getText().strip();
+            String value = newValue.getText() == null ? "" : newValue.getText().strip();
+            if (!name.isEmpty() && !value.isEmpty()) {
+                apply(() -> editor.addText(card, name, value));
             }
-            javafx.scene.control.MenuItem newType = new javafx.scene.control.MenuItem("Novo tipo…");
-            newType.setOnAction(e -> ask("Novo tipo", "Nome do tipo:").ifPresent(name -> apply(() -> {
-                CardType created = editor.createType(name);
-                editor.setType(card, created.id());
-            })));
-            type.getItems().add(newType);
-            items.add(type);
-        }
-        if (card.property(StateProperty.class).isEmpty() && !track.states().isEmpty()) {
-            javafx.scene.control.MenuItem state = new javafx.scene.control.MenuItem("Estado");
-            state.setOnAction(e -> apply(() -> editor.setState(card,
-                    track.firstOption(StateOption.Category.AVAILABLE).orElse(track.states().getFirst()).id())));
-            items.add(state);
-        }
-        if (card.property(TasksProperty.class).isEmpty()) {
-            javafx.scene.control.MenuItem tasks = new javafx.scene.control.MenuItem("Tarefas");
-            tasks.setOnAction(e -> apply(() -> editor.addTasks(card)));
-            items.add(tasks);
-        }
-        javafx.scene.control.MenuItem date = new javafx.scene.control.MenuItem("Data");
-        date.setOnAction(e -> {
-            DateProperty created = DateProperty.onDay("Data", java.time.LocalDate.now());
-            editingDate = created.uid();
-            apply(() -> editor.addDate(card, created));
+        };
+        newValue.setOnAction(e -> commit.run());
+        newValue.focusedProperty().addListener((o, was, now) -> {
+            if (!now) {
+                commit.run();
+            }
         });
-        items.add(date);
-        javafx.scene.control.Menu selection = new javafx.scene.control.Menu("Seleção");
-        for (Selection option : track.selections()) {
-            if (selectionOf(option) == null && !option.options().isEmpty()) {
-                javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(option.name());
-                item.setOnAction(e -> apply(() ->
-                        editor.setSelection(card, option.id(), option.options().getFirst().id())));
-                selection.getItems().add(item);
-            }
-        }
-        javafx.scene.control.MenuItem newSelection = new javafx.scene.control.MenuItem("Nova seleção…");
-        newSelection.setOnAction(e -> ask("Nova seleção", "Nome da seleção:").ifPresent(name ->
-                ask("Nova seleção · " + name, "Opções, separadas por vírgula:").ifPresent(text -> {
-                    List<String> options = Arrays.stream(text.split(","))
-                            .map(String::strip).filter(s -> !s.isEmpty()).toList();
-                    if (!options.isEmpty()) {
-                        apply(() -> {
-                            Selection created = editor.createSelection(name, options);
-                            editor.setSelection(card, created.id(), created.options().getFirst().id());
-                        });
-                    }
-                })));
-        selection.getItems().add(newSelection);
-        items.add(selection);
-        javafx.scene.control.MenuItem text = new javafx.scene.control.MenuItem("Texto…");
-        text.setOnAction(e -> ask("Novo texto", "Nome do texto (por exemplo, Professor):")
-                .ifPresent(name -> apply(() -> editor.addText(card, name, ""))));
-        items.add(text);
-        if (card.property(TasksProperty.class).isPresent() && card.property(ProgressProperty.class).isEmpty()) {
-            javafx.scene.control.MenuItem progress = new javafx.scene.control.MenuItem("Barra de progresso");
-            progress.setOnAction(e -> apply(() -> editor.setProgressShown(card, true)));
-            items.add(progress);
-        }
-        return items;
+        newName.setOnAction(e -> newValue.requestFocus());
+        HBox empty = new HBox(8, Icons.icon("document", 16, Color.web("#7a7e86")), newName, newValue);
+        empty.setAlignment(Pos.CENTER_LEFT);
+        empty.getStyleClass().add("editor-row");
+        section.getChildren().add(empty);
+        return section;
     }
 
     private java.util.Optional<String> ask(String title, String question) {

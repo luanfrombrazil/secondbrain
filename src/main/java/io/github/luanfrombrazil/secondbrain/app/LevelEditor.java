@@ -480,16 +480,37 @@ public final class LevelEditor {
         }, false);
     }
 
+    /** The first task gives the card its tasks and its progress bar; nothing is added before that. */
     public void addTask(Card card, String text) throws IOException {
-        editTasks(card, tasks -> tasks.add(new Task(text, false)));
+        editCard(card, c -> {
+            TasksProperty tasks = c.property(TasksProperty.class).orElseGet(() -> {
+                TasksProperty created = new TasksProperty();
+                c.properties().add(created);
+                return created;
+            });
+            tasks.tasks().add(new Task(text, false));
+            if (c.property(ProgressProperty.class).isEmpty()) {
+                c.properties().add(new ProgressProperty());
+            }
+            StateRules.tasksChanged(track, c);
+        }, false);
     }
 
     public void setTaskDone(Card card, int index, boolean done) throws IOException {
         editTasks(card, tasks -> tasks.set(index, new Task(tasks.get(index).text(), done)));
     }
 
+    /** Taking away the last task takes away the tasks and the bar too: an empty field is no property. */
     public void removeTask(Card card, int index) throws IOException {
-        editTasks(card, tasks -> tasks.remove(index));
+        editCard(card, c -> {
+            c.property(TasksProperty.class).ifPresent(tasks -> {
+                tasks.tasks().remove(index);
+                if (tasks.tasks().isEmpty()) {
+                    c.properties().removeIf(p -> p instanceof TasksProperty || p instanceof ProgressProperty);
+                }
+            });
+            StateRules.tasksChanged(track, c);
+        }, false);
     }
 
     public void addText(Card card, String name, String value) throws IOException {
