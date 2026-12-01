@@ -81,6 +81,14 @@ class ModuleScreenshotTest {
                     graph.settle();
                     graph.drawNow();
                     write(scene.snapshot(null), folder.resolve("module-closed.png"));
+                    // Two slow clicks: the title is edited in place, and Enter keeps it.
+                    view.renameCard(calc1.id(), 400, 300, 200);
+                    var field = (javafx.scene.control.TextField) view.lookup(".rename-field");
+                    field.setText("Cálculo 1");
+                    field.fireEvent(new javafx.event.ActionEvent());
+                    if (!"Cálculo 1".equals(calc1.title())) {
+                        throw new AssertionError("The title was not renamed in place: " + calc1.title());
+                    }
                     graph.showExpanded(calc2.id());
                     graph.drawNow();
                     graph.settle();

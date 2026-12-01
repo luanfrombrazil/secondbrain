@@ -697,6 +697,7 @@ public final class GraphView extends Region {
         } else if (e.getEventType() == MouseEvent.MOUSE_DRAGGED) {
             if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > MIN_DRAG) {
                 dragged = true;
+                renameWait.stop();
             }
             if (connectingFrom != null) {
                 String under = renderer.cardAt(this, camera, e.getX(), e.getY());
@@ -762,10 +763,22 @@ public final class GraphView extends Region {
                 dirty = true;
                 return;
             } else if (e.getClickCount() == 2 && editor != null) {
+                renameWait.stop();
                 editor.editCard(clicked);
             } else if (e.getClickCount() == 1) {
                 if (e.isShortcutDown() && clicked != null) {
                     toggleInSelection(clicked);
+                    dirty = true;
+                    return;
+                }
+                // A second, slow click on the card already selected renames it, as a folder in Windows:
+                // it waits a little, and a double click in that time opens the card instead.
+                boolean wasSelected = clicked != null && clicked.equals(selected) && multiSelected.isEmpty();
+                renameWait.stop();
+                if (wasSelected && editor != null && level != ZoomLevel.FARTHEST && !expanded.contains(clicked)) {
+                    String id = clicked;
+                    renameWait.setOnFinished(f -> startRename(id));
+                    renameWait.playFromStart();
                     dirty = true;
                     return;
                 }
@@ -784,6 +797,21 @@ public final class GraphView extends Region {
             }
             dirty = true;
         }
+    }
+
+    /** How long a second click waits before it counts as "rename" rather than the start of a double click. */
+    private final javafx.animation.PauseTransition renameWait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(520));
+
+    /** The title of the card is edited where it is drawn. */
+    private void startRename(String id) {
+        Visual v = visuals.get(id);
+        if (v == null || editor == null) {
+            return;
+        }
+        double e = camera.scale();
+        double left = camera.screenX(v.x - Node.WIDTH / 2) + 14 * e;
+        double middle = camera.screenY(v.y - Node.HEIGHT / 2) + 28 * e;
+        editor.renameCard(id, left, middle, Node.WIDTH * e - 28 * e);
     }
 
     private static final double DOUBLE_CLICK_SLACK = 12;

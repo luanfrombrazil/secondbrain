@@ -1679,3 +1679,14 @@
     -fx-border-color: -sb-accent;
     -fx-border-width: 2;
 }
+
+/* The title of a card edited in place, over the card. */
+.rename-field {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 14px;
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-padding: 4 6 4 6;
+}

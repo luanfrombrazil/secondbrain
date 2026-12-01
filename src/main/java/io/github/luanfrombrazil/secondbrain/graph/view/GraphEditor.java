@@ -24,6 +24,16 @@ public interface GraphEditor {
     /** Opens the card's editor. */
     void openCard(String id);
 
+    /**
+     * Two slow clicks on a card, as on a folder in Windows: its title is edited right there.
+     *
+     * @param x     the left of the title, in the graph's own coordinates
+     * @param y     the middle of the title
+     * @param width the room of the title
+     */
+    default void renameCard(String id, double x, double y, double width) {
+    }
+
     /** A double click on a card: its editor and, for a card with a note, the note to write in. */
     default void editCard(String id) {
         openCard(id);

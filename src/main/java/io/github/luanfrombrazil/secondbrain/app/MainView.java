@@ -2026,6 +2026,50 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return false;
     }
 
+    /** Two slow clicks on a card: the title is edited where it is; Enter or a click away keeps it, Esc does not. */
+    @Override
+    public void renameCard(String id, double x, double y, double width) {
+        Card card = cardIn(id);
+        if (card == null) {
+            return;
+        }
+        TextField title = new TextField(card.title());
+        title.getStyleClass().add("rename-field");
+        title.setPrefWidth(Math.max(140, width));
+        title.relocate(x - 6, y - 16);
+        overlay.getChildren().setAll(title);
+        boolean[] done = {false};
+        Runnable keep = () -> {
+            if (done[0]) {
+                return;
+            }
+            done[0] = true;
+            String text = title.getText() == null ? "" : title.getText().strip();
+            overlay.getChildren().clear();
+            if (!text.isEmpty() && !text.equals(card.title())) {
+                attempt(() -> {
+                    editor.setTitle(card, text);
+                    afterEdit();
+                });
+            }
+        };
+        title.setOnAction(e -> keep.run());
+        title.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.ESCAPE) {
+                done[0] = true;
+                overlay.getChildren().clear();
+                e.consume();
+            }
+        });
+        title.focusedProperty().addListener((o, was, focused) -> {
+            if (!focused) {
+                keep.run();
+            }
+        });
+        title.requestFocus();
+        title.selectAll();
+    }
+
     @Override
     public void createCardAt(double worldX, double worldY, double screenX, double screenY) {
         if (editor == null) {

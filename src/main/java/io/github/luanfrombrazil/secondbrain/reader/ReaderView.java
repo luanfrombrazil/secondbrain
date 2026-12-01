@@ -209,6 +209,11 @@ public final class ReaderView extends StackPane {
         }
     }
 
+    /** Applies the choices of the Aa panel from outside, as the panel itself does (for tests). */
+    public void use(ReaderSettings value) {
+        change(value);
+    }
+
     public void next() {
         pages.next();
     }
