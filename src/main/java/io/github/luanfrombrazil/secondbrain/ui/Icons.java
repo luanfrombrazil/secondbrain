@@ -47,6 +47,7 @@ public final class Icons {
             Map.entry("sort", List.of("M11 16L7 20L3 16M7 20V4M13 8L17 4L21 8M17 4V20")),
             Map.entry("plus", List.of("M12 5V19M5 12H19")),
             Map.entry("chevron-down", List.of("M6 9L12 15L18 9")),
+            Map.entry("chevron-up", List.of("M18 15L12 9L6 15")),
             Map.entry("chevron-right", List.of("M9 18L15 12L9 6")),
             Map.entry("chevron-left", List.of("M15 18L9 12L15 6")),
             Map.entry("close", List.of("M18 6L6 18M6 6L18 18")),

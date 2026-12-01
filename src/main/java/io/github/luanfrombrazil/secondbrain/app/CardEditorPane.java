@@ -159,9 +159,33 @@ final class CardEditorPane extends BorderPane {
         stripe.setStyle("-fx-background-color: " + web(TrackGraphBridge.color(track, card)) + ";");
         // Every field shows, empty or not; the card only gains a property once its field is filled.
         box.getChildren().add(header(track));
-        box.getChildren().add(tasksSection());
-        box.getChildren().add(datesSection());
-        box.getChildren().add(propertiesSection(track));
+        box.getChildren().add(collapsible(tasksSection(), "tasks"));
+        box.getChildren().add(collapsible(datesSection(), "dates"));
+        box.getChildren().add(collapsible(propertiesSection(track), "text"));
+    }
+
+    /** The sections folded with their ^, kept while the panel is open. */
+    private final java.util.Set<String> folded = new java.util.HashSet<>();
+
+    /** Puts the ^ at the end of the section's heading: it folds the section down to the heading, and opens it again. */
+    private Node collapsible(Node node, String key) {
+        VBox section = (VBox) node;
+        HBox head = (HBox) section.getChildren().getFirst();
+        boolean closed = folded.contains(key);
+        Button toggle = iconButton(closed ? "chevron-down" : "chevron-up", closed ? "Abrir" : "Recolher");
+        toggle.getStyleClass().add("section-add");
+        toggle.setOnAction(e -> {
+            if (!folded.remove(key)) {
+                folded.add(key);
+            }
+            refresh();
+        });
+        head.getChildren().add(toggle);
+        for (int i = 1; i < section.getChildren().size(); i++) {
+            section.getChildren().get(i).setVisible(!closed);
+            section.getChildren().get(i).setManaged(!closed);
+        }
+        return section;
     }
 
     private Node header(Track track) {
@@ -183,7 +207,7 @@ final class CardEditorPane extends BorderPane {
         HBox top = new HBox(4, title, note, inner, close);
         top.setAlignment(Pos.TOP_LEFT);
 
-        // Every chip shows, with "Sem tipo", "Sem estado" or the selection's name when it is empty.
+        // Every chip shows, with "Sem tipo" or the selection's name when it is empty.
         FlowPane chips = new FlowPane(8, 8);
         List<Choice> types = new ArrayList<>(List.of(new Choice(null, "Sem tipo")));
         track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
@@ -208,14 +232,7 @@ final class CardEditorPane extends BorderPane {
                 }
             });
         }
-        {
-            List<Choice> states = new ArrayList<>(List.of(new Choice(null, "Sem estado")));
-            for (StateOption option : track.states()) {
-                states.add(new Choice(option.id(), option.name(), Color.web(option.color())));
-            }
-            String state = card.property(StateProperty.class).map(StateProperty::optionId).orElse(null);
-            chips.getChildren().add(chip(states, state, id -> apply(() -> editor.setState(card, id))));
-        }
+        // No state chip: the state is the stripe on top, and it changes on the kanban.
         for (Selection selection : track.selections()) {
             String current = selectionOf(selection);
             List<Choice> options = new ArrayList<>(List.of(new Choice(null, selection.name() + ": —")));
@@ -456,8 +473,12 @@ final class CardEditorPane extends BorderPane {
     }
 
     private Node footer() {
-        Button delete = new Button("Excluir card", Icons.icon("trash", 14, Color.web("#e5484d")));
-        delete.getStyleClass().add("danger-button");
+        // Only the red bin; its name shows under the mouse.
+        Button delete = new Button();
+        delete.setGraphic(Icons.icon("trash", 16, Color.web("#e5484d")));
+        delete.getStyleClass().addAll("icon-button", "danger-button");
+        delete.setTooltip(new Tooltip("Excluir card"));
+        delete.setAccessibleText("Excluir card");
         delete.setOnAction(e -> host.delete(card));
         // No Pronto: everything is saved as it is typed, and the × or Esc closes the panel.
         HBox footer = new HBox(8, delete);
