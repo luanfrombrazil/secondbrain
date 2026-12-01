@@ -44,10 +44,13 @@ public final class GraphView extends Region {
         double y;
         double targetX;
         double targetY;
+        /** Where the layout puts the card; the target moves away from it only to make room for an open Módulo. */
+        double baseX;
+        double baseY;
 
         Visual(Point p) {
-            x = targetX = p.x();
-            y = targetY = p.y();
+            x = targetX = baseX = p.x();
+            y = targetY = baseY = p.y();
         }
     }
 
@@ -415,6 +418,10 @@ public final class GraphView extends Region {
 
     public void drawNow() {
         drawn = renderer.draw(this, canvas.getGraphicsContext2D(), camera, canvas.getWidth(), canvas.getHeight());
+        // Drawing closes the cards that left the screen: the room they took is given back.
+        if (!expanded.equals(roomFor)) {
+            makeRoom();
+        }
         dirty = false;
     }
 
@@ -561,9 +568,54 @@ public final class GraphView extends Region {
     private void setTargets(Map<String, Point> positions) {
         positions.forEach((id, p) -> {
             Visual v = visuals.computeIfAbsent(id, k -> new Visual(p));
-            v.targetX = p.x();
-            v.targetY = p.y();
+            v.baseX = p.x();
+            v.baseY = p.y();
         });
+        makeRoom();
+    }
+
+    private final java.util.Set<String> roomFor = new java.util.HashSet<>();
+
+    /**
+     * An open Módulo grows in place, to the right and down (D-95): the cards to its right move
+     * right, and the cards below it, in the columns it covers, move down. The arrows follow them.
+     * Closing it brings everything back to where the layout put it.
+     */
+    void makeRoom() {
+        roomFor.clear();
+        roomFor.addAll(expanded);
+        List<String> open = new ArrayList<>();
+        if (level != ZoomLevel.FARTHEST) {
+            for (String id : expanded) {
+                CardData card = cards.get(id);
+                if (card != null && visuals.containsKey(id)
+                        && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.applies(card)) {
+                    open.add(id);
+                }
+            }
+        }
+        for (var entry : visuals.entrySet()) {
+            Visual v = entry.getValue();
+            double dx = 0;
+            double dy = 0;
+            for (String id : open) {
+                if (id.equals(entry.getKey())) {
+                    continue;
+                }
+                Visual m = visuals.get(id);
+                double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.size(cards.get(id));
+                double left = m.baseX - Node.WIDTH / 2;
+                if (v.baseX - Node.WIDTH / 2 >= m.baseX + Node.WIDTH / 2 - 1) {
+                    dx += size[0] - Node.WIDTH;
+                } else if (v.baseX + Node.WIDTH / 2 > left && v.baseX - Node.WIDTH / 2 < left + size[0]
+                        && v.baseY > m.baseY) {
+                    dy += size[1] - Node.HEIGHT;
+                }
+            }
+            v.targetX = v.baseX + dx;
+            v.targetY = v.baseY + dy;
+        }
+        dirty = true;
     }
 
     private void frameTargets() {
@@ -716,6 +768,7 @@ public final class GraphView extends Region {
         }
         lifted = id;
         visual.targetX = columns.columnX(columns.columnAt(worldX));
+        visual.baseX = visual.targetX;
         dirty = true;
     }
 
@@ -732,6 +785,7 @@ public final class GraphView extends Region {
         Integer current = columns.columns(graph).get(id);
         if ((current != null && current == column) || !columns.allows(graph, id, column)) {
             visual.targetX = movingStartX;
+            visual.baseX = movingStartX;
             return;
         }
         if (editor == null) {
@@ -799,7 +853,19 @@ public final class GraphView extends Region {
         if (camera.scale() < nearScale) {
             camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, nearScale / camera.scale());
         }
-        camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());
+        CardData card = cards.get(id);
+        if (card != null && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.applies(card)) {
+            // The whole open Módulo on screen: centered on it, closer or farther as needed.
+            double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.size(card);
+            double fit = Math.min(getWidth() * 0.55 / size[0], getHeight() * 0.8 / size[1]);
+            if (fit > 0 && Math.abs(fit - camera.scale()) > 0.01) {
+                camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, fit / camera.scale());
+            }
+            camera.centerOn(visual.targetX - Node.WIDTH / 2 + size[0] / 2, visual.targetY - Node.HEIGHT / 2 + size[1] / 2,
+                    getWidth(), getHeight());
+        } else {
+            camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());
+        }
         // At once: on the way the card could be off the screen, and that closes it.
         camera.jumpToTarget();
         updateLevel();

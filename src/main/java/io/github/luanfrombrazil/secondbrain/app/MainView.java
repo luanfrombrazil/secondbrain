@@ -1925,10 +1925,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** A checkbox on the card: the same edit as in the card editor, so it can be undone and the state follows. */
     @Override
     public void taskToggled(String cardId, int index) {
-        levelCard(cardId).ifPresent(card -> card.property(io.github.luanfrombrazil.secondbrain.property.TasksProperty.class)
+        // A task of an inner card, ticked in the open Módulo (D-98), is found in its own level.
+        java.util.Optional<Located> found = locate(cardId);
+        found.ifPresent(where -> where.card().property(io.github.luanfrombrazil.secondbrain.property.TasksProperty.class)
                 .filter(tasks -> index < tasks.tasks().size())
                 .ifPresent(tasks -> attempt(() -> {
-                    editor.setTaskDone(card, index, !tasks.tasks().get(index).done());
+                    editorFor(where.track()).setTaskDone(where.card(), index, !tasks.tasks().get(index).done());
                     afterEdit();
                 })));
     }

@@ -138,7 +138,7 @@ final class TrackGraphBridge {
         int done = 0;
         List<String> order = new ArrayList<>(inner.keySet());
         for (Card c : inner.values()) {
-            dots.add(new Look.Dot(color(track, c), column(c, inner, columns, new HashSet<>())));
+            dots.add(new Look.Dot(color(track, c), column(c, inner, columns, new HashSet<>()), c.title()));
             done += isDone(track, c) ? 1 : 0;
         }
         // The connections inside, so the preview draws the inner graph and not loose dots.
@@ -151,7 +151,36 @@ final class TrackGraphBridge {
                 }
             }
         }
-        return new Look.Container(dots, done, inner.size(), links, nextDate(card));
+        // D-98: the expanded Módulo lists its own content, then everything its inner cards hold.
+        List<Look.Section> sections = new ArrayList<>();
+        sections.add(new Look.Section(null, null, items(card)));
+        for (Card c : inner.values()) {
+            sections.add(new Look.Section(c.title(), color(track, c), items(c)));
+        }
+        return new Look.Container(dots, done, inner.size(), links, nextDate(card), sections);
+    }
+
+    /** What one card holds, line by line: its tasks, then its dates, then its texts. */
+    static List<Look.Item> items(Card card) {
+        List<Look.Item> items = new ArrayList<>();
+        card.property(TasksProperty.class).ifPresent(tasks -> {
+            for (int i = 0; i < tasks.tasks().size(); i++) {
+                var task = tasks.tasks().get(i);
+                items.add(new Look.Item(card.id(), i, task.text(), null, task.done(), null));
+            }
+        });
+        card.properties().stream().filter(DateProperty.class::isInstance).map(DateProperty.class::cast)
+                .sorted(java.util.Comparator.comparing(DateProperty::day))
+                .forEach(date -> items.add(new Look.Item(card.id(), -1,
+                        date.name() == null || date.name().isBlank() ? "Data" : date.name(),
+                        String.format("%02d/%02d/%d", date.day().getDayOfMonth(), date.day().getMonthValue(),
+                                date.day().getYear())
+                                + (date.time() == null ? "" : " · " + String.format("%02d:%02d",
+                                date.time().getHour(), date.time().getMinute())), false, "calendar")));
+        card.properties().stream().filter(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::isInstance)
+                .map(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::cast)
+                .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(), text.name(), false, "document")));
+        return items;
     }
 
     /** "Prova 1 · 28/11": the next date of the card itself, for the chip under the title; null for none. */

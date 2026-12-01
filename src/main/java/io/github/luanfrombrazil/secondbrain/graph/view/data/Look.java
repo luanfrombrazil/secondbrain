@@ -24,11 +24,36 @@ public sealed interface Look {
      * @param preview the inner cards, each with its state color and its column in the inner graph
      * @param done    finished inner cards
      */
-    record Container(List<Dot> preview, int done, int total, List<Link> links, String date) implements Look {
+    record Container(List<Dot> preview, int done, int total, List<Link> links, String date,
+                     List<Section> sections) implements Look {
 
         public Container(List<Dot> preview, int done, int total) {
-            this(preview, done, total, List.of(), null);
+            this(preview, done, total, List.of(), null, List.of());
         }
+
+        public Container(List<Dot> preview, int done, int total, List<Link> links, String date) {
+            this(preview, done, total, links, date, List.of());
+        }
+    }
+
+    /**
+     * A block of the expanded Módulo (D-98): the Módulo's own content first, untitled, then one
+     * block per inner card, titled with its name.
+     *
+     * @param color the inner card's state color, or null for the Módulo's own block
+     */
+    record Section(String title, Color color, List<Item> items) {
+    }
+
+    /**
+     * One line of a block: a task, a date or a text.
+     *
+     * @param cardId the card the line belongs to, so its checkbox ticks that card
+     * @param task   the index of the task in that card, or -1 for a line that is not a task
+     * @param detail the second line, such as "28/11" for a date, or null
+     * @param icon   "calendar" or "document" for lines that are not tasks, or null
+     */
+    record Item(String cardId, int task, String text, String detail, boolean done, String icon) {
     }
 
     /**
@@ -41,7 +66,11 @@ public sealed interface Look {
     }
 
     /** One inner card in the binder's preview. */
-    record Dot(Color color, int column) {
+    record Dot(Color color, int column, String title) {
+
+        public Dot(Color color, int column) {
+            this(color, column, "");
+        }
     }
 
     /**

@@ -4,6 +4,7 @@ import io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel;
 import io.github.luanfrombrazil.secondbrain.graph.view.camera.Camera;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.Frame;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.Pen;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainter;
@@ -116,7 +117,8 @@ public final class GraphRenderer {
         List<CardData> expandedCards = new ArrayList<>();
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
-            if (v == null || offScreen(c, v, width, height)) {
+            boolean openModule = v != null && showsExpanded(t, card) && ExpandedModule.applies(card);
+            if (v == null || (openModule ? moduleOffScreen(c, v, card, width, height) : offScreen(c, v, width, height))) {
                 // A card that leaves the screen closes.
                 t.expanded.remove(card.id());
                 continue;
@@ -185,6 +187,11 @@ public final class GraphRenderer {
     private static boolean showsExpanded(GraphView t, CardData card) {
         // An open card keeps its open shape while zooming out; only the dots close it.
         return t.level != ZoomLevel.FARTHEST && !card.isFile() && t.expanded.contains(card.id());
+    }
+
+    /** The opened card in world units, {width, height}: the Módulo grows sideways too, the other cards only down. */
+    static double[] openSize(CardData card) {
+        return ExpandedModule.applies(card) ? ExpandedModule.size(card) : new double[]{Node.WIDTH, expandedHeight(card)};
     }
 
     /** Height of the expanded card, in world units: header, every task, the other properties and the footer. */
@@ -289,13 +296,23 @@ public final class GraphRenderer {
     }
 
     /** The card whose connection handle is at the screen point, or null. */
+    /** Where the handle that starts a connection sits: the right border, at the middle of the card or of the open Módulo. */
+    private static double[] handle(GraphView t, CardData card, GraphView.Visual v) {
+        if (showsExpanded(t, card) && ExpandedModule.applies(card)) {
+            double[] size = ExpandedModule.size(card);
+            return new double[]{v.x - Node.WIDTH / 2 + size[0], v.y - Node.HEIGHT / 2 + size[1] / 2};
+        }
+        return new double[]{v.x + Node.WIDTH / 2, v.y};
+    }
+
     String handleAt(GraphView t, Camera c, double screenX, double screenY) {
         if (t.level.compareTo(ZoomLevel.FAR) < 0) {
             return null;
         }
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
-            if (v != null && Math.hypot(c.screenX(v.x + Node.WIDTH / 2) - screenX, c.screenY(v.y) - screenY) <= HANDLE_HIT_RADIUS) {
+            double[] handle = v == null ? null : handle(t, card, v);
+            if (v != null && Math.hypot(c.screenX(handle[0]) - screenX, c.screenY(handle[1]) - screenY) <= HANDLE_HIT_RADIUS) {
                 return card.id();
             }
         }
@@ -309,9 +326,10 @@ public final class GraphRenderer {
         double radius = Math.max(5, 7 * c.scale());
         for (String id : java.util.Arrays.asList(t.hovered, t.selected, t.connectingFrom)) {
             GraphView.Visual v = id == null ? null : t.visuals.get(id);
-            if (v != null) {
-                double x = c.screenX(v.x + Node.WIDTH / 2);
-                double y = c.screenY(v.y);
+            if (v != null && t.cards.containsKey(id)) {
+                double[] handle = handle(t, t.cards.get(id), v);
+                double x = c.screenX(handle[0]);
+                double y = c.screenY(handle[1]);
                 g.setFill(COLOR_PROGRESS);
                 g.fillOval(x - radius, y - radius, 2 * radius, 2 * radius);
                 g.setStroke(COLOR_SPACE);
@@ -353,8 +371,9 @@ public final class GraphRenderer {
         // An expanded card covers its neighbours, so it is found first.
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
-            if (v != null && showsExpanded(t, card) && Math.abs(worldX - v.x) <= Node.WIDTH / 2
-                    && worldY >= v.y - Node.HEIGHT / 2 && worldY <= v.y - Node.HEIGHT / 2 + expandedHeight(card)) {
+            double[] open = v == null ? null : openSize(card);
+            if (v != null && showsExpanded(t, card) && worldX >= v.x - Node.WIDTH / 2 && worldX <= v.x - Node.WIDTH / 2 + open[0]
+                    && worldY >= v.y - Node.HEIGHT / 2 && worldY <= v.y - Node.HEIGHT / 2 + open[1]) {
                 return card.id();
             }
         }
@@ -374,6 +393,14 @@ public final class GraphRenderer {
             }
         }
         return found;
+    }
+
+    /** The open Módulo only closes when all of it has left the screen. */
+    private static boolean moduleOffScreen(Camera c, GraphView.Visual v, CardData card, double width, double height) {
+        double[] size = ExpandedModule.size(card);
+        double left = c.screenX(v.x - Node.WIDTH / 2);
+        double top = c.screenY(v.y - Node.HEIGHT / 2);
+        return left > width || top > height || left + size[0] * c.scale() < 0 || top + size[1] * c.scale() < 0;
     }
 
     private boolean offScreen(Camera c, GraphView.Visual v, double width, double height) {
@@ -458,10 +485,16 @@ public final class GraphRenderer {
             ex = d.x;
             ey = d.y;
         } else if (horizontal) {
-            sx = o.x + Node.WIDTH / 2;
-            sy = o.y;
+            // An open Módulo keeps the arrows on its own border, at the middle of its height (D-95).
+            CardData from = t.cards.get(a.source());
+            CardData to = t.cards.get(a.target());
+            boolean fromOpen = from != null && showsExpanded(t, from) && ExpandedModule.applies(from);
+            boolean toOpen = to != null && showsExpanded(t, to) && ExpandedModule.applies(to);
+            sx = fromOpen ? o.x - Node.WIDTH / 2 + ExpandedModule.size(from)[0] : o.x + Node.WIDTH / 2;
+            // A curve leaves from the middle of its border; a straight arrow stays level, at the height of the card.
+            sy = fromOpen && curved ? o.y - Node.HEIGHT / 2 + ExpandedModule.size(from)[1] / 2 : o.y;
             ex = d.x - Node.WIDTH / 2;
-            ey = d.y;
+            ey = toOpen && curved ? d.y - Node.HEIGHT / 2 + ExpandedModule.size(to)[1] / 2 : d.y;
         } else {
             double[] output = onBorder(o.x, o.y, d.x, d.y);
             double[] arrival = onBorder(d.x, d.y, o.x, o.y);
@@ -657,8 +690,8 @@ public final class GraphRenderer {
         double y = cy - h / 2;
         if (painter != null) {
             painter.paint(pen.use(g), card, new Frame(x, y, w, h, e, renderLevel, selected, renderLevel == t.level,
-                    t.revealed.contains(card.id()), (kind, index, cx0, cy0, cw, ch) -> {
-                        Control control = new Control(card.id(), kind, index, cx0, cy0, cw, ch);
+                    t.revealed.contains(card.id()), (owner, kind, index, cx0, cy0, cw, ch) -> {
+                        Control control = new Control(owner == null ? card.id() : owner, kind, index, cx0, cy0, cw, ch);
                         controls.add(control);
                         return control.contains(t.mouseX, t.mouseY);
                     }));
@@ -699,6 +732,21 @@ public final class GraphRenderer {
      */
     private void drawExpanded(GraphView t, GraphicsContext g, Camera c, CardData card, GraphView.Visual v) {
         double e = c.scale();
+        if (ExpandedModule.applies(card)) {
+            // The Módulo opens to the right and down, from its own top left corner (D-95).
+            double[] size = ExpandedModule.size(card);
+            double mx = c.screenX(v.x) - Node.WIDTH * e / 2;
+            double my = c.screenY(v.y) - Node.HEIGHT * e / 2;
+            g.setFill(COLOR_EXPANDED_SHADOW);
+            g.fillRoundRect(mx - 3, my + 2, size[0] * e + 6, size[1] * e + 8, 22, 22);
+            ExpandedModule.paint(pen.use(g), card, new Frame(mx, my, size[0] * e, size[1] * e, e, ZoomLevel.NEAR,
+                    t.isSelected(card.id()), true, false, (owner, kind, index, cx0, cy0, cw, ch) -> {
+                        Control control = new Control(owner == null ? card.id() : owner, kind, index, cx0, cy0, cw, ch);
+                        controls.add(control);
+                        return control.contains(t.mouseX, t.mouseY);
+                    }));
+            return;
+        }
         double w = Node.WIDTH * e;
         double h = expandedHeight(card) * e;
         double x = c.screenX(v.x) - w / 2;

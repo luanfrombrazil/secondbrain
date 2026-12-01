@@ -18,7 +18,8 @@ public record Frame(double x, double y, double w, double h, double e, ZoomLevel 
     @FunctionalInterface
     public interface Controls {
         /** @return whether the mouse is over it */
-        boolean add(GraphRenderer.Control.Kind kind, int index, double x, double y, double width, double height);
+        boolean add(String cardId, GraphRenderer.Control.Kind kind, int index, double x, double y, double width,
+                    double height);
     }
 
     /** A length in world units, in pixels, never below the minimum. */
@@ -28,6 +29,12 @@ public record Frame(double x, double y, double w, double h, double e, ZoomLevel 
 
     /** Registers the control when the card can be clicked. */
     boolean control(GraphRenderer.Control.Kind kind, int index, double x, double y, double width, double height) {
-        return interactive && controls.add(kind, index, x, y, width, height);
+        return interactive && controls.add(null, kind, index, x, y, width, height);
+    }
+
+    /** Registers a control that acts on another card, such as a task of an inner card in the expanded Módulo. */
+    boolean controlFor(String cardId, GraphRenderer.Control.Kind kind, int index, double x, double y, double width,
+                       double height) {
+        return interactive && controls.add(cardId, kind, index, x, y, width, height);
     }
 }
