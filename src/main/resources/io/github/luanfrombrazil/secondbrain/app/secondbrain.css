@@ -1690,3 +1690,13 @@
     -fx-background-radius: 5;
     -fx-padding: 4 6 4 6;
 }
+
+.reader-place {
+    -fx-padding: 6;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.reader-place:hover {
+    -fx-background-color: -sb-hover;
+}

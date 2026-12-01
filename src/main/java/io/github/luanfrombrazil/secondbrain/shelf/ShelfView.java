@@ -231,10 +231,34 @@ public final class ShelfView extends BorderPane {
         return filtered().stream().map(Book::id).toList();
     }
 
+    /**
+     * Chooses a document: only the outline of the covers and the panel change, so clicking from
+     * cover to cover never redraws the shelf.
+     */
     public void select(String id) {
+        if (id != null && id.equals(selected)) {
+            return;
+        }
         selected = id;
-        refresh();
+        frames.forEach((key, frame) -> frame.pseudoClassStateChanged(ON, key.equals(id)));
+        Book chosen = books.stream().filter(b -> b.id().equals(id)).findFirst().orElse(null);
+        if (chosen == null) {
+            setRight(null);
+        } else {
+            fillPanel(chosen);
+            setRight(panel);
+        }
     }
+
+    /** The frame of each cover on screen, to move the outline without redrawing. */
+    private final java.util.Map<String, StackPane> frames = new java.util.HashMap<>();
+    /** The covers already read, so the same picture is never loaded twice. */
+    private static final java.util.Map<String, javafx.scene.image.Image> COVERS = new java.util.LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, javafx.scene.image.Image> eldest) {
+            return size() > 400;
+        }
+    };
 
     public String selected() {
         return selected;
@@ -263,6 +287,7 @@ public final class ShelfView extends BorderPane {
         List<Book> shown = filtered();
         count.setText(kind == null ? shown.size() + (shown.size() == 1 ? " item" : " itens")
                 : shown.size() + " " + (shown.size() == 1 ? kind.one : kind.many));
+        frames.clear();
         content.getChildren().clear();
         if (shown.isEmpty()) {
             Label none = new Label("Nada encontrado.");
@@ -473,6 +498,7 @@ public final class ShelfView extends BorderPane {
         StackPane frame = new StackPane(cover);
         frame.getStyleClass().add("shelf-cover");
         frame.pseudoClassStateChanged(ON, book.id().equals(selected));
+        frames.put(book.id(), frame);
         frame.setAlignment(Pos.TOP_LEFT);
         double width = book.kind() == Kind.SLIDES ? 212 : COVER_WIDTH;
         Label title = new Label(book.title());
@@ -669,7 +695,8 @@ public final class ShelfView extends BorderPane {
         if (book.coverImage() == null) {
             return null;
         }
-        javafx.scene.image.Image image = new javafx.scene.image.Image(book.coverImage(), 0, 0, true, true, false);
+        javafx.scene.image.Image image = COVERS.computeIfAbsent(book.coverImage(),
+                url -> new javafx.scene.image.Image(url, 0, 0, true, true, false));
         javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(image);
         view.setFitWidth(w);
         view.setFitHeight(h);

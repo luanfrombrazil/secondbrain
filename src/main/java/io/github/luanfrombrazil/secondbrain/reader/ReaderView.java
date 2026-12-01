@@ -421,10 +421,9 @@ public final class ReaderView extends StackPane {
     private Node contentsDrawer() {
         Label heading = new Label("Sumário");
         heading.getStyleClass().add("reader-drawer-title");
-        ListView<Pages.Place> list = placeList(pages.contents());
-        if (pages.contents().isEmpty()) {
-            list.setPlaceholder(new Label("Sem sumário."));
-        }
+        VBox rows = new VBox(2);
+        fillPlaces(rows, pages.contents(), "Sem sumário.");
+        javafx.scene.control.ScrollPane list = placeScroll(rows);
         VBox box = new VBox(10, heading, list);
         VBox.setVgrow(list, Priority.ALWAYS);
         box.setPadding(new Insets(16));
@@ -436,17 +435,11 @@ public final class ReaderView extends StackPane {
         heading.getStyleClass().add("reader-drawer-title");
         TextField field = new TextField();
         field.setPromptText("Palavra ou trecho");
-        ListView<Pages.Place> list = placeList(List.of());
-        Label status = new Label();
-        status.getStyleClass().add("reader-meta");
-        list.setPlaceholder(status);
+        VBox rows = new VBox(2);
+        javafx.scene.control.ScrollPane list = placeScroll(rows);
         field.setOnAction(e -> {
-            status.setText("Buscando…");
-            list.getItems().clear();
-            pages.find(field.getText(), found -> {
-                list.getItems().setAll(found);
-                status.setText(found.isEmpty() ? "Nada encontrado." : "");
-            });
+            fillPlaces(rows, List.of(), "Buscando…");
+            pages.find(field.getText(), found -> fillPlaces(rows, found, "Nada encontrado."));
         });
         VBox box = new VBox(10, heading, field, list);
         VBox.setVgrow(list, Priority.ALWAYS);
@@ -455,39 +448,44 @@ public final class ReaderView extends StackPane {
         return box;
     }
 
-    private ListView<Pages.Place> placeList(List<Pages.Place> places) {
-        ListView<Pages.Place> list = new ListView<>();
-        list.getStyleClass().add("reader-list");
-        list.getItems().setAll(places);
-        list.setCellFactory(view -> new ListCell<>() {
-            @Override
-            protected void updateItem(Pages.Place item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(null);
-                if (empty || item == null) {
-                    setGraphic(null);
-                    return;
-                }
-                Label name = new Label(item.title());
-                name.setWrapText(true);
-                name.setMaxWidth(260);
-                Label detail = new Label(item.detail());
-                detail.getStyleClass().add("reader-meta");
-                Pane space = new Pane();
-                HBox.setHgrow(space, Priority.ALWAYS);
-                HBox row = new HBox(8, name, space, detail);
-                row.setAlignment(Pos.TOP_LEFT);
-                setGraphic(row);
-            }
-        });
-        list.setOnMouseClicked(e -> {
-            Pages.Place place = list.getSelectionModel().getSelectedItem();
-            if (place != null) {
+    /**
+     * The places of the contents or of a search, as plain rows in a scroll pane: lines of any
+     * height, which a virtual list would redraw again and again at its end, flickering.
+     */
+    private javafx.scene.control.ScrollPane placeScroll(VBox rows) {
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(rows);
+        scroll.setFitToWidth(true);
+        scroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.getStyleClass().add("reader-list");
+        return scroll;
+    }
+
+    private void fillPlaces(VBox rows, List<Pages.Place> places, String empty) {
+        rows.getChildren().clear();
+        if (places.isEmpty()) {
+            Label none = new Label(empty);
+            none.getStyleClass().add("reader-meta");
+            rows.getChildren().add(none);
+            return;
+        }
+        for (Pages.Place place : places) {
+            Label name = new Label(place.title());
+            name.setWrapText(true);
+            name.setMinWidth(0);
+            HBox.setHgrow(name, Priority.ALWAYS);
+            name.setMaxWidth(Double.MAX_VALUE);
+            Label detail = new Label(place.detail());
+            detail.getStyleClass().add("reader-meta");
+            detail.setMinWidth(Region.USE_PREF_SIZE);
+            HBox row = new HBox(8, name, detail);
+            row.setAlignment(Pos.TOP_LEFT);
+            row.getStyleClass().add("reader-place");
+            row.setOnMouseClicked(e -> {
                 pages.go(place.position());
                 requestFocus();
-            }
-        });
-        return list;
+            });
+            rows.getChildren().add(row);
+        }
     }
 
     /** The Aa panel: theme, page style, size, spacing, margins, alignment and reading mode. */
