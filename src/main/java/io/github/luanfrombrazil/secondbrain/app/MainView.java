@@ -966,6 +966,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         arrangeSides();
     }
 
+    /** The right click on a card in the explorer: Abrir, as the double click, and Excluir. */
+    private javafx.scene.control.ContextMenu cardMenu(Entry entry) {
+        javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem("Abrir");
+        open.setOnAction(a -> {
+            reveal(entry);
+            closeNoteEditor();
+            openCard(entry.card().id());
+            openNoteEditor(entry.card());
+        });
+        javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Excluir");
+        delete.setOnAction(a -> deleteSelected(List.of(entry.card().id())));
+        return new javafx.scene.control.ContextMenu(open, new javafx.scene.control.SeparatorMenuItem(), delete);
+    }
+
     private Map<String, Object> readingEntry(String id) {
         Map<String, Object> entry = new HashMap<>();
         if (reading.get(id) instanceof Map<?, ?> old) {
@@ -1690,7 +1704,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             // Right click on a track: Parâmetros › Preâmbulo and Tipos.
             cell.setOnContextMenuRequested(e -> {
                 Entry entry = cell.getItem();
-                if (entry == null || entry.card() != null) {
+                if (entry == null ) {
+                    return;
+                }
+                if (entry.card() != null) {
+                    cardMenu(entry).show(cell, e.getScreenX(), e.getScreenY());
+                    e.consume();
                     return;
                 }
                 javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo");
@@ -1708,7 +1727,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         // Read from the selection, not from the cell, because the tree may be rebuilt between the clicks.
         explorer.setOnMouseClicked(e -> {
             TreeItem<Entry> item = explorer.getSelectionModel().getSelectedItem();
-            if (e.getClickCount() == 2 && item != null && item.getValue() != null && item.getValue().card() != null) {
+            if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY && e.getClickCount() == 2 && item != null
+                    && item.getValue() != null && item.getValue().card() != null) {
                 Entry entry = item.getValue();
                 reveal(entry);
                 closeNoteEditor();
@@ -2437,6 +2457,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
+    @Override
+    public void deleteCard(String id) {
+        deleteSelected(List.of(id));
+    }
+
     /** Double click on a card in the graph: its editor and its note together, as in the explorer. */
     @Override
     public void editCard(String id) {
@@ -2819,7 +2844,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (moduleBar.handleKey(event) || appShortcut(event)) {
             return;
         }
-        if (event.getTarget() instanceof TextField || editor == null) {
+        // Keys typed in a text, the note in LaTeX included, belong to the text: Delete erases a letter there,
+        // never the card, and Ctrl Z undoes the typing, not the graph.
+        if (event.getTarget() instanceof javafx.scene.control.TextInputControl
+                || event.getTarget() instanceof org.fxmisc.richtext.GenericStyledArea<?, ?, ?>
+                || editor == null) {
             return;
         }
         if (UNDO.match(event)) {

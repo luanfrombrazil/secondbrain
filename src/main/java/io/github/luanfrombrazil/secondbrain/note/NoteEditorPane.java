@@ -48,6 +48,54 @@ public final class NoteEditorPane extends BorderPane {
     private static final double TYPING_PAUSE_SECONDS = 1;
     private static final String LINK_START = "\\nota{";
     private static final KeyCombination SAVE = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
+
+    private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("^(\\s*)\\\\item\\b\\s*(.*)$");
+
+    /**
+     * Enter at the end of an \item starts the next one, with the same indent; Enter on an empty
+     * \item ends the list, taking that item away.
+     */
+    private void continueList(KeyEvent e) {
+        if (e.getCode() != javafx.scene.input.KeyCode.ENTER || e.isShiftDown() || e.isShortcutDown()
+                || code.getSelection().getLength() > 0) {
+            return;
+        }
+        int paragraph = code.getCurrentParagraph();
+        String line = code.getParagraph(paragraph).getText();
+        int column = code.getCaretColumn();
+        java.util.regex.Matcher item = ITEM.matcher(line);
+        if (!item.matches() || column < line.stripTrailing().length()) {
+            return;
+        }
+        String indent = item.group(1);
+        if (item.group(2).isBlank()) {
+            code.replaceText(paragraph, 0, paragraph, line.length(), indent);
+        } else {
+            code.insertText(code.getCaretPosition(), "\n" + indent + "\\item ");
+        }
+        e.consume();
+    }
+
+    /** Recortar, Copiar, Colar and Selecionar tudo on the right click, as in any text. */
+    private javafx.scene.control.ContextMenu textMenu() {
+        javafx.scene.control.MenuItem cut = new javafx.scene.control.MenuItem("Recortar");
+        cut.setOnAction(e -> code.cut());
+        javafx.scene.control.MenuItem copy = new javafx.scene.control.MenuItem("Copiar");
+        copy.setOnAction(e -> code.copy());
+        javafx.scene.control.MenuItem paste = new javafx.scene.control.MenuItem("Colar");
+        paste.setOnAction(e -> code.paste());
+        javafx.scene.control.MenuItem all = new javafx.scene.control.MenuItem("Selecionar tudo");
+        all.setOnAction(e -> code.selectAll());
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(cut, copy, paste,
+                new javafx.scene.control.SeparatorMenuItem(), all);
+        menu.setOnShowing(e -> {
+            boolean none = code.getSelection().getLength() == 0;
+            cut.setDisable(none);
+            copy.setDisable(none);
+            paste.setDisable(!javafx.scene.input.Clipboard.getSystemClipboard().hasString());
+        });
+        return menu;
+    }
     private static final String ERROR_LINE_STYLE = "tex-error-line";
 
     private final Supplier<Path> texFile;
@@ -83,6 +131,8 @@ public final class NoteEditorPane extends BorderPane {
         codeScroll = new VirtualizedScrollPane<>(code);
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.getStyleClass().add("tex-code");
+        code.setContextMenu(textMenu());
+        code.addEventFilter(KeyEvent.KEY_PRESSED, this::continueList);
 
         code.textProperty().addListener((o, a, text) -> {
             code.setStyleSpans(0, TexHighlighter.styles(text));
@@ -145,7 +195,7 @@ public final class NoteEditorPane extends BorderPane {
             code.requestFocus();
         });
         Button list = toolButton(Icons.icon("list", 16), "Lista");
-        list.setOnAction(e -> wrapSelection("\\begin{itemize}\n  \\item ", "\n\\end{itemize}"));
+        list.setOnAction(e -> list());
         Pane toolSpace = new Pane();
         HBox.setHgrow(toolSpace, Priority.ALWAYS);
         HBox tools = new HBox(2, undo, redo, divider(), bold, italic, divider(), section, equation, list, link,
@@ -285,6 +335,61 @@ public final class NoteEditorPane extends BorderPane {
     }
 
     /** Puts the command around the selected text, or leaves the cursor inside an empty one. */
+    private static final String LETTERS = "\\renewcommand{\\labelenumi}{\\alph{enumi})}";
+    private static final java.util.regex.Pattern LIST_TAG = java.util.regex.Pattern.compile(
+            "\\\\(begin|end)\\{(itemize|enumerate)\\}");
+
+    /**
+     * The list button: outside a list it starts one; inside a list it changes its kind, from bullets
+     * to numbers, to letters (a, b, c) and back to bullets.
+     */
+    private void list() {
+        String text = code.getText();
+        int caret = code.getCaretPosition();
+        java.util.Deque<java.util.regex.MatchResult> open = new java.util.ArrayDeque<>();
+        java.util.regex.Matcher tag = LIST_TAG.matcher(text);
+        while (tag.find() && tag.start() < caret) {
+            if (tag.group(1).equals("begin")) {
+                open.push(tag.toMatchResult());
+            } else if (!open.isEmpty()) {
+                open.pop();
+            }
+        }
+        if (open.isEmpty()) {
+            wrapSelection("\\begin{itemize}\n  \\item ", "\n\\end{itemize}");
+            return;
+        }
+        java.util.regex.MatchResult begin = open.peek();
+        // The end that closes it: the first end after the caret at the same depth.
+        int depth = 0;
+        java.util.regex.MatchResult end = null;
+        tag = LIST_TAG.matcher(text);
+        tag.region(begin.end(), text.length());
+        while (tag.find()) {
+            if (tag.group(1).equals("begin")) {
+                depth++;
+            } else if (depth == 0) {
+                end = tag.toMatchResult();
+                break;
+            } else {
+                depth--;
+            }
+        }
+        if (end == null) {
+            return;
+        }
+        boolean letters = text.startsWith(LETTERS, begin.end());
+        String kind = begin.group(2);
+        String nextKind = kind.equals("itemize") ? "enumerate" : letters ? "itemize" : "enumerate";
+        String nextHead = "\\begin{" + nextKind + "}"
+                + (kind.equals("enumerate") && !letters ? LETTERS : "");
+        int headEnd = begin.end() + (letters ? LETTERS.length() : 0);
+        code.replaceText(end.start(), end.end(), "\\end{" + nextKind + "}");
+        code.replaceText(begin.start(), headEnd, nextHead);
+        code.moveTo(Math.max(0, caret + nextHead.length() - (headEnd - begin.start())));
+        code.requestFocus();
+    }
+
     private void wrapSelection(String before, String after) {
         var selection = code.getSelection();
         String selected = code.getSelectedText();

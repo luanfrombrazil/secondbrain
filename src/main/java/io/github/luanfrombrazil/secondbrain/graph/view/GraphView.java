@@ -269,6 +269,30 @@ public final class GraphView extends Region {
         spaceMenu.show(this, screenX, screenY);
     }
 
+    /** The menu of a card: Abrir, Renomear and Excluir. */
+    private void showCardMenu(String id, double screenX, double screenY) {
+        if (spaceMenu != null) {
+            spaceMenu.hide();
+        }
+        renameWait.stop();
+        javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem("Abrir");
+        open.setOnAction(a -> {
+            if (editor != null) {
+                editor.editCard(id);
+            }
+        });
+        javafx.scene.control.MenuItem rename = new javafx.scene.control.MenuItem("Renomear");
+        rename.setOnAction(a -> startRename(id));
+        javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Excluir");
+        delete.setOnAction(a -> {
+            if (editor != null) {
+                editor.deleteCard(id);
+            }
+        });
+        spaceMenu = new javafx.scene.control.ContextMenu(open, rename, new javafx.scene.control.SeparatorMenuItem(), delete);
+        spaceMenu.show(this, screenX, screenY);
+    }
+
     private void createOrDelegate(double screenX, double screenY) {
         if (editor == null) {
             createLooseCard(camera.worldX(screenX), camera.worldY(screenY));
@@ -677,6 +701,12 @@ public final class GraphView extends Region {
             if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
                     && renderer.cardAt(this, camera, e.getX(), e.getY()) == null) {
                 showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
+            } else if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom != null) {
+                // A right click on a card, without dragging a connection out of it, opens its menu.
+                showCardMenu(connectingFrom, e.getScreenX(), e.getScreenY());
+                connectingFrom = null;
+                dropTarget = null;
+                dirty = true;
             }
             if (moving != null) {
                 if (lifted != null) {

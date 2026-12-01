@@ -39,6 +39,10 @@ public interface GraphEditor {
         openCard(id);
     }
 
+    /** Excluir on the right click menu of a card. */
+    default void deleteCard(String id) {
+    }
+
     /** A click on the checkbox of the task at that index of the card's checklist. */
     default void taskToggled(String cardId, int index) {
     }
