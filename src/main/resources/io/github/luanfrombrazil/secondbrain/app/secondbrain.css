@@ -1638,3 +1638,19 @@
     -fx-border-radius: 10;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 30, 0.15, 0, 10);
 }
+
+/* The plain text of the card, the last field of the editor. */
+.card-text-field,
+.card-text-field .content {
+    -fx-background-color: -sb-deep;
+}
+
+.card-text-field {
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+}
+
+.card-text-field:focused {
+    -fx-border-color: -sb-accent;
+}

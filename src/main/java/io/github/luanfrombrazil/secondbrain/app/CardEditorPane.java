@@ -25,6 +25,7 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
@@ -390,14 +391,19 @@ final class CardEditorPane extends BorderPane {
      * card gains the text when its value is written, and loses it when the value is erased.
      */
     private Node propertiesSection(Track track) {
+        // The text is one plain field at the end of the editor: the card has it once something is
+        // written, and loses it when the field is emptied. Texts with a name, made before, show above it.
         List<TextProperty> texts = card.properties().stream()
                 .filter(TextProperty.class::isInstance).map(TextProperty.class::cast).toList();
-        VBox section = section("Propriedades", "");
+        TextProperty plain = texts.stream().filter(t -> TEXT.equals(t.name())).findFirst().orElse(null);
+        VBox section = section("Texto", "");
         for (TextProperty text : texts) {
+            if (text == plain) {
+                continue;
+            }
             Label name = new Label(text.name());
             name.getStyleClass().add("row-detail");
             TextField value = new TextField(text.value());
-            value.setPromptText("Valor");
             value.getStyleClass().add("inline-field");
             commitOnEnterOrLeave(value, entered -> {
                 if (entered.isBlank()) {
@@ -408,41 +414,34 @@ final class CardEditorPane extends BorderPane {
             });
             VBox column = new VBox(1, name, value);
             HBox.setHgrow(column, Priority.ALWAYS);
-            HBox row = new HBox(10, Icons.icon("document", 16), column,
-                    removeButton(() -> apply(() -> editor.removeProperty(card, text))));
+            HBox row = new HBox(10, column, removeButton(() -> apply(() -> editor.removeProperty(card, text))));
             row.setAlignment(Pos.CENTER_LEFT);
             row.getStyleClass().add("editor-row");
             section.getChildren().add(row);
         }
-        // The empty line: a name and a value; the text only exists once both are written.
-        TextField newName = new TextField();
-        newName.setPromptText("Nome");
-        newName.getStyleClass().add("inline-field");
-        newName.setPrefWidth(110);
-        TextField newValue = new TextField();
-        newValue.setPromptText("Valor");
-        newValue.getStyleClass().add("inline-field");
-        HBox.setHgrow(newValue, Priority.ALWAYS);
-        Runnable commit = () -> {
-            String name = newName.getText() == null ? "" : newName.getText().strip();
-            String value = newValue.getText() == null ? "" : newValue.getText().strip();
-            if (!name.isEmpty() && !value.isEmpty()) {
-                apply(() -> editor.addText(card, name, value));
+        TextArea field = new TextArea(plain == null ? "" : plain.value());
+        field.setWrapText(true);
+        field.setPrefRowCount(4);
+        field.getStyleClass().add("card-text-field");
+        field.focusedProperty().addListener((o, was, now) -> {
+            if (now) {
+                return;
             }
-        };
-        newValue.setOnAction(e -> commit.run());
-        newValue.focusedProperty().addListener((o, was, now) -> {
-            if (!now) {
-                commit.run();
+            String written = field.getText() == null ? "" : field.getText().strip();
+            if (plain == null && !written.isEmpty()) {
+                apply(() -> editor.addText(card, TEXT, written));
+            } else if (plain != null && written.isEmpty()) {
+                apply(() -> editor.removeProperty(card, plain));
+            } else if (plain != null && !written.equals(plain.value())) {
+                apply(() -> editor.setTextValue(card, plain, written));
             }
         });
-        newName.setOnAction(e -> newValue.requestFocus());
-        HBox empty = new HBox(8, Icons.icon("document", 16, Color.web("#7a7e86")), newName, newValue);
-        empty.setAlignment(Pos.CENTER_LEFT);
-        empty.getStyleClass().add("editor-row");
-        section.getChildren().add(empty);
+        section.getChildren().add(field);
         return section;
     }
+
+    /** The name of the card's plain text, the one field at the end of the editor. */
+    static final String TEXT = "Texto";
 
     private java.util.Optional<String> ask(String title, String question) {
         javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
