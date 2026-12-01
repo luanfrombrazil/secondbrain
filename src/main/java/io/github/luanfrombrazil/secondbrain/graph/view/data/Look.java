@@ -66,7 +66,17 @@ public sealed interface Look {
     enum Tape { CENTER, OFFSET, TWO_CORNERS, ONE_CORNER }
 
     /** A deck of flashcards: its cover, a ring with today's cards and the counts. */
-    record Deck(int newCards, int learning, int review) implements Look {
+    record Deck(int newCards, int learning, int review, int cards) implements Look {
+
+        /** A deck whose cards are all due today. */
+        public Deck(int newCards, int learning, int review) {
+            this(newCards, learning, review, newCards + learning + review);
+        }
+
+        /** The cards to study today. */
+        public int due() {
+            return newCards + learning + review;
+        }
     }
 
     /**

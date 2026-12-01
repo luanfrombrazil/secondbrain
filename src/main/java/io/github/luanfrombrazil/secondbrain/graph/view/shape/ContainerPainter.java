@@ -92,7 +92,7 @@ final class ContainerPainter implements ShapePainter {
             g.setFill(Pen.ELEVATED);
             g.fillRoundRect(x + margin, y + 33 * e, chipW, chipH, 5 * e, 5 * e);
             icon(pen, CALENDAR, x + margin + 4 * e, y + 33 * e + 3 * e, 9 * e, Pen.TEXT_DIM);
-            pen.text(look.date(), x + margin + 16 * e, y + 33 * e + chipH / 2, textW + 2 * e, 9.5 * e, false, Pen.TEXT_DIM);
+            pen.text(look.date(), x + margin + 16 * e, y + 33 * e + chipH / 2, room - 20 * e, 9.5 * e, false, Pen.TEXT_DIM);
             plateTop = y + 52 * e;
         }
         double plateBottom = barY - 9 * e;
@@ -143,7 +143,8 @@ final class ContainerPainter implements ShapePainter {
         }
         double radius = Math.max(1.5, 3.2 * e);
         double step = columns.size() <= 1 ? 0 : Math.min(36 * e, (w - 2 * radius) / (columns.size() - 1));
-        double rowStep = Math.min(12 * e, (h - 4 * radius) / Math.max(1, MAX_ROWS - 1));
+        int tallest = columns.stream().mapToInt(c -> Math.min(MAX_ROWS, c.size())).max().orElse(1);
+        double rowStep = Math.min(16 * e, (h - 6 * radius) / Math.max(1, tallest - 1));
         double[] px = new double[dots.size()];
         double[] py = new double[dots.size()];
         boolean[] shown = new boolean[dots.size()];

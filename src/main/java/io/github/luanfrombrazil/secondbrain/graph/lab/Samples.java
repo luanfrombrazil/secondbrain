@@ -97,12 +97,15 @@ public final class Samples {
         Map<String, CardData> cards = new LinkedHashMap<>();
         java.time.LocalDate today = java.time.LocalDate.now();
         Color deckBlue = Color.web("#3574f0");
-        List<Look.Dot> inner = List.of(new Look.Dot(GraphRenderer.COLOR_DONE, 0), new Look.Dot(GraphRenderer.COLOR_DONE, 0),
-                new Look.Dot(GraphRenderer.COLOR_IN_PROGRESS, 1), new Look.Dot(GraphRenderer.COLOR_AVAILABLE, 1),
-                new Look.Dot(GraphRenderer.COLOR_AVAILABLE, 1), new Look.Dot(GraphRenderer.COLOR_BLOCKED, 2),
-                new Look.Dot(GraphRenderer.COLOR_BLOCKED, 3));
+        // As in the screens: three done in a row, then the path forks in two, each going on to one more.
+        Color gray = Color.web("#7a7e86");
+        List<Look.Dot> inner = List.of(new Look.Dot(GraphRenderer.COLOR_DONE, 0), new Look.Dot(GraphRenderer.COLOR_DONE, 1),
+                new Look.Dot(GraphRenderer.COLOR_DONE, 2), new Look.Dot(GraphRenderer.COLOR_IN_PROGRESS, 3),
+                new Look.Dot(GraphRenderer.COLOR_AVAILABLE, 3), new Look.Dot(gray, 4), new Look.Dot(gray, 4));
+        List<Look.Link> innerLinks = List.of(new Look.Link(0, 1), new Look.Link(1, 2), new Look.Link(2, 3),
+                new Look.Link(2, 4), new Look.Link(3, 5), new Look.Link(4, 6));
         add(nodes, cards, shaped("container", "Cálculo II", GraphRenderer.COLOR_IN_PROGRESS, List.of(), true,
-                new Look.Container(inner, 2, 7)));
+                new Look.Container(inner, 3, 7, innerLinks, "Prova 1 · 28/11")));
         add(nodes, cards, shaped("topic", "Limites", GraphRenderer.COLOR_DONE,
                 List.of(new CardData.Task("Lista 1", true), new CardData.Task("Lista 2", true)), false, Look.TOPIC));
         add(nodes, cards, shaped("task", "Entregar a lista 3", GraphRenderer.COLOR_IN_PROGRESS,
@@ -121,7 +124,7 @@ public final class Samples {
                     new Look.Note(colors[i] == null ? null : Color.web(colors[i]), tapes[i % tapes.length], angles[i])));
         }
         add(nodes, cards, shaped("deck", "Cálculo · fórmulas", GraphRenderer.COLOR_IN_PROGRESS, List.of(), false,
-                new Look.Deck(12, 5, 30)));
+                new Look.Deck(5, 3, 8, 42)));
         add(nodes, cards, shaped("flashcard", "Derivada", GraphRenderer.COLOR_AVAILABLE, List.of(), false,
                 new Look.Flashcard("Cálculo · fórmulas", deckBlue, "d/dx sen(x) = ?", "cos(x)", 3)));
         add(nodes, cards, shaped("file-pdf", "Stewart - Cálculo.pdf", Color.web("#8f7fd1"), List.of(), false,

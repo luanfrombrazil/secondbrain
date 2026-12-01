@@ -40,7 +40,12 @@ final class TrackGraphBridge {
     }
 
     /** A file placed on its own in the graph. */
-    record PlacedFile(String id, String name, double[] point, boolean exists) {
+    /** @param thumbnail the first page, cover or picture, or null while there is none */
+    record PlacedFile(String id, String name, double[] point, boolean exists, javafx.scene.image.Image thumbnail) {
+
+        PlacedFile(String id, String name, double[] point, boolean exists) {
+            this(id, name, point, exists, null);
+        }
     }
 
     private TrackGraphBridge() {
@@ -69,7 +74,7 @@ final class TrackGraphBridge {
             double[] point = file.point();
             nodes.add(new Node(file.id(), null, point == null ? null : new Point(point[0], point[1])));
             cards.put(file.id(), new CardData(file.id(), file.name(), FILE_COLOR, 0, 0.3, List.of(), List.of(),
-                    false, false, !file.exists(), true, new Look.File(Look.File.extensionOf(file.name()), null)));
+                    false, false, !file.exists(), true, new Look.File(Look.File.extensionOf(file.name()), file.thumbnail())));
         }
         for (Card card : level) {
             double[] fixed = card.fixedPoint();

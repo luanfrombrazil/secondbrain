@@ -62,9 +62,9 @@ final class TaskPainter implements ShapePainter {
         } else if (look.due() == null) {
             pen.centered("—", stubCenter, y + h / 2, 20 * e, true, Pen.TEXT_DIM);
         } else {
-            pen.centered(String.valueOf(look.due().getDayOfMonth()), stubCenter, y + h / 2 - 7 * e, 24 * e, true,
+            pen.centered(String.format("%02d", look.due().getDayOfMonth()), stubCenter, y + h / 2 - 6 * e, 21 * e, true,
                     Pen.TEXT);
-            pen.mono(month(look.due()), stubCenter, y + h / 2 + 15 * e, STUB * e, 9.5 * e, Pen.TEXT_DIM,
+            pen.mono(month(look.due()), stubCenter, y + h / 2 + 13 * e, STUB * e, 10 * e, card.stateColor(),
                     TextAlignment.CENTER);
         }
 
@@ -76,8 +76,8 @@ final class TaskPainter implements ShapePainter {
         }
 
         // The circle to mark it done, then the title.
-        double circleY = y + 24 * e;
-        double radius = 6.5 * e;
+        double circleY = y + 20 * e;
+        double radius = 6 * e;
         double circleX = left + radius;
         if (look.done()) {
             g.setFill(Pen.DONE);
@@ -89,19 +89,19 @@ final class TaskPainter implements ShapePainter {
             g.strokeOval(circleX - radius, circleY - radius, 2 * radius, 2 * radius);
         }
         double titleX = left + 2 * radius + 7 * e;
-        title(pen, card, look, titleX, circleY, right - titleX, 14 * e, e);
+        title(pen, card, look, titleX, circleY, right - titleX, 13 * e, e);
 
         List<CardData.Task> tasks = card.tasks();
         for (int i = 0; i < Math.min(MAX_TASKS, tasks.size()); i++) {
-            drawTask(pen, f, tasks.get(i), i, left, y + (46 + i * 16) * e, right - left);
+            drawTask(pen, f, tasks.get(i), i, left + 3 * e, y + (42 + i * 19) * e, right - left - 3 * e);
         }
-        if (!tasks.isEmpty()) {
-            pen.mono(card.tasksDone() + "/" + tasks.size(), right, y + h - 13 * e, 40 * e, 10.5 * e, Pen.TEXT_DIM,
-                    TextAlignment.RIGHT);
-        }
-        if (!look.done() && look.due() != null) {
-            chip(pen, countdown(look.due(), LocalDate.now()), left, y + h - 13 * e, e,
-                    ChronoUnit.DAYS.between(LocalDate.now(), look.due()));
+        // The countdown, or "entregue" once it is done, as in the screens; no task count on the ticket.
+        if (look.done()) {
+            chip(pen, "entregue", left, y + h - 16 * e, e, Pen.TEXT_DIM);
+        } else if (look.due() != null) {
+            long days = ChronoUnit.DAYS.between(LocalDate.now(), look.due());
+            chip(pen, countdown(look.due(), LocalDate.now()), left, y + h - 16 * e, e,
+                    days < 0 ? Color.web("#f08a8d") : days == 0 ? Color.web("#e0b450") : card.stateColor());
         }
     }
 
@@ -140,16 +140,28 @@ final class TaskPainter implements ShapePainter {
         }
     }
 
-    /** The countdown: amber on the day, red once it is late. */
-    private static void chip(Pen pen, String phrase, double x, double centerY, double e, long days) {
-        double size = 10 * e;
-        double width = pen.textWidth(phrase, size, false, 200 * e) + 14 * e;
-        double height = 15 * e;
-        Color fill = days < 0 ? Pen.alpha(Pen.BLOCKED, 0.2) : days == 0 ? Pen.alpha(Pen.AVAILABLE, 0.25) : Pen.ELEVATED;
-        Color text = days < 0 ? Color.web("#f08a8d") : days == 0 ? Color.web("#e0b450") : Pen.TEXT_DIM;
-        pen.g().setFill(fill);
-        pen.g().fillRoundRect(x, centerY - height / 2, width, height, height, height);
-        pen.text(phrase, x + 7 * e, centerY, width, size, false, text);
+    private static final String CLOCK = "M12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22Z M12 6V12L16 14";
+
+    /** The deadline chip of the screens: a clock and the countdown in the given color, on the raised gray. */
+    private static void chip(Pen pen, String phrase, double x, double centerY, double e, Color color) {
+        double size = 11 * e;
+        double icon = 11 * e;
+        double width = pen.textWidth(phrase, size, false, 200 * e) + icon + 16 * e;
+        double height = 17 * e;
+        GraphicsContext g = pen.g();
+        g.setFill(Pen.ELEVATED);
+        g.fillRoundRect(x, centerY - height / 2, width, height, 8 * e, 8 * e);
+        g.save();
+        g.translate(x + 6 * e, centerY - icon / 2);
+        g.scale(icon / 24, icon / 24);
+        g.setStroke(color);
+        g.setLineWidth(2);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.beginPath();
+        g.appendSVGPath(CLOCK);
+        g.stroke();
+        g.restore();
+        pen.text(phrase, x + 10 * e + icon, centerY, width, size, false, color);
     }
 
     /** "hoje", "amanhã", "em 4 dias", "ontem", "há 3 dias". */

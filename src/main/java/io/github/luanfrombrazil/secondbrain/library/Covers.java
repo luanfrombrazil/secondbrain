@@ -66,6 +66,38 @@ public final class Covers {
         }
     }
 
+    /**
+     * The thumbnail of any file shown in the graph: the PDF's first page, the EPUB's cover or the
+     * picture itself; null for other files or when there is none.
+     */
+    public static Path thumbnail(Path file, Path cache) {
+        LibraryItem.Format format = LibraryItem.Format.of(file);
+        if (format != null) {
+            return cover(new LibraryItem(file, LibraryItem.Kind.BOOK, format, "", null, null, null, 0, null, null), cache);
+        }
+        String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        if (!name.matches(".*\\.(png|jpe?g|gif|bmp)$")) {
+            return null;
+        }
+        try {
+            String stamp = file.toAbsolutePath() + "|" + Files.size(file) + "|" + Files.getLastModifiedTime(file).toMillis();
+            String key = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-1")
+                    .digest(stamp.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            Path kept = cache.resolve(key + ".png");
+            if (!Files.exists(kept)) {
+                BufferedImage picture = ImageIO.read(file.toFile());
+                if (picture == null) {
+                    return null;
+                }
+                Files.createDirectories(cache);
+                ImageIO.write(shrink(picture), "png", kept.toFile());
+            }
+            return kept;
+        } catch (IOException | RuntimeException | java.security.NoSuchAlgorithmException broken) {
+            return null;
+        }
+    }
+
     private static BufferedImage pdfFirstPage(Path file) throws IOException {
         try (PDDocument document = Loader.loadPDF(file.toFile())) {
             if (document.getNumberOfPages() == 0) {

@@ -1868,9 +1868,43 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private List<TrackGraphBridge.PlacedFile> placedFiles() {
         return vault.placedFiles(editor.track(), editor.parent()).stream()
-                .map(f -> new TrackGraphBridge.PlacedFile(f.id(), f.name(), f.point(),
-                        java.nio.file.Files.exists(vault.location(f))))
+                .map(f -> {
+                    java.nio.file.Path file = vault.location(f);
+                    boolean exists = java.nio.file.Files.exists(file);
+                    return new TrackGraphBridge.PlacedFile(f.id(), f.name(), f.point(), exists,
+                            exists ? thumbnail(file) : null);
+                })
                 .toList();
+    }
+
+    /** Thumbnails of the files in the graph, made once in the background; the graph redraws when one is ready. */
+    private final Map<java.nio.file.Path, javafx.scene.image.Image> thumbnails = new HashMap<>();
+    private final java.util.Set<java.nio.file.Path> thumbnailsAsked = new java.util.HashSet<>();
+    private final java.util.concurrent.ExecutorService thumbnailMaker = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "thumbnails");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    private javafx.scene.image.Image thumbnail(java.nio.file.Path file) {
+        javafx.scene.image.Image ready = thumbnails.get(file);
+        if (ready != null || !thumbnailsAsked.add(file)) {
+            return ready;
+        }
+        java.nio.file.Path cache = vault.cacheFolder("covers");
+        thumbnailMaker.submit(() -> {
+            java.nio.file.Path picture = io.github.luanfrombrazil.secondbrain.library.Covers.thumbnail(file, cache);
+            if (picture != null) {
+                javafx.scene.image.Image image = new javafx.scene.image.Image(picture.toUri().toString());
+                javafx.application.Platform.runLater(() -> {
+                    thumbnails.put(file, image);
+                    if (editor != null && noteEditor == null) {
+                        showLevel(false);
+                    }
+                });
+            }
+        });
+        return null;
     }
 
     /** One click: the note peeks at the right of the graph, unless an editor is open there. */
