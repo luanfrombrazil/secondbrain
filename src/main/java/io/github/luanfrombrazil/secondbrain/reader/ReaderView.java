@@ -64,6 +64,10 @@ public final class ReaderView extends StackPane {
         /** The button of the top bar: the interface around the text goes almost black, or comes back. */
         void theater(boolean on);
 
+        /** The marks of the document changed: one was made, given a note or taken away. */
+        default void marksChanged(List<Pages.Mark> marks) {
+        }
+
         /** The corners of the top bar: the book alone on the whole screen, or back from it. */
         default void fullScreen() {
         }
@@ -129,6 +133,7 @@ public final class ReaderView extends StackPane {
 
         getChildren().setAll(paper, pages.node(), controls, drawer, aaPanel);
         pages.onMove(this::moved);
+        pages.onSelect(this::selected);
         // A click in the middle of the page shows or hides the controls, as on a Kindle.
         pages.node().addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
             if (e.isStillSincePress()) {
@@ -235,6 +240,86 @@ public final class ReaderView extends StackPane {
             shift = Math.max(-getWidth() / 4, Math.min(getWidth() / 4, shift));
         }
         pages.node().setTranslateX(shift);
+    }
+
+    /** The colors of the notes (D-82), for the underline of a mark. */
+    private static final List<String[]> MARK_COLORS = List.of(new String[]{"Amarelo", "#F2D16B"},
+            new String[]{"Rosa", "#F29BB5"}, new String[]{"Verde", "#7FC890"}, new String[]{"Azul", "#8EC5F2"},
+            new String[]{"Lilás", "#C3A6F2"});
+    private final List<Pages.Mark> marks = new java.util.ArrayList<>();
+
+    /** The marks kept for this document, drawn as soon as they are given. */
+    public void setMarks(List<Pages.Mark> value) {
+        marks.clear();
+        marks.addAll(value);
+        pages.setMarks(marks);
+    }
+
+    /** How many chapters the document has, at least one. */
+    public int chapterCount() {
+        return Math.max(1, pages.chapterMarks().size());
+    }
+
+    public List<Pages.Mark> marks() {
+        return List.copyOf(marks);
+    }
+
+    /** Text selected: copy it, mark it in a note's color, mark it with a note, or take a mark away. */
+    private void selected(SelectionLayer.Selected selection) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        javafx.scene.control.MenuItem copy = new javafx.scene.control.MenuItem("Copiar");
+        copy.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(selection.text());
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+        });
+        menu.getItems().add(copy);
+        javafx.scene.control.Menu mark = new javafx.scene.control.Menu("Marcar");
+        for (String[] color : MARK_COLORS) {
+            javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(color[0],
+                    new javafx.scene.shape.Circle(5, Color.web(color[1])));
+            item.setOnAction(e -> addMarks(selection, color[1], null));
+            mark.getItems().add(item);
+        }
+        menu.getItems().add(mark);
+        javafx.scene.control.MenuItem note = new javafx.scene.control.MenuItem("Nota…");
+        note.setOnAction(e -> {
+            javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
+            dialog.setTitle("Nota");
+            dialog.setHeaderText(null);
+            dialog.setContentText("Nota:");
+            if (getScene() != null) {
+                dialog.initOwner(getScene().getWindow());
+                dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+            }
+            dialog.showAndWait().map(String::strip).filter(t -> !t.isEmpty())
+                    .ifPresent(text -> addMarks(selection, MARK_COLORS.getFirst()[1], text));
+        });
+        menu.getItems().add(note);
+        List<Pages.Mark> touched = marks.stream().filter(m -> selection.ranges().stream().anyMatch(r ->
+                r.chapter() == m.chapter() && r.block() == m.block() && r.start() < m.end() && m.start() < r.end())).toList();
+        if (!touched.isEmpty()) {
+            javafx.scene.control.MenuItem remove = new javafx.scene.control.MenuItem("Remover marcação");
+            remove.setOnAction(e -> {
+                marks.removeAll(touched);
+                marksChanged();
+            });
+            menu.getItems().add(remove);
+        }
+        menu.show(this, selection.screenX(), selection.screenY() + 6);
+    }
+
+    private void addMarks(SelectionLayer.Selected selection, String color, String note) {
+        for (SelectionLayer.Range range : selection.ranges()) {
+            marks.add(new Pages.Mark(range.chapter(), range.block(), range.start(), range.end(), color, note,
+                    selection.text()));
+        }
+        marksChanged();
+    }
+
+    private void marksChanged() {
+        pages.setMarks(marks);
+        host.marksChanged(List.copyOf(marks));
     }
 
     /** Applies the choices of the Aa panel from outside, as the panel itself does (for tests). */

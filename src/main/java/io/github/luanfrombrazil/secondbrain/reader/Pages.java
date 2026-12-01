@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** What the reader needs from a document, whatever its format: pages to turn and places to go. */
-interface Pages {
+public interface Pages {
 
     /** An entry of the table of contents, or a result of the search. */
     record Place(String title, String detail, Position position) {
@@ -60,6 +60,23 @@ interface Pages {
 
     /** The page shown, from 1, or 0 for an EPUB. */
     int page();
+
+    /**
+     * A mark made in the text: an underline in the note's color, with a note of its own or none.
+     *
+     * @param color the color of the underline, such as "#F2D16B"
+     * @param text  the words marked, to list the marks
+     */
+    record Mark(int chapter, int block, int start, int end, String color, String note, String text) {
+    }
+
+    /** The marks of the document, drawn where they are; a document that cannot hold them ignores them. */
+    default void setMarks(List<Mark> marks) {
+    }
+
+    /** Text selected with the mouse; a document without selectable text never calls it. */
+    default void onSelect(Consumer<SelectionLayer.Selected> listener) {
+    }
 
     /** Called whenever the position changes. */
     void onMove(Runnable listener);

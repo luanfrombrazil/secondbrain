@@ -44,9 +44,12 @@ final class ShelfBridge {
             if (map.get("marks") instanceof List<?> list) {
                 for (Object entry : list) {
                     if (entry instanceof Map<?, ?> mark && mark.get("at") instanceof Number at) {
-                        NoteColor color = NoteColor.fromKey(mark.get("color"));
-                        marks.add(new ShelfView.Mark(at.doubleValue(),
-                                Color.web((color == null ? NoteColor.YELLOW : color).hex())));
+                        // The reader keeps the color itself ("#F2D16B"); older marks keep the name of the note color.
+                        Object kept = mark.get("color");
+                        NoteColor color = NoteColor.fromKey(kept);
+                        Color paint = kept instanceof String text && text.startsWith("#") ? Color.web(text)
+                                : Color.web((color == null ? NoteColor.YELLOW : color).hex());
+                        marks.add(new ShelfView.Mark(at.doubleValue(), paint));
                     }
                 }
             }

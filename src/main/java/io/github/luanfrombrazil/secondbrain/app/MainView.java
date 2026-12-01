@@ -837,6 +837,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 return;
             }
             readers.put(doc.book(), reader);
+            reader.setMarks(savedMarks(doc.book()));
             reader.setCenteredOnWindow(true);
         }
         leaveNote();
@@ -887,6 +888,32 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 if (reader != null) {
                     reader.setCenteredOnWindow(on);
                 }
+            }
+
+            @Override
+            public void marksChanged(List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> marks) {
+                Map<String, Object> entry = readingEntry(id);
+                var reader = readers.get(id);
+                int chapters = reader == null ? 1 : Math.max(1, reader.chapterCount());
+                List<Map<String, Object>> kept = new ArrayList<>();
+                for (var mark : marks) {
+                    Map<String, Object> data = new HashMap<>();
+                    data.put("chapter", mark.chapter());
+                    data.put("block", mark.block());
+                    data.put("start", mark.start());
+                    data.put("end", mark.end());
+                    data.put("color", mark.color());
+                    data.put("text", mark.text());
+                    if (mark.note() != null) {
+                        data.put("note", mark.note());
+                    }
+                    // Where it is in the book, from 0 to 1, for the little tab on the cover in the Estante.
+                    data.put("at", Math.min(1, (mark.chapter() + 0.5) / chapters));
+                    kept.add(data);
+                }
+                entry.put("marks", kept);
+                reading.put(id, entry);
+                saveReading();
             }
 
             @Override
@@ -945,6 +972,25 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             old.forEach((k, v) -> entry.put(String.valueOf(k), v));
         }
         return entry;
+    }
+
+    /** The marks kept for a book in reading.yaml, as the reader takes them. */
+    private List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> savedMarks(String id) {
+        List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> marks = new ArrayList<>();
+        if (readingEntry(id).get("marks") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m && m.get("chapter") instanceof Number chapter
+                        && m.get("block") instanceof Number block && m.get("start") instanceof Number start
+                        && m.get("end") instanceof Number end) {
+                    String color = m.get("color") instanceof String c && c.startsWith("#") ? c : "#F2D16B";
+                    marks.add(new io.github.luanfrombrazil.secondbrain.reader.Pages.Mark(chapter.intValue(),
+                            block.intValue(), start.intValue(), end.intValue(), color,
+                            m.get("note") instanceof String note ? note : null,
+                            m.get("text") instanceof String text ? text : ""));
+                }
+            }
+        }
+        return marks;
     }
 
     private void saveReading() {

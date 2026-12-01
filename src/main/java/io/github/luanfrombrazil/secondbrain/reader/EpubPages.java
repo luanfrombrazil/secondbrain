@@ -83,7 +83,20 @@ final class EpubPages implements Pages {
                 all.getChildren().addAll(start, column);
             }
             all.setPadding(new Insets(20, 0, 120, 0));
-            StackPane center = new StackPane(all);
+            StackPane center = new StackPane(all, scrollLayer);
+            StackPane.setAlignment(scrollLayer, Pos.TOP_LEFT);
+            List<TextFlow> flows = new ArrayList<>();
+            all.getChildren().forEach(node -> {
+                if (node instanceof VBox column) {
+                    flows.addAll(paragraphs(column));
+                }
+            });
+            scrollLayer.setFlows(flows);
+            if (!scrollAttached) {
+                scrollLayer.attach(scroll);
+                scrollAttached = true;
+            }
+            javafx.application.Platform.runLater(this::drawMarks);
             scroll.setContent(center);
             root.getChildren().setAll(scroll);
             root.setPadding(Insets.EMPTY);
@@ -117,7 +130,9 @@ final class EpubPages implements Pages {
         boolean firstParagraph = true;
         javafx.scene.paint.Color accent = javafx.scene.paint.Color.web("#b5523b");
         double size = settings.size();
+        int blockIndex = -1;
         for (EpubBook.Block block : chapters.get(index).blocks()) {
+            blockIndex++;
             if (block.heading()) {
                 section++;
                 headings(column, style, block, index, section, accent);
@@ -149,6 +164,11 @@ final class EpubPages implements Pages {
             paragraph.setTextAlignment(settings.justified() ? TextAlignment.JUSTIFY : TextAlignment.LEFT);
             // The modern ebook separates paragraphs with space; the others only by the indent.
             paragraph.setPadding(new Insets(0, 0, indented ? lineGap : size * 0.9, 0));
+            // Its place in the book, for selecting and marking: the indent counts as one character.
+            paragraph.getProperties().put(SelectionLayer.CHAPTER, index);
+            paragraph.getProperties().put(SelectionLayer.BLOCK, blockIndex);
+            paragraph.getProperties().put(SelectionLayer.OFFSET, indented && !firstParagraph ? 1 : 0);
+            paragraph.getProperties().put(SelectionLayer.TEXT, block.text());
             column.getChildren().add(paragraph);
             firstParagraph = false;
         }
@@ -473,6 +493,46 @@ final class EpubPages implements Pages {
 
     private void fire() {
         listeners.forEach(Runnable::run);
+        javafx.application.Platform.runLater(this::drawMarks);
+    }
+
+    private final SelectionLayer scrollLayer = new SelectionLayer();
+    private boolean scrollAttached;
+    private List<Mark> marks = List.of();
+
+    @Override
+    public void setMarks(List<Mark> value) {
+        marks = List.copyOf(value);
+        drawMarks();
+    }
+
+    @Override
+    public void onSelect(Consumer<SelectionLayer.Selected> listener) {
+        left.layer.onSelect(listener);
+        right.layer.onSelect(listener);
+        scrollLayer.onSelect(listener);
+    }
+
+    /** The underlines of the marks: of the open chapter in pages, of every chapter in the scroll. */
+    private void drawMarks() {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            scrollLayer.drawMarks(marks);
+        } else {
+            List<Mark> here = marks.stream().filter(m -> m.chapter() == chapter).toList();
+            left.layer.drawMarks(here);
+            right.layer.drawMarks(here);
+        }
+    }
+
+    /** The paragraphs of a column that can be selected, in order. */
+    private static List<TextFlow> paragraphs(VBox column) {
+        List<TextFlow> flows = new ArrayList<>();
+        for (Node node : column.getChildren()) {
+            if (node instanceof TextFlow flow && flow.getProperties().containsKey(SelectionLayer.BLOCK)) {
+                flows.add(flow);
+            }
+        }
+        return flows;
     }
 
     private static String plain(String text) {
@@ -494,10 +554,12 @@ final class EpubPages implements Pages {
         private Runnable onCut = () -> {
         };
         private final Rectangle clip = new Rectangle();
+        final SelectionLayer layer = new SelectionLayer();
 
         PageWindow() {
             setClip(clip);
             setMinHeight(200);
+            layer.attach(this);
         }
 
         void onCut(Runnable listener) {
@@ -512,7 +574,8 @@ final class EpubPages implements Pages {
 
         void setColumn(VBox value) {
             column = value;
-            getChildren().setAll(column);
+            getChildren().setAll(column, layer);
+            layer.setFlows(paragraphs(column));
             laidOutWidth = -1;
             requestLayout();
         }
@@ -533,9 +596,12 @@ final class EpubPages implements Pages {
             }
             boolean exists = index >= 0 && index + 1 < breaks.size();
             column.setVisible(exists);
+            layer.setVisible(exists);
             if (exists) {
                 double top = breaks.get(index);
                 column.setTranslateY(-top);
+                layer.setTranslateY(-top);
+                layer.clearSelection();
                 clip.setHeight(breaks.get(index + 1) - top);
             }
         }
