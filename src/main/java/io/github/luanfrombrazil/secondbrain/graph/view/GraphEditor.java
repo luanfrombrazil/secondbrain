@@ -3,7 +3,7 @@ package io.github.luanfrombrazil.secondbrain.graph.view;
 /** Receives what the user does on the canvas, so the graph does not need to know where data lives. */
 public interface GraphEditor {
 
-    /** A double click on empty space. */
+    /** Novo › Card in the menu of a right click on empty space (D-99). */
     void createCardAt(double worldX, double worldY, double screenX, double screenY);
 
     /** A drag from one card to another: the source becomes a prerequisite of the target. */
@@ -21,8 +21,13 @@ public interface GraphEditor {
     /** Files from the computer dropped on the canvas; the card is null on empty space, at that world point. */
     void filesDropped(String cardId, java.util.List<java.nio.file.Path> files, double worldX, double worldY);
 
-    /** A double click on a card. */
+    /** Opens the card's editor. */
     void openCard(String id);
+
+    /** A double click on a card: its editor and, for a card with a note, the note to write in. */
+    default void editCard(String id) {
+        openCard(id);
+    }
 
     /** A click on the checkbox of the task at that index of the card's checklist. */
     default void taskToggled(String cardId, int index) {

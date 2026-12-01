@@ -283,6 +283,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         expandedExplorer = explorerPanel();
         sidePanel.getChildren().setAll(expandedExplorer);
         arrangeSides();
+        // The center shrinks before the side panel and the module bar, which keep their width.
+        workspace.setMinWidth(0);
+        noteArea.setMinWidth(0);
+        sidePanel.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.shape.Rectangle workspaceClip = new javafx.scene.shape.Rectangle();
+        workspaceClip.widthProperty().bind(workspace.widthProperty());
+        workspaceClip.heightProperty().bind(workspace.heightProperty());
+        workspace.setClip(workspaceClip);
         setCenter(workspace);
         // No status or warning text on screen (the interface stays minimal): what is not allowed
         // is simply not offered. Real errors still go to the log.
@@ -2172,7 +2180,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
-    /** Double click: opens the card's editor; a card of another level or track is opened where it lives. */
+    /** Double click on a card in the graph: its editor and its note together, as in the explorer. */
+    @Override
+    public void editCard(String id) {
+        if (vault.elements().containsKey(id)) {
+            elementClicked(id);
+            return;
+        }
+        openCard(id);
+        if (cardEditor != null && cardEditor.card().id().equals(id)) {
+            openNoteEditor(cardEditor.card());
+        }
+    }
+
+    /** Opens the card's editor; a card of another level or track is opened where it lives. */
     @Override
     public void openCard(String id) {
         if (vault.elements().containsKey(id)) {
@@ -2264,6 +2285,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             // As in the screens: while writing, the graph gives way to the editor and the preview.
+            // The note gives way first: the explorer and the card editor keep their width.
+            noteEditor.setMinWidth(0);
             noteArea.setCenter(noteEditor);
             noteArea.setLeft(cardEditor);
             workspace.setRight(null);

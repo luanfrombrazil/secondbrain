@@ -762,7 +762,7 @@ public final class GraphView extends Region {
                 dirty = true;
                 return;
             } else if (e.getClickCount() == 2 && editor != null) {
-                editor.openCard(clicked);
+                editor.editCard(clicked);
             } else if (e.getClickCount() == 1) {
                 if (e.isShortcutDown() && clicked != null) {
                     toggleInSelection(clicked);

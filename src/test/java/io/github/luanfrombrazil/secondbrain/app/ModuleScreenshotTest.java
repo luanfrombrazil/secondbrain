@@ -104,6 +104,22 @@ class ModuleScreenshotTest {
                     graph.settle();
                     graph.drawNow();
                     write(scene.snapshot(null), folder.resolve("inner-expanded.png"));
+
+                    // A double click on a card opens its editor and its note; on a narrow window the
+                    // note gives way, and the explorer and the card editor keep their width.
+                    view.editCard(derivatives.id());
+                    if (!view.editingNoteWithCard()) {
+                        throw new AssertionError("The double click did not open the note with the card");
+                    }
+                    view.resize(1100, 800);
+                    view.applyCss();
+                    view.layout();
+                    double explorerWidth = view.lookup(".explorer").getBoundsInParent().getWidth();
+                    double editorWidth = view.lookup(".card-editor").getBoundsInParent().getWidth();
+                    if (explorerWidth < 279 || editorWidth < 300) {
+                        throw new AssertionError("Squeezed: explorer " + explorerWidth + ", card editor " + editorWidth);
+                    }
+                    write(view.snapshot(null, null), folder.resolve("note-narrow.png"));
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);
