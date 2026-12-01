@@ -254,6 +254,21 @@ public final class GraphView extends Region {
         }
     }
 
+    private javafx.scene.control.ContextMenu spaceMenu;
+
+    /** The menu of the empty space: Novo › Card creates a card where the right click was. */
+    private void showSpaceMenu(double x, double y, double screenX, double screenY) {
+        if (spaceMenu != null) {
+            spaceMenu.hide();
+        }
+        javafx.scene.control.MenuItem card = new javafx.scene.control.MenuItem("Card");
+        card.setOnAction(a -> createOrDelegate(x, y));
+        javafx.scene.control.Menu create = new javafx.scene.control.Menu("Novo");
+        create.getItems().add(card);
+        spaceMenu = new javafx.scene.control.ContextMenu(create);
+        spaceMenu.show(this, screenX, screenY);
+    }
+
     private void createOrDelegate(double screenX, double screenY) {
         if (editor == null) {
             createLooseCard(camera.worldX(screenX), camera.worldY(screenY));
@@ -658,6 +673,11 @@ public final class GraphView extends Region {
                 }
             }
         } else if (e.getEventType() == MouseEvent.MOUSE_RELEASED) {
+            // A right click on the empty space, without dragging, opens the menu to create a card there.
+            if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
+                    && renderer.cardAt(this, camera, e.getX(), e.getY()) == null) {
+                showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
+            }
             if (moving != null) {
                 if (lifted != null) {
                     dropInColumn(moving);
@@ -726,8 +746,21 @@ public final class GraphView extends Region {
                 return;
             }
             String clicked = renderer.cardAt(this, camera, e.getX(), e.getY());
+            // The first click centers the card, so it slides from under the mouse before the second
+            // click: a double click on a card is on the card the first click hit, never on the empty space.
+            if (e.getClickCount() == 2 && clicked == null && firstClickCard != null
+                    && Math.hypot(e.getX() - firstClickX, e.getY() - firstClickY) <= DOUBLE_CLICK_SLACK) {
+                clicked = firstClickCard;
+            }
+            if (e.getClickCount() == 1) {
+                firstClickCard = clicked;
+                firstClickX = e.getX();
+                firstClickY = e.getY();
+            }
+            // A double click on the empty space does nothing: new cards come from the right click menu.
             if (e.getClickCount() == 2 && clicked == null) {
-                createOrDelegate(e.getX(), e.getY());
+                dirty = true;
+                return;
             } else if (e.getClickCount() == 2 && editor != null) {
                 editor.openCard(clicked);
             } else if (e.getClickCount() == 1) {
@@ -752,6 +785,11 @@ public final class GraphView extends Region {
             dirty = true;
         }
     }
+
+    private static final double DOUBLE_CLICK_SLACK = 12;
+    private String firstClickCard;
+    private double firstClickX;
+    private double firstClickY;
 
     /** Any card can change column, loose ones too; files placed on the graph cannot. */
     private boolean movable(String id) {
