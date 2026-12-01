@@ -1673,3 +1673,9 @@
 .floating-eye:hover {
     -fx-background-color: -sb-hover;
 }
+
+/* Files dragged over the shelf: a blue edge says they can be dropped. */
+.shelf:drop {
+    -fx-border-color: -sb-accent;
+    -fx-border-width: 2;
+}

@@ -107,6 +107,10 @@ public final class ShelfView extends BorderPane {
         /** Shows the file in the system's file manager. */
         default void reveal(String id) {
         }
+
+        /** Files dropped on the shelf: they go into the Biblioteca, as that kind (null for the folder they land in). */
+        default void filesDropped(java.util.List<java.nio.file.Path> files, Kind kind) {
+        }
     }
 
     private enum Status {
@@ -129,6 +133,7 @@ public final class ShelfView extends BorderPane {
     }
 
     private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
+    private static final PseudoClass DROP = PseudoClass.getPseudoClass("drop");
     private static final double COVER_WIDTH = 120;
     private static final double COVER_HEIGHT = 172;
 
@@ -183,6 +188,24 @@ public final class ShelfView extends BorderPane {
         body.getChildren().setAll(main);
         setCenter(body);
 
+        // Dropping files on the shelf moves them into the Biblioteca.
+        setOnDragOver(e -> {
+            if (e.getDragboard().hasFiles()) {
+                e.acceptTransferModes(javafx.scene.input.TransferMode.MOVE);
+                pseudoClassStateChanged(DROP, true);
+            }
+            e.consume();
+        });
+        setOnDragExited(e -> pseudoClassStateChanged(DROP, false));
+        setOnDragDropped(e -> {
+            pseudoClassStateChanged(DROP, false);
+            boolean taken = e.getDragboard().hasFiles();
+            if (taken) {
+                host.filesDropped(e.getDragboard().getFiles().stream().map(java.io.File::toPath).toList(), kind);
+            }
+            e.setDropCompleted(taken);
+            e.consume();
+        });
         panel.getStyleClass().add("shelf-panel");
         panel.setPrefWidth(340);
         panel.setMinWidth(340);
@@ -768,7 +791,12 @@ public final class ShelfView extends BorderPane {
         if (book.published() != null) {
             data.getChildren().add(row(book.kind() == Kind.ARTICLE ? "Publicado em" : "Editora", book.published()));
         }
-        data.getChildren().add(row("Trilha", book.trackName() == null ? "—" : book.trackName()));
+        // A file in no track has no Trilha line at all.
+        if (book.trackName() != null) {
+            data.getChildren().add(row("Trilha", book.trackName()));
+        }
+        // Room between the data and the line of the reading below it.
+        data.setPadding(new Insets(0, 0, 14, 0));
 
         Region bar = new Region();
         Node progress = progress(book.progress(), 292);

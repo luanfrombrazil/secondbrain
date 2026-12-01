@@ -138,7 +138,19 @@ class ShelfScreenshotTest {
                                 view.applyCss();
                                 view.layout();
                                 write(scene.snapshot(null), folder.resolve("reader-pdf.png"));
-                                done.complete(null);
+                                // A file dropped on the shelf moves into the Biblioteca and shows up.
+                                try {
+                                    Path outside = pdf(root.resolve("fora/novo-livro.pdf"), "Livro novo", "Autor", 3, null);
+                                    view.dropIntoLibrary(List.of(outside), null);
+                                    if (Files.exists(outside) || !Files.exists(library.resolve("novo-livro.pdf"))) {
+                                        throw new AssertionError("The dropped file was not moved into the Biblioteca");
+                                    }
+                                } catch (Exception failure) {
+                                    done.completeExceptionally(failure);
+                                    return;
+                                }
+                                waitFor(() -> view.shelfView().shownIds().size() == 8 && !view.libraryBusy(),
+                                        () -> done.complete(null), done);
                             }, done);
                         }, done);
                     }, done);

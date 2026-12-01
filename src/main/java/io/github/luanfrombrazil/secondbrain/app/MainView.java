@@ -591,11 +591,48 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public void filesDropped(List<java.nio.file.Path> files,
+                                         io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Kind kind) {
+                    dropIntoLibrary(files, kind);
+                }
+
+                @Override
                 public void reveal(String id) {
                     libraryItem(id).ifPresent(item -> openOutside(item.file().getParent()));
                 }
             });
     private boolean scanning;
+    private boolean scanAgain;
+
+    /**
+     * Files dropped on the shelf move into the Biblioteca (D-96): into Slides or Artigos when that
+     * kind is the one being looked at, so they are already sorted. A folder brings its documents.
+     */
+    void dropIntoLibrary(List<java.nio.file.Path> files, io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Kind kind) {
+        if (libraryFolder == null) {
+            return;
+        }
+        java.nio.file.Path target = kind == io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Kind.SLIDES
+                ? libraryFolder.resolve("Slides")
+                : kind == io.github.luanfrombrazil.secondbrain.shelf.ShelfView.Kind.ARTICLE ? libraryFolder.resolve("Artigos") : libraryFolder;
+        attempt(() -> {
+            Files.createDirectories(target);
+            for (java.nio.file.Path file : files) {
+                java.nio.file.Path source = file.toAbsolutePath().normalize();
+                if (source.startsWith(libraryFolder.toAbsolutePath().normalize())) {
+                    continue;
+                }
+                String name = source.getFileName().toString();
+                java.nio.file.Path destination = target.resolve(name);
+                for (int i = 2; Files.exists(destination); i++) {
+                    int dot = name.lastIndexOf('.');
+                    destination = target.resolve(dot > 0 ? name.substring(0, dot) + "-" + i + name.substring(dot) : name + "-" + i);
+                }
+                Files.move(source, destination);
+            }
+        });
+        scanLibrary();
+    }
     /** The real cover of each document that has one, by its key; the others get a drawn cover. */
     private Map<String, java.nio.file.Path> covers = Map.of();
     /** Livro, Slides or Artigo chosen on the shelf, by key; kept in .secondbrain/library-kinds.yaml. */
@@ -625,7 +662,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** Reads the Biblioteca in the background: opening every PDF takes a while the first time. */
     void scanLibrary() {
         showShelf();
-        if (libraryFolder == null || scanning) {
+        if (libraryFolder == null) {
+            return;
+        }
+        if (scanning) {
+            // Files arrived while reading: read again once this pass ends.
+            scanAgain = true;
             return;
         }
         scanning = true;
@@ -665,6 +707,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                             }
                             if (last) {
                                 scanning = false;
+                                if (scanAgain) {
+                                    scanAgain = false;
+                                    scanLibrary();
+                                }
                             }
                         });
                     }
