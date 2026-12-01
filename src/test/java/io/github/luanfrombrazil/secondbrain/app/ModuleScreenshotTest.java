@@ -95,6 +95,15 @@ class ModuleScreenshotTest {
                             .orElseThrow().tasks().get(1).done()) {
                         throw new AssertionError("The inner card's task was not ticked");
                     }
+                    // Inside: the topic Derivadas open, with its tasks and its blocks.
+                    graph.setExpanded(calc2.id(), false);
+                    view.openInnerGraph(calc2.id());
+                    graph.settle();
+                    graph.showExpanded(derivatives.id());
+                    graph.drawNow();
+                    graph.settle();
+                    graph.drawNow();
+                    write(scene.snapshot(null), folder.resolve("inner-expanded.png"));
                     done.complete(null);
                 } catch (Throwable e) {
                     done.completeExceptionally(e);

@@ -229,26 +229,30 @@ final class TrackGraphBridge {
 
     /** What the expanded card lists besides the tasks: type, state, selections and texts, in the card's order. */
     static List<CardData.Detail> details(Track track, Card card) {
+        // As in the screens: after the tasks, one block per kind, each line with its icon, the
+        // value and, below, what it is. The state is the stripe on top, and is not repeated here.
         List<CardData.Detail> details = new ArrayList<>();
-        track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
-                .ifPresent(type -> details.add(new CardData.Detail("Tipo", type.name())));
+        card.properties().stream().filter(DateProperty.class::isInstance).map(DateProperty.class::cast)
+                .sorted(java.util.Comparator.comparing(DateProperty::day))
+                .forEach(date -> details.add(new CardData.Detail(
+                        date.name() == null || date.name().isBlank() ? "Data" : date.name(),
+                        String.format("%02d/%02d/%d", date.day().getDayOfMonth(), date.day().getMonthValue(),
+                                date.day().getYear())
+                                + (date.time() == null ? "" : " · " + String.format("%02d:%02d",
+                                date.time().getHour(), date.time().getMinute())), "Datas", "calendar")));
         for (var property : card.properties()) {
             switch (property) {
-                case StateProperty state -> details.add(new CardData.Detail("Estado",
-                        track.option(state.optionId()).map(StateOption::name).orElse("estado apagado")));
                 case SelectionProperty selection -> track.selections().stream()
                         .filter(s -> s.id().equals(selection.selectionId())).findFirst()
-                        .ifPresent(s -> details.add(new CardData.Detail(s.name(), s.options().stream()
+                        .ifPresent(s -> details.add(new CardData.Detail(s.options().stream()
                                 .filter(o -> o.id().equals(selection.optionId())).findFirst()
-                                .map(io.github.luanfrombrazil.secondbrain.track.Selection.Option::name).orElse("—"))));
-                case TextProperty text -> details.add(new CardData.Detail(text.name(), text.value()));
+                                .map(io.github.luanfrombrazil.secondbrain.track.Selection.Option::name).orElse("—"),
+                                s.name(), "Propriedades", "tag")));
+                case TextProperty text -> details.add(new CardData.Detail(text.value(), text.name(), "Propriedades",
+                        "document"));
                 default -> {
                 }
             }
-        }
-        if (!card.innerCards().isEmpty()) {
-            details.add(new CardData.Detail("Grafo interno", card.innerCards().size() == 1
-                    ? "1 card" : card.innerCards().size() + " cards"));
         }
         return details;
     }

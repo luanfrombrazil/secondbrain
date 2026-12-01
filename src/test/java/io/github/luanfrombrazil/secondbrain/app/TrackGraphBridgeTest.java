@@ -43,10 +43,9 @@ class TrackGraphBridgeTest {
         assertEquals(List.of(new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Task("Lista 1", false),
                 new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Task("Lista 2", true)), data.tasks());
         assertEquals(1, data.tasksDone());
-        assertEquals(List.of(
-                new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Detail("Tipo", "Disciplina"),
-                new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Detail("Estado", "Em andamento"),
-                new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Detail("Professor", "Ana")), data.details());
+        // The state is the stripe and the type is the shape: the open card lists only the blocks of the screens.
+        assertEquals(List.of(new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Detail(
+                "Ana", "Professor", "Propriedades", "document")), data.details());
     }
 
     @Test

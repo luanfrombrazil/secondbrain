@@ -196,11 +196,27 @@ public final class GraphRenderer {
 
     /** Height of the expanded card, in world units: header, every task, the other properties and the footer. */
     static double expandedHeight(CardData card) {
-        int details = card.details().size();
-        double height = TASKS_TOP - ROW / 2 + card.tasks().size() * ROW
-                + (details == 0 ? 0 : DETAILS_GAP + details * ROW) + FOOTER;
-        return Math.max(Node.HEIGHT, height);
+        double height = TASKS_TOP - OPEN_ROW / 2 + card.tasks().size() * OPEN_ROW;
+        long plain = card.details().stream().filter(d -> d.section() == null).count();
+        height += plain == 0 ? 0 : DETAILS_GAP + plain * ROW;
+        String section = null;
+        for (CardData.Detail detail : card.details()) {
+            if (detail.section() == null) {
+                continue;
+            }
+            if (!detail.section().equals(section)) {
+                section = detail.section();
+                height += SECTION_HEAD;
+            }
+            height += ITEM;
+        }
+        return Math.max(Node.HEIGHT, height + FOOTER);
     }
+
+    private static final double SECTION_HEAD = 30;
+    /** The rows of the tasks of an open card, wider than in the closed card, as in the screens. */
+    private static final double OPEN_ROW = 23;
+    private static final double ITEM = 32;
 
     /** Where the i-th linked element sits, relative to the card: rows of three above, then below. */
     static double[] slotOffset(int index) {
@@ -759,28 +775,82 @@ public final class GraphRenderer {
         double margin = 14 * e;
         drawFullCard(t, g, card, x, y, w, margin, e, true, true);
 
-        double row = y + (TASKS_TOP + card.tasks().size() * ROW) * e;
-        if (!card.details().isEmpty()) {
+        double row = y + (TASKS_TOP + card.tasks().size() * OPEN_ROW - OPEN_ROW / 2 + ROW / 2) * e;
+        List<CardData.Detail> plainDetails = card.details().stream().filter(d -> d.section() == null).toList();
+        if (!plainDetails.isEmpty()) {
             double rule = row - ROW / 2 * e + DETAILS_GAP / 2 * e;
             g.setStroke(COLOR_BORDER);
             g.setLineWidth(1);
             g.strokeLine(x + margin, rule, x + w - margin, rule);
             row += DETAILS_GAP * e;
             double labelWidth = (w - 2 * margin) * 0.42;
-            for (CardData.Detail detail : card.details()) {
+            for (CardData.Detail detail : plainDetails) {
                 text(g, detail.label(), x + margin, row, labelWidth - 6 * e, 11 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
                 text(g, detail.value(), x + margin + labelWidth, row, w - 2 * margin - labelWidth, 11.5 * e,
                         false, COLOR_TEXT, VPos.CENTER);
                 row += ROW * e;
             }
         }
-        if (!card.tasks().isEmpty()) {
-            text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - 28 * e, y + h - 28 * e,
-                    30 * e, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+        // The blocks of the screens: a line across, the heading, then each line with its icon.
+        double top = row - ROW / 2 * e;
+        String section = null;
+        for (CardData.Detail detail : card.details()) {
+            if (detail.section() == null) {
+                continue;
+            }
+            if (!detail.section().equals(section)) {
+                section = detail.section();
+                g.setStroke(COLOR_BORDER);
+                g.setLineWidth(1);
+                g.strokeLine(x, top + 4 * e, x + w, top + 4 * e);
+                text(g, section, x + margin, top + 20 * e, w - 2 * margin, 11 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+                top += SECTION_HEAD * e;
+            }
+            detailIcon(g, detail.icon(), x + margin, top + 3 * e, 14 * e);
+            text(g, detail.label(), x + margin + 22 * e, top + 9 * e, w - 2 * margin - 22 * e, 12.5 * e, false,
+                    COLOR_TEXT, VPos.CENTER);
+            text(g, detail.value(), x + margin + 22 * e, top + 23 * e, w - 2 * margin - 22 * e, 10 * e, false,
+                    COLOR_TEXT_DIM, VPos.CENTER);
+            top += ITEM * e;
         }
+        // The foot: a line across, then the progress with the count beside it.
+        double footY = y + h - 16 * e;
+        if (card.showsProgress() || !card.tasks().isEmpty()) {
+            g.setStroke(COLOR_BORDER);
+            g.setLineWidth(1);
+            g.strokeLine(x, y + h - FOOTER * e + 4 * e, x + w, y + h - FOOTER * e + 4 * e);
+        }
+        double countWidth = card.tasks().isEmpty() ? 0 : 34 * e;
         if (card.showsProgress()) {
-            drawBar(g, x + margin, y + h - 14 * e, w - 2 * margin, Math.max(2, 5 * e), card.progress());
+            drawBar(g, x + margin, footY - 2 * e, w - 2 * margin - countWidth, Math.max(2, 4 * e), card.progress());
         }
+        if (!card.tasks().isEmpty()) {
+            text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - countWidth + 8 * e, footY,
+                    countWidth, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+        }
+    }
+
+    private static final java.util.Map<String, String> DETAIL_ICONS = java.util.Map.of(
+            "calendar", "M19 4H5C3.9 4 3 4.9 3 6V20C3 21.1 3.9 22 5 22H19C20.1 22 21 21.1 21 20V6C21 4.9 20.1 4 19 4Z M16 2V6M8 2V6M3 10H21",
+            "document", "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z M14 2V8H20M16 13H8M16 17H8",
+            "tag", "M20.59 13.41L13.42 20.58C13.03 20.97 12.4 20.97 12.01 20.58L2 10.58V2H10.59L20.59 12C20.98 12.39 20.98 13.02 20.59 13.41Z M7 7H7.01");
+
+    private static void detailIcon(GraphicsContext g, String name, double x, double y, double size) {
+        String path = name == null ? null : DETAIL_ICONS.get(name);
+        if (path == null) {
+            return;
+        }
+        g.save();
+        g.translate(x, y);
+        g.scale(size / 24, size / 24);
+        g.setStroke(COLOR_TEXT_DIM);
+        g.setLineWidth(2);
+        g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        g.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        g.beginPath();
+        g.appendSVGPath(path);
+        g.stroke();
+        g.restore();
     }
 
     /** The card's shape: the state stripe, the body, the border and the error marks. */
@@ -868,7 +938,8 @@ public final class GraphRenderer {
         List<CardData.Task> tasks = card.tasks();
         int shown = expanded ? tasks.size() : Math.min(2, tasks.size());
         for (int i = 0; i < shown; i++) {
-            drawTask(t, g, card, i, x + margin, y + (TASKS_TOP + i * ROW) * e, w - 2 * margin, e, interactive);
+            drawTask(t, g, card, i, x + margin, y + (TASKS_TOP + i * (expanded ? OPEN_ROW : ROW)) * e, w - 2 * margin, e,
+                    interactive, expanded);
         }
     }
 
@@ -923,9 +994,9 @@ public final class GraphRenderer {
 
     /** One checklist line: a clickable box, and the text struck through once it is done. */
     private void drawTask(GraphView t, GraphicsContext g, CardData card, int index, double x, double centerY,
-                          double width, double e, boolean interactive) {
+                          double width, double e, boolean interactive, boolean open) {
         CardData.Task task = card.tasks().get(index);
-        double side = 9 * e;
+        double side = (open ? 12 : 9) * e;
         boolean hovered = false;
         if (interactive) {
             double target = Math.max(MIN_TARGET, side + 8 * e);
@@ -934,17 +1005,34 @@ public final class GraphRenderer {
             controls.add(control);
             hovered = control.contains(t.mouseX, t.mouseY);
         }
-        g.setStroke(hovered ? COLOR_TEXT : COLOR_TEXT_DIM);
-        g.setLineWidth(1);
-        g.strokeRect(x, centerY - side / 2, side, side);
-        if (task.done()) {
-            g.setFill(COLOR_PROGRESS);
-            g.fillRect(x + 2 * e, centerY - side / 2 + 2 * e, side - 4 * e, side - 4 * e);
+        if (open) {
+            // The open card, as in the screens: a rounded box, green with a check when done.
+            if (task.done()) {
+                g.setFill(COLOR_PROGRESS);
+                g.fillRoundRect(x, centerY - side / 2, side, side, 3 * e, 3 * e);
+                g.setStroke(COLOR_TEXT);
+                g.setLineWidth(Math.max(1, 1.5 * e));
+                g.strokePolyline(new double[]{x + side * 0.22, x + side * 0.42, x + side * 0.78},
+                        new double[]{centerY, centerY + side * 0.2, centerY - side * 0.22}, 3);
+            } else {
+                g.setStroke(hovered ? COLOR_TEXT : COLOR_TEXT_DIM);
+                g.setLineWidth(1);
+                g.strokeRoundRect(x, centerY - side / 2, side, side, 3 * e, 3 * e);
+            }
+        } else {
+            g.setStroke(hovered ? COLOR_TEXT : COLOR_TEXT_DIM);
+            g.setLineWidth(1);
+            g.strokeRect(x, centerY - side / 2, side, side);
+            if (task.done()) {
+                g.setFill(COLOR_PROGRESS);
+                g.fillRect(x + 2 * e, centerY - side / 2 + 2 * e, side - 4 * e, side - 4 * e);
+            }
         }
-        double size = 11.5 * e;
-        double textX = x + 15 * e;
-        double room = width - 15 * e;
-        text(g, task.text(), textX, centerY, room, size, false, COLOR_TEXT_DIM, VPos.CENTER);
+        double size = (open ? 12.5 : 11.5) * e;
+        double textX = x + (open ? 20 : 15) * e;
+        double room = width - (open ? 20 : 15) * e;
+        text(g, task.text(), textX, centerY, room, size, false,
+                open && !task.done() ? COLOR_TEXT : COLOR_TEXT_DIM, VPos.CENTER);
         if (task.done()) {
             double length = Math.min(room, textWidth(task.text(), size, room));
             g.setStroke(COLOR_TEXT_DIM);

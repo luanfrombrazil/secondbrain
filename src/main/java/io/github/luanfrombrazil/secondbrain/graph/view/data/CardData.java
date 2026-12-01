@@ -34,8 +34,19 @@ public record CardData(String id, String title, Color stateColor, double progres
     public record Task(String text, boolean done) {
     }
 
-    /** One property of the expanded card, such as "Tipo: Disciplina". */
-    public record Detail(String label, String value) {
+    /**
+     * One line of the expanded card. With a section it is drawn as in the screens: an icon, the
+     * label and, below it, the value in small type, under the section's heading; without one, as
+     * "label  value" in a plain list.
+     *
+     * @param section the heading it goes under, such as "Datas", or null
+     * @param icon    "calendar", "document" or "tag", or null
+     */
+    public record Detail(String label, String value, String section, String icon) {
+
+        public Detail(String label, String value) {
+            this(label, value, null, null);
+        }
     }
 
     public int tasksDone() {
