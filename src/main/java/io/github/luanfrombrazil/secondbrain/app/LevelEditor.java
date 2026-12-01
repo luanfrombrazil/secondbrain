@@ -418,8 +418,31 @@ public final class LevelEditor {
         return renames;
     }
 
+    /**
+     * Gives the card a type, and with it the type's initial properties that the card does not
+     * have yet (the type is only a starting preset: nothing stays linked afterwards).
+     */
     public void setType(Card card, String typeId) throws IOException {
-        editCard(card, c -> c.setTypeId(typeId), false);
+        CardType type = typeId == null ? null
+                : track.types().stream().filter(t -> t.id().equals(typeId)).findFirst().orElse(null);
+        editCard(card, c -> {
+            c.setTypeId(typeId);
+            if (type != null && type.initialProperties() != null) {
+                type.initialProperties().forEach(entry -> TypeTemplate.apply(track, c, entry));
+            }
+        }, false);
+    }
+
+    /** The properties a new card of this type starts with, as chosen in the types' settings. */
+    public void setTypeProperties(String typeId, List<String> entries) throws IOException {
+        List<CardType> types = track.types();
+        for (int i = 0; i < types.size(); i++) {
+            CardType t = types.get(i);
+            if (t.id().equals(typeId)) {
+                types.set(i, new CardType(t.id(), t.name(), t.icon(), List.copyOf(entries), t.shape()));
+            }
+        }
+        vault.saveTrack(track);
     }
 
     /** The shape belongs to the type, so every card of the type changes with it (D-82). */

@@ -160,7 +160,7 @@ flowchart LR
 
 | Configuração | O que o usuário faz | Origem |
 |---|---|---|
-| **Tipos de card** | Cria, edita e apaga tipos: nome, ícone e propriedades iniciais. Editar vale só para cards novos. | `cards-e-notas.md` |
+| **Tipos de card** | Cria, edita e apaga tipos: nome, ícone e propriedades iniciais (estado, tarefas, barra de progresso, datas e textos com nome, seleções). Escolher o tipo num card dá a ele as propriedades iniciais que ainda não tem; depois nada fica ligado ao tipo (D-100). Por enquanto fica em ··· › Tipos da trilha. | `cards-e-notas.md` |
 | **Estados** | Cria estados com nome e cor (RGB ou hexadecimal), cada um numa das quatro categorias. Servem de colunas no kanban. | README, decidido em 07/11 |
 | **Pasta do acervo** | Escolhe onde ficam as trilhas, notas e arquivos no disco. Na primeira abertura o app pede a pasta (criar uma nova ou abrir uma existente). | Telas v2 |
 | **Propriedades órfãs** | Lista as propriedades de notas renomeadas ou movidas com o app fechado, para religar a uma nota. Nunca são apagadas sozinhas. | Telas v2, seção 2.5 |

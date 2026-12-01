@@ -369,4 +369,25 @@ class LevelEditorTest {
         assertEquals(1, parent.innerCards().size());
         assertTrue(inner.notePath().contains("/pai/"));
     }
+
+    @Test
+    void choosingATypeGivesTheCardItsInitialPropertiesOnce() throws IOException {
+        var type = editor.createType("Disciplina");
+        editor.setTypeProperties(type.id(), java.util.List.of("tasks", "progress", "date:Prova", "text:Professor"));
+        Card card = editor.createCard("Cálculo II", null);
+        editor.setType(card, type.id());
+        assertTrue(card.property(io.github.luanfrombrazil.secondbrain.property.TasksProperty.class).isPresent());
+        assertTrue(card.property(io.github.luanfrombrazil.secondbrain.property.ProgressProperty.class).isPresent());
+        assertTrue(card.properties().stream().anyMatch(p -> p instanceof io.github.luanfrombrazil.secondbrain.property.DateProperty d
+                && "Prova".equals(d.name())));
+        assertTrue(card.properties().stream().anyMatch(p -> p instanceof io.github.luanfrombrazil.secondbrain.property.TextProperty t
+                && "Professor".equals(t.name())));
+        int count = card.properties().size();
+        // A preset only: choosing it again adds nothing the card already has.
+        editor.setType(card, type.id());
+        assertEquals(count, card.properties().size());
+        editor.undo();
+        editor.undo();
+        assertEquals(null, card.typeId());
+    }
 }

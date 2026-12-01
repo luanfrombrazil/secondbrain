@@ -1262,8 +1262,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             preamble.setOnAction(a -> editPreamble());
             javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
             settings.setOnAction(a -> openSettings());
+            javafx.scene.control.MenuItem types = new javafx.scene.control.MenuItem("Tipos da trilha");
+            types.setOnAction(a -> editTypes());
             // Leaving the app is the × of the window, not an item here.
-            showMenu(more, List.of(preamble, settings));
+            showMenu(more, List.of(preamble, types, settings));
         });
 
         Pane space = new Pane();
@@ -1337,6 +1339,100 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         button.setFocusTraversable(false);
         button.setMaxHeight(Double.MAX_VALUE);
         return button;
+    }
+
+    /**
+     * Tipos da trilha: the initial properties of each type, as chips; the + adds one. Choosing
+     * the type on a card gives it the ones it lacks (the type is only a starting preset).
+     */
+    private void editTypes() {
+        if (editor == null) {
+            return;
+        }
+        Track track = editor.track();
+        VBox list = new VBox(14);
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            list.getChildren().clear();
+            for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
+                Label name = new Label(type.name());
+                name.getStyleClass().add("group-title");
+                javafx.scene.layout.FlowPane chips = new javafx.scene.layout.FlowPane(6, 6);
+                List<String> entries = type.initialProperties() == null ? List.of() : type.initialProperties();
+                for (String entry : entries) {
+                    Button remove = new Button(TypeTemplate.label(track, entry) + "  ×");
+                    remove.getStyleClass().add("shelf-chip");
+                    remove.setOnAction(e -> attempt(() -> {
+                        List<String> kept = new ArrayList<>(entries);
+                        kept.remove(entry);
+                        editor.setTypeProperties(type.id(), kept);
+                        fill[0].run();
+                    }));
+                    chips.getChildren().add(remove);
+                }
+                Button add = iconButton("plus", "Adicionar");
+                add.setOnAction(e -> showMenu(add, typeEntryChoices(track, entries, chosen -> attempt(() -> {
+                    List<String> more = new ArrayList<>(entries);
+                    more.add(chosen);
+                    editor.setTypeProperties(type.id(), more);
+                    fill[0].run();
+                }))));
+                chips.getChildren().add(add);
+                list.getChildren().add(new VBox(6, name, chips));
+            }
+        };
+        fill[0].run();
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(list);
+        scroll.setFitToWidth(true);
+        scroll.setPadding(new Insets(16));
+        Stage stage = new Stage();
+        Scene scene = new Scene(scroll, 520, 460);
+        scene.getStylesheets().addAll(getScene().getStylesheets());
+        stage.initOwner(getScene().getWindow());
+        stage.setTitle("Tipos · " + track.name());
+        stage.setScene(scene);
+        stage.show();
+    }
+
+    /** What the + of a type offers: what the type does not have yet, and named dates and texts. */
+    private List<javafx.scene.control.MenuItem> typeEntryChoices(Track track, List<String> entries,
+                                                                java.util.function.Consumer<String> choose) {
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        for (String fixed : List.of(TypeTemplate.STATE, TypeTemplate.TASKS, TypeTemplate.PROGRESS)) {
+            if (!entries.contains(fixed)) {
+                javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(TypeTemplate.label(track, fixed));
+                item.setOnAction(e -> choose.accept(fixed));
+                items.add(item);
+            }
+        }
+        javafx.scene.control.MenuItem date = new javafx.scene.control.MenuItem("Data…");
+        date.setOnAction(e -> askName("Data", "Nome da data:").ifPresent(n -> choose.accept(TypeTemplate.DATE + n)));
+        items.add(date);
+        javafx.scene.control.MenuItem text = new javafx.scene.control.MenuItem("Texto…");
+        text.setOnAction(e -> askName("Texto", "Nome do texto:").ifPresent(n -> choose.accept(TypeTemplate.TEXT + n)));
+        items.add(text);
+        if (!track.selections().isEmpty()) {
+            javafx.scene.control.Menu selection = new javafx.scene.control.Menu("Seleção");
+            for (var option : track.selections()) {
+                String entry = TypeTemplate.SELECTION + option.id();
+                if (!entries.contains(entry)) {
+                    javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(option.name());
+                    item.setOnAction(e -> choose.accept(entry));
+                    selection.getItems().add(item);
+                }
+            }
+            items.add(selection);
+        }
+        return items;
+    }
+
+    private java.util.Optional<String> askName(String title, String prompt) {
+        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
+        dialog.setTitle(title);
+        dialog.setHeaderText(null);
+        dialog.setContentText(prompt);
+        dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        return dialog.showAndWait().map(String::strip).filter(s -> !s.isEmpty());
     }
 
     private void editPreamble() {
