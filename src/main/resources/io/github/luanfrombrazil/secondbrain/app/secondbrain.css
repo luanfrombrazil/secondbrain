@@ -1654,3 +1654,22 @@
 .card-text-field:focused {
     -fx-border-color: -sb-accent;
 }
+
+/* The floating eye of the graph: a round button in the corner of the space. */
+.floating-eye {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+    -fx-pref-width: 40;
+    -fx-pref-height: 40;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 14, 0.1, 0, 4);
+}
+
+.floating-eye:hover {
+    -fx-background-color: -sb-hover;
+}

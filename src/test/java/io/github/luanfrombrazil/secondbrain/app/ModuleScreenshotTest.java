@@ -105,6 +105,25 @@ class ModuleScreenshotTest {
                     graph.drawNow();
                     write(scene.snapshot(null), folder.resolve("inner-expanded.png"));
 
+                    // The eye shows when the mouse comes near its corner, and hides while cards are handled.
+                    var eye = view.lookup(".floating-eye");
+                    var canvas = graph.canvas();
+                    var corner = canvas.localToScene(canvas.getWidth() - 40, canvas.getHeight() - 40);
+                    javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_MOVED, corner.getX(), corner.getY(), corner.getX(), corner.getY(),
+                            javafx.scene.input.MouseButton.NONE, 0, false, false, false, false,
+                            false, false, false, false, false, false, null));
+                    if (eye == null || eye.isMouseTransparent()) {
+                        throw new AssertionError("The eye did not show near its corner");
+                    }
+                    javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_DRAGGED, 300, 300, 300, 300,
+                            javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                            true, false, false, false, false, false, null));
+                    if (!eye.isMouseTransparent()) {
+                        throw new AssertionError("The eye did not hide while dragging");
+                    }
+
                     // A double click on a card opens its editor and its note; on a narrow window the
                     // note gives way, and the explorer and the card editor keep their width.
                     view.editCard(derivatives.id());

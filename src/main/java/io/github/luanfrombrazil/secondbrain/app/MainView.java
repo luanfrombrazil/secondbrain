@@ -1140,6 +1140,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         menu.show(under, javafx.geometry.Side.BOTTOM, 0, 4);
     }
 
+    private static void showMenu(Button under, List<javafx.scene.control.MenuItem> items, javafx.geometry.Side side) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        menu.getItems().setAll(items);
+        menu.show(under, side, 0, -4);
+    }
+
     private void kanbanChoiceChanged() {
         if (fillingKanbanTools || editor == null || grouping.getValue() == null || sorting.getValue() == null) {
             return;
@@ -1222,63 +1228,108 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
+    /** How near the corner the mouse must come for the eye to show, in pixels. */
+    private static final double EYE_REACH = 160;
+    private final Button eye = new Button();
+    private final javafx.animation.FadeTransition eyeFade = new javafx.animation.FadeTransition(javafx.util.Duration.millis(180), eye);
+    private final javafx.animation.PauseTransition eyeLinger = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.2));
+
+    /**
+     * The eye floats in a corner of the infinite space, with the display, the layout and the
+     * backdrop. It shows when the mouse comes near its corner, fades out while cards are being
+     * handled, and fades away again a moment after the mouse leaves.
+     */
+    private void floatingEye() {
+        eye.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("eye", 18));
+        eye.getStyleClass().add("floating-eye");
+        eye.setTooltip(new javafx.scene.control.Tooltip("Exibição"));
+        eye.setAccessibleText("Exibição");
+        eye.setFocusTraversable(false);
+        eye.setOpacity(0);
+        eye.setMouseTransparent(true);
+        eye.setOnAction(e -> showMenu(eye, eyeMenu(), javafx.geometry.Side.TOP));
+        StackPane.setAlignment(eye, javafx.geometry.Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(eye, new Insets(0, 18, 18, 0));
+        graphArea.getChildren().add(eye);
+        eyeLinger.setOnFinished(e -> fadeEye(false));
+        graphArea.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_MOVED, e -> {
+            double dx = graphArea.getWidth() - 18 - 20 - e.getX();
+            double dy = graphArea.getHeight() - 18 - 20 - e.getY();
+            if (Math.hypot(dx, dy) <= EYE_REACH) {
+                eyeLinger.stop();
+                fadeEye(true);
+            } else if (eye.getOpacity() > 0 && eyeLinger.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+                eyeLinger.playFromStart();
+            }
+        });
+        // Handling cards (dragging them, connecting, moving the space) hides it at once.
+        graphArea.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, e -> {
+            eyeLinger.stop();
+            fadeEye(false);
+        });
+        graphArea.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_EXITED, e -> eyeLinger.playFromStart());
+    }
+
+    private void fadeEye(boolean show) {
+        double target = show ? 1 : 0;
+        if (eye.getOpacity() == target && eyeFade.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+            return;
+        }
+        eyeFade.stop();
+        eyeFade.setFromValue(eye.getOpacity());
+        eyeFade.setToValue(target);
+        eye.setMouseTransparent(!show);
+        eyeFade.playFromStart();
+    }
+
+    /** Exibição, Disposição and Fundo, in one menu. */
+    private List<javafx.scene.control.MenuItem> eyeMenu() {
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Exibição")));
+        javafx.scene.control.CheckMenuItem connections = new javafx.scene.control.CheckMenuItem("Conexões");
+        connections.setSelected(showsConnections);
+        connections.setOnAction(a -> {
+            showsConnections = connections.isSelected();
+            graphView.setShowConnections(showsConnections);
+        });
+        javafx.scene.control.CheckMenuItem links = new javafx.scene.control.CheckMenuItem("Links");
+        links.setSelected(showsLinks);
+        links.setOnAction(a -> {
+            showsLinks = links.isSelected();
+            graphView.setShowLinks(showsLinks);
+        });
+        items.add(connections);
+        items.add(links);
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        items.add(heading("Disposição"));
+        ToggleGroup layoutGroup = new ToggleGroup();
+        for (Layout option : layouts) {
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
+            item.setToggleGroup(layoutGroup);
+            item.setSelected(option == graphView.currentLayout());
+            item.setOnAction(a -> chooseLayout(option));
+            items.add(item);
+        }
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        items.add(heading("Fundo"));
+        ToggleGroup backdropGroup = new ToggleGroup();
+        for (Backdrop option : Backdrops.ALL) {
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
+            item.setToggleGroup(backdropGroup);
+            item.setSelected(option == currentBackdrop);
+            item.setOnAction(a -> chooseBackdrop(option));
+            items.add(item);
+        }
+        return items;
+    }
+
     private HBox topBar() {
 
-        Button arrange = iconButton("sliders", "Disposição e fundo");
-        arrange.setOnAction(e -> {
-            List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Disposição")));
-            ToggleGroup layoutGroup = new ToggleGroup();
-            for (Layout option : layouts) {
-                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
-                item.setToggleGroup(layoutGroup);
-                item.setSelected(option == graphView.currentLayout());
-                item.setOnAction(a -> chooseLayout(option));
-                items.add(item);
-            }
-            items.add(new javafx.scene.control.SeparatorMenuItem());
-            items.add(heading("Fundo"));
-            ToggleGroup backdropGroup = new ToggleGroup();
-            for (Backdrop option : Backdrops.ALL) {
-                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(option.name());
-                item.setToggleGroup(backdropGroup);
-                item.setSelected(option == currentBackdrop);
-                item.setOnAction(a -> chooseBackdrop(option));
-                items.add(item);
-            }
-            showMenu(arrange, items);
-        });
-        Button display = iconButton("eye", "Exibição");
-        display.setOnAction(e -> {
-            javafx.scene.control.CheckMenuItem connections = new javafx.scene.control.CheckMenuItem("Conexões");
-            connections.setSelected(showsConnections);
-            connections.setOnAction(a -> {
-                showsConnections = connections.isSelected();
-                graphView.setShowConnections(showsConnections);
-            });
-            javafx.scene.control.CheckMenuItem links = new javafx.scene.control.CheckMenuItem("Links");
-            links.setSelected(showsLinks);
-            links.setOnAction(a -> {
-                showsLinks = links.isSelected();
-                graphView.setShowLinks(showsLinks);
-            });
-            showMenu(display, List.of(heading("Exibição"), connections, links));
-        });
+        floatingEye();
 
-        Button more = iconButton("more", "Mais opções");
-        more.setOnAction(e -> {
-            javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo da trilha");
-            preamble.setOnAction(a -> editPreamble());
-            javafx.scene.control.MenuItem settings = new javafx.scene.control.MenuItem("Configurações");
-            settings.setOnAction(a -> openSettings());
-            javafx.scene.control.MenuItem types = new javafx.scene.control.MenuItem("Tipos da trilha");
-            types.setOnAction(a -> editTypes());
-            // Leaving the app is the × of the window, not an item here.
-            showMenu(more, List.of(preamble, types, settings));
-        });
 
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        graphTools.getChildren().setAll(arrange, display);
+        // The graph's options live in the floating eye on the space itself, not on this bar.
         graphTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         kanbanTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         path.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -1286,7 +1337,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         pathDivider.getStyleClass().add("bar-divider");
         HBox.setMargin(pathDivider, new Insets(0, 4, 0, 4));
         // Only open documents get tabs (D-84); the module in the center shows its track and tools.
-        HBox bar = new HBox(6, path, pathDivider, documentTabs, space, graphTools, kanbanTools, more, windowButtons());
+        // No ··· here: the settings are on the module bar, and the track's parameters on its right click in the explorer.
+        HBox bar = new HBox(6, path, pathDivider, documentTabs, space, graphTools, kanbanTools, windowButtons());
         bar.setFillHeight(false);
         documentTabs.setMinHeight(TITLE_BAR);
         documentTabs.setPrefHeight(TITLE_BAR);
@@ -1354,10 +1406,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
      * the type on a card gives it the ones it lacks (the type is only a starting preset).
      */
     private void editTypes() {
-        if (editor == null) {
-            return;
+        if (editor != null) {
+            editTypes(editor.track());
         }
-        Track track = editor.track();
+    }
+
+    private void editTypes(Track track) {
         VBox list = new VBox(14);
         Runnable[] fill = new Runnable[1];
         fill[0] = () -> {
@@ -1373,7 +1427,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     remove.setOnAction(e -> attempt(() -> {
                         List<String> kept = new ArrayList<>(entries);
                         kept.remove(entry);
-                        editor.setTypeProperties(type.id(), kept);
+                        editorFor(track).setTypeProperties(type.id(), kept);
                         fill[0].run();
                     }));
                     chips.getChildren().add(remove);
@@ -1382,7 +1436,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 add.setOnAction(e -> showMenu(add, typeEntryChoices(track, entries, chosen -> attempt(() -> {
                     List<String> more = new ArrayList<>(entries);
                     more.add(chosen);
-                    editor.setTypeProperties(type.id(), more);
+                    editorFor(track).setTypeProperties(type.id(), more);
                     fill[0].run();
                 }))));
                 chips.getChildren().add(add);
@@ -1441,22 +1495,22 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void editPreamble() {
-        if (editor == null) {
-            status.setText("Crie uma trilha antes de editar o preâmbulo.");
-            return;
+        if (editor != null) {
+            editPreamble(editor.track());
         }
-        Track track = editor.track();
+    }
+
+    /** Parâmetros › Preâmbulo, from the right click on a track in the explorer. */
+    private void editPreamble(Track track) {
         TextArea text = new TextArea(track.preamble());
         Button save = new Button("Salvar");
-        Label hint = new Label("Vale para todas as notas da trilha, ao abrir cada uma.");
-        hint.getStyleClass().add("label-text");
         Stage stage = new Stage();
         save.setOnAction(e -> attempt(() -> {
             track.setPreamble(text.getText());
             vault.saveTrack(track);
             stage.close();
         }));
-        VBox box = new VBox(8, text, hint, save);
+        VBox box = new VBox(8, text, save);
         box.setPadding(new Insets(10));
         VBox.setVgrow(text, Priority.ALWAYS);
         Scene scene = new Scene(box, 620, 420);
@@ -1489,6 +1543,21 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             };
             dragBetweenTracks(cell);
+            // Right click on a track: Parâmetros › Preâmbulo and Tipos.
+            cell.setOnContextMenuRequested(e -> {
+                Entry entry = cell.getItem();
+                if (entry == null || entry.card() != null) {
+                    return;
+                }
+                javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo");
+                preamble.setOnAction(a -> editPreamble(entry.track()));
+                javafx.scene.control.MenuItem types = new javafx.scene.control.MenuItem("Tipos");
+                types.setOnAction(a -> editTypes(entry.track()));
+                javafx.scene.control.Menu parameters = new javafx.scene.control.Menu("Parâmetros");
+                parameters.getItems().setAll(preamble, types);
+                new javafx.scene.control.ContextMenu(parameters).show(cell, e.getScreenX(), e.getScreenY());
+                e.consume();
+            });
             return cell;
         });
         // Writing is the center of the app: a double click on a card opens the card and its note together.
