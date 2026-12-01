@@ -48,6 +48,7 @@ public final class Icons {
             Map.entry("plus", List.of("M12 5V19M5 12H19")),
             Map.entry("chevron-down", List.of("M6 9L12 15L18 9")),
             Map.entry("chevron-up", List.of("M18 15L12 9L6 15")),
+            Map.entry("theater", List.of("M20 6H4C2.9 6 2 6.9 2 8V16C2 17.1 2.9 18 4 18H20C21.1 18 22 17.1 22 16V8C22 6.9 21.1 6 20 6Z")),
             Map.entry("chevron-right", List.of("M9 18L15 12L9 6")),
             Map.entry("chevron-left", List.of("M15 18L9 12L15 6")),
             Map.entry("close", List.of("M18 6L6 18M6 6L18 18")),

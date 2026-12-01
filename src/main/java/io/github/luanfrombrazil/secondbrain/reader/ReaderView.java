@@ -63,6 +63,10 @@ public final class ReaderView extends StackPane {
 
         /** The button of the top bar: the interface around the text goes almost black, or comes back. */
         void theater(boolean on);
+
+        /** The corners of the top bar: the book alone on the whole screen, or back from it. */
+        default void fullScreen() {
+        }
     }
 
     private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
@@ -209,6 +213,30 @@ public final class ReaderView extends StackPane {
         }
     }
 
+    private boolean centered;
+
+    /**
+     * In theater mode the book is centered on the whole window, not on the space left beside the
+     * explorer: the page moves sideways by the difference.
+     */
+    public void setCenteredOnWindow(boolean value) {
+        centered = value;
+        requestLayout();
+    }
+
+    @Override
+    protected void layoutChildren() {
+        super.layoutChildren();
+        double shift = 0;
+        if (centered && getScene() != null) {
+            double middle = localToScene(getWidth() / 2, 0).getX();
+            shift = getScene().getWidth() / 2 - middle;
+            // Never so far that the page leaves the reader.
+            shift = Math.max(-getWidth() / 4, Math.min(getWidth() / 4, shift));
+        }
+        pages.node().setTranslateX(shift);
+    }
+
     /** Applies the choices of the Aa panel from outside, as the panel itself does (for tests). */
     public void use(ReaderSettings value) {
         change(value);
@@ -274,14 +302,18 @@ public final class ReaderView extends StackPane {
                 aaPanel.setVisible(false);
             }
         });
-        Button theaterButton = iconButton("maximize", "Modo teatro");
+        // As on YouTube: the wide rectangle is the theater mode (the rest goes dark and the book is
+        // centered on the window), the corners are the full screen.
+        Button theaterButton = iconButton("theater", "Modo teatro");
         theaterButton.setOnAction(e -> {
             theater = !theater;
             host.theater(theater);
             theaterButton.pseudoClassStateChanged(ON, theater);
         });
         theaterButton.pseudoClassStateChanged(ON, true);
-        HBox bar = new HBox(6, back, names, space, contents, find, aaButton, theaterButton);
+        Button fullButton = iconButton("maximize", "Tela cheia");
+        fullButton.setOnAction(e -> host.fullScreen());
+        HBox bar = new HBox(6, back, names, space, contents, find, aaButton, theaterButton, fullButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("reader-top");
         bar.setPadding(new Insets(10, 20, 10, 16));
@@ -494,6 +526,12 @@ public final class ReaderView extends StackPane {
         });
         style.setOnAction(e -> change(settings.with(style.getValue())));
         Slider size = new Slider(14, 26, settings.size());
+        // Whole sizes only: the knob jumps from one to the next, with a tick for each.
+        size.setMajorTickUnit(2);
+        size.setMinorTickCount(1);
+        size.setBlockIncrement(1);
+        size.setSnapToTicks(true);
+        size.setShowTickMarks(true);
         size.valueChangingProperty().addListener((o, was, now) -> {
             if (!now) {
                 change(settings.withSize(Math.round(size.getValue())));

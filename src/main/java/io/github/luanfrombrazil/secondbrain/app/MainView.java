@@ -279,7 +279,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         searchPanel.setPrefSize(560, 420);
         runner.getContent().setAll(searchPanel);
         runner.setAutoHide(true);
-        workspace.setTop(topBar());
+        topBarNode = topBar();
+        workspace.setTop(topBarNode);
         expandedExplorer = explorerPanel();
         sidePanel.getChildren().setAll(expandedExplorer);
         arrangeSides();
@@ -836,6 +837,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 return;
             }
             readers.put(doc.book(), reader);
+            reader.setCenteredOnWindow(true);
         }
         leaveNote();
         activeDoc = doc;
@@ -881,11 +883,61 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             @Override
             public void theater(boolean on) {
                 pseudoClassStateChanged(THEATER, on);
+                var reader = readers.get(id);
+                if (reader != null) {
+                    reader.setCenteredOnWindow(on);
+                }
+            }
+
+            @Override
+            public void fullScreen() {
+                toggleReaderFullScreen();
             }
         };
     }
 
     private static final javafx.css.PseudoClass THEATER = javafx.css.PseudoClass.getPseudoClass("theater");
+    private boolean readerFullScreen;
+    private javafx.scene.Node topBarNode;
+
+    /**
+     * The corners of the reader: the book alone on the whole screen, with no bar, explorer or tabs;
+     * the same button, or Esc, brings everything back.
+     */
+    private void toggleReaderFullScreen() {
+        if (!(getScene() != null && getScene().getWindow() instanceof Stage stage)) {
+            return;
+        }
+        if (!readerFullScreen) {
+            readerFullScreen = true;
+            setLeft(null);
+            setRight(null);
+            workspace.setTop(null);
+            stage.setFullScreenExitHint("");
+            stage.fullScreenProperty().addListener(new javafx.beans.value.ChangeListener<>() {
+                @Override
+                public void changed(javafx.beans.value.ObservableValue<? extends Boolean> o, Boolean was, Boolean now) {
+                    if (!now) {
+                        stage.fullScreenProperty().removeListener(this);
+                        leaveReaderFullScreen();
+                    }
+                }
+            });
+            stage.setFullScreen(true);
+        } else {
+            stage.setFullScreen(false);
+            leaveReaderFullScreen();
+        }
+    }
+
+    private void leaveReaderFullScreen() {
+        if (!readerFullScreen) {
+            return;
+        }
+        readerFullScreen = false;
+        workspace.setTop(topBarNode);
+        arrangeSides();
+    }
 
     private Map<String, Object> readingEntry(String id) {
         Map<String, Object> entry = new HashMap<>();
