@@ -1700,3 +1700,11 @@
 .reader-place:hover {
     -fx-background-color: -sb-hover;
 }
+
+.paper-edge {
+    -fx-background-color: transparent;
+}
+
+.paper-edge:hover {
+    -fx-background-color: rgba(53, 116, 240, 0.45);
+}

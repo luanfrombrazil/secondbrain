@@ -2651,7 +2651,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
                 && cardEditor == null && noteEditor == null) {
             // A PDF opens in the same paper as a note, beside the graph.
-            workspace.setRight(new NotePaper(file, "Abrir fora", () -> openOutside(file), true));
+            workspace.setRight(NotePaper.file(file, () -> openOutside(file), () -> workspace.setRight(null)));
             return;
         }
         openOutside(file);
