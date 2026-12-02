@@ -214,6 +214,11 @@ public final class ShelfView extends BorderPane {
 
     /** Shows the documents; without a Biblioteca folder, the shelf asks for one. */
     public void show(List<Book> documents, boolean folderChosen) {
+        // The app shows the shelf again after each step of reading the Biblioteca: when nothing
+        // changed, the covers on screen stay as they are, with no blink.
+        if (folderChosen == hasFolder && books.equals(documents) && !content.getChildren().isEmpty()) {
+            return;
+        }
         books.clear();
         books.addAll(documents);
         hasFolder = folderChosen;
@@ -223,7 +228,10 @@ public final class ShelfView extends BorderPane {
         if (selected == null && !books.isEmpty()) {
             selected = books.getFirst().id();
         }
+        // Drawn again with new data, the shelf stays where it was scrolled to.
+        double scrolled = scroll.getVvalue();
         refresh();
+        javafx.application.Platform.runLater(() -> scroll.setVvalue(scrolled));
     }
 
     /** For tests: the documents passing the filters, in order. */

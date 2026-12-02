@@ -86,46 +86,99 @@ public final class EpubBook {
         }
     }
 
-    /** The headings and paragraphs, in order; a block with blocks inside is split into them. */
+    /** Elements that end the paragraph being gathered: what comes after them starts a new one. */
+    private static final Set<String> BLOCKS = Set.of("div", "section", "article", "header", "footer", "aside", "nav",
+            "main", "figure", "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "hr", "body", "center");
+
+    /** The headings and paragraphs of a page of XHTML, for tests. */
+    static List<Block> blocks(String xhtml) throws IOException {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+            factory.setExpandEntityReferences(false);
+            Document page = factory.newDocumentBuilder().parse(
+                    new java.io.ByteArrayInputStream(xhtml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            List<Block> blocks = new ArrayList<>();
+            NodeList bodies = page.getElementsByTagNameNS("*", "body");
+            if (bodies.getLength() > 0) {
+                collect(bodies.item(0), blocks);
+            }
+            return blocks;
+        } catch (javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * The headings and paragraphs, in order. Text and inline elements (a link, an italic, a span)
+     * are gathered into one paragraph, which only ends where a block starts (a paragraph, a div,
+     * a heading, a list item) or at two line breaks in a row. A block with blocks inside is split into them.
+     */
     private static void collect(Node node, List<Block> into) {
+        StringBuilder paragraph = new StringBuilder();
+        boolean afterBreak = false;
         for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
-            if (child.getNodeType() == Node.TEXT_NODE) {
-                String text = clean(child.getTextContent());
-                if (!text.isEmpty()) {
-                    into.add(new Block(0, text));
+            if (child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE) {
+                String text = child.getTextContent();
+                paragraph.append(text);
+                if (!text.isBlank()) {
+                    afterBreak = false;
                 }
                 continue;
             }
             if (child.getNodeType() != Node.ELEMENT_NODE) {
                 continue;
             }
-            String name = child.getLocalName() == null ? child.getNodeName() : child.getLocalName();
-            name = name.toLowerCase(java.util.Locale.ROOT);
+            String name = nameOf(child);
             if (name.equals("script") || name.equals("style")) {
                 continue;
             }
+            if (name.equals("br")) {
+                if (afterBreak) {
+                    flush(paragraph, into);
+                    afterBreak = false;
+                } else {
+                    paragraph.append(' ');
+                    afterBreak = true;
+                }
+                continue;
+            }
+            afterBreak = false;
             if (HEADINGS.contains(name)) {
+                flush(paragraph, into);
                 String text = clean(child.getTextContent());
                 if (!text.isEmpty()) {
                     into.add(new Block(name.charAt(1) - '0', text));
                 }
-            } else if (PARAGRAPHS.contains(name) && !hasBlocks(child)) {
-                String text = clean(child.getTextContent());
-                if (!text.isEmpty()) {
-                    into.add(new Block(0, text));
-                }
-            } else {
+            } else if (PARAGRAPHS.contains(name) || BLOCKS.contains(name) || hasBlocks(child)) {
+                flush(paragraph, into);
                 collect(child, into);
+            } else {
+                // An inline element: its text joins the paragraph, with the spaces around it as written.
+                paragraph.append(child.getTextContent());
             }
         }
+        flush(paragraph, into);
+    }
+
+    private static void flush(StringBuilder paragraph, List<Block> into) {
+        String text = clean(paragraph.toString());
+        if (!text.isEmpty()) {
+            into.add(new Block(0, text));
+        }
+        paragraph.setLength(0);
+    }
+
+    private static String nameOf(Node node) {
+        return (node.getLocalName() == null ? node.getNodeName() : node.getLocalName()).toLowerCase(java.util.Locale.ROOT);
     }
 
     private static boolean hasBlocks(Node node) {
         for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child.getNodeType() == Node.ELEMENT_NODE) {
-                String name = (child.getLocalName() == null ? child.getNodeName() : child.getLocalName())
-                        .toLowerCase(java.util.Locale.ROOT);
-                if (HEADINGS.contains(name) || PARAGRAPHS.contains(name) || name.equals("div")) {
+                String name = nameOf(child);
+                if (HEADINGS.contains(name) || PARAGRAPHS.contains(name) || BLOCKS.contains(name) || hasBlocks(child)) {
                     return true;
                 }
             }

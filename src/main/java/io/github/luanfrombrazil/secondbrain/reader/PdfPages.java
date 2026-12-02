@@ -73,6 +73,70 @@ final class PdfPages implements Pages {
     private final boolean slides;
     private boolean presenting;
 
+    /** The layers over the pages on screen, where the text is selected and the marks are drawn. */
+    private final List<PdfTextLayer> layers = new ArrayList<>();
+    private final Map<Integer, PdfText.Page> texts = new java.util.HashMap<>();
+    private final Map<Integer, List<Consumer<PdfText.Page>>> textWaiting = new java.util.HashMap<>();
+    private List<Mark> marks = List.of();
+    private Consumer<SelectionLayer.Selected> onSelect = s -> {
+    };
+
+    private final PdfTextLayer.Source textSource = new PdfTextLayer.Source() {
+        @Override
+        public void text(int index, Consumer<PdfText.Page> then) {
+            PdfText.Page ready = texts.get(index);
+            if (ready != null) {
+                then.accept(ready);
+                return;
+            }
+            List<Consumer<PdfText.Page>> callers = textWaiting.get(index);
+            if (callers != null) {
+                callers.add(then);
+                return;
+            }
+            textWaiting.put(index, new ArrayList<>(List.of(then)));
+            // The text is read on the thread that draws the pages: PDFBox reads one thing at a time.
+            painter.submit(() -> {
+                PdfText.Page read;
+                try {
+                    read = PdfText.read(document, index);
+                } catch (IOException | RuntimeException e) {
+                    read = PdfText.Page.EMPTY;
+                }
+                PdfText.Page page = read;
+                Platform.runLater(() -> {
+                    texts.put(index, page);
+                    List<Consumer<PdfText.Page>> waiting = textWaiting.remove(index);
+                    if (waiting != null) {
+                        waiting.forEach(caller -> caller.accept(page));
+                    }
+                });
+            });
+        }
+
+        @Override
+        public List<Mark> marks() {
+            return marks;
+        }
+
+        @Override
+        public void selected(PdfTextLayer layer, SelectionLayer.Selected selection) {
+            layers.stream().filter(other -> other != layer).forEach(PdfTextLayer::clearSelection);
+            onSelect.accept(selection);
+        }
+    };
+
+    @Override
+    public void setMarks(List<Mark> value) {
+        marks = List.copyOf(value);
+        layers.forEach(PdfTextLayer::drawMarks);
+    }
+
+    @Override
+    public void onSelect(Consumer<SelectionLayer.Selected> listener) {
+        onSelect = listener;
+    }
+
     PdfPages(Path file) throws IOException {
         document = Loader.loadPDF(file.toFile());
         renderer = new PDFRenderer(document);
@@ -162,23 +226,34 @@ final class PdfPages implements Pages {
 
     private void buildColumn() {
         sheets.clear();
+        layers.clear();
         column.getChildren().clear();
-        double width = settings.margins() == ReaderSettings.Margins.NONE
-                ? Math.max(320, (node().getLayoutBounds().getWidth() > 0 ? node().getLayoutBounds().getWidth() : 1100) - 64)
-                : Math.min(900, settings.margins().column * 1.25);
+        double room = node().getLayoutBounds().getWidth() > 0 ? node().getLayoutBounds().getWidth() : 1100;
+        double width = Math.max(320, settings.margins().columnFor(room - 64));
         for (int i = 0; i < count; i++) {
             PDPage pdfPage = document.getPage(i);
             double ratio = ratio(pdfPage);
-            StackPane sheet = sheet(width, width * ratio);
+            StackPane sheet = sheet(width, width * ratio, i);
             sheets.add(sheet);
             column.getChildren().add(sheet);
         }
         drawAround(page);
     }
 
-    private StackPane sheet(double width, double height) {
+    /** The sheet already shows its page: the picture sits over the paper, under the text layer. */
+    private static boolean hasPicture(StackPane sheet) {
+        return sheet.getChildren().stream().anyMatch(ImageView.class::isInstance);
+    }
+
+    /** A sheet of paper; with a page index, the layer to select and mark its text goes on top. */
+    private StackPane sheet(double width, double height, int index) {
         Rectangle paper = new Rectangle(width, height, Color.web("#fbfaf7"));
         StackPane sheet = new StackPane(paper);
+        if (index >= 0) {
+            PdfTextLayer layer = new PdfTextLayer(index, textSource);
+            layers.add(layer);
+            sheet.getChildren().add(layer);
+        }
         sheet.setEffect(new DropShadow(18, 0, 6, Color.rgb(0, 0, 0, 0.45)));
         sheet.setMinSize(width, height);
         sheet.setMaxSize(width, height);
@@ -194,33 +269,58 @@ final class PdfPages implements Pages {
             showPresenter();
             return;
         }
+        boolean wasShowing = root.getChildren().contains(spread) && !spread.getChildren().isEmpty();
         root.getChildren().setAll(spread);
         boolean two = !slides && settings.mode() == ReaderSettings.Mode.DOUBLE;
         double height = Math.max(200, root.getHeight() - 64);
-        double width = Math.max(200, (root.getWidth() - 160) / (two ? 2 : 1));
-        spread.getChildren().clear();
+        // The margins narrow the page; a page taller than the window is limited by its height instead.
+        double width = Math.max(200, settings.margins().columnFor((root.getWidth() - 160) / (two ? 2 : 1)));
+        long request = ++shown;
+        layers.clear();
+        List<StackPane> next = new ArrayList<>();
+        int[] missing = {0};
         for (int i = page; i < Math.min(count, page + (two ? 2 : 1)); i++) {
             PDPage pdfPage = document.getPage(i);
             double ratio = ratio(pdfPage);
             double h = Math.min(height, width * ratio);
-            StackPane sheet = sheet(h / ratio, h);
+            StackPane sheet = sheet(h / ratio, h, i);
             int index = i;
             Image image = images.get(index);
             if (image != null) {
-                sheet.getChildren().add(view(image, h / ratio, h));
+                sheet.getChildren().add(1, view(image, h / ratio, h));
             } else {
+                missing[0]++;
                 draw(index, done -> {
-                    // The sheet may not be on screen yet when the first page opens: it only must still be shown.
-                    if (spread.getChildren().contains(sheet) && sheet.getChildren().size() == 1) {
-                        sheet.getChildren().add(view(done, h / ratio, h));
-                        spread.requestLayout();
+                    if (request != shown || hasPicture(sheet)) {
+                        return;
                     }
+                    sheet.getChildren().add(1, view(done, h / ratio, h));
+                    if (--missing[0] == 0 && !spread.getChildren().equals(next)) {
+                        spread.getChildren().setAll(next);
+                    }
+                    spread.requestLayout();
                 });
             }
-            spread.getChildren().add(sheet);
+            next.add(sheet);
+        }
+        // The pages on screen stay until the new ones are drawn, so moving through the book does
+        // not flash empty paper; the first opening, or a page that takes long, shows the sheets at once.
+        if (missing[0] == 0 || !wasShowing) {
+            spread.getChildren().setAll(next);
+        } else {
+            javafx.animation.PauseTransition late = new javafx.animation.PauseTransition(javafx.util.Duration.millis(350));
+            late.setOnFinished(e -> {
+                if (request == shown && !spread.getChildren().equals(next)) {
+                    spread.getChildren().setAll(next);
+                }
+            });
+            late.play();
         }
         drawAround(page);
     }
+
+    /** Counts the pages asked for; a page drawn for an older request is not put on screen. */
+    private long shown;
 
     private boolean scrolling() {
         return !presenting && settings.mode() == ReaderSettings.Mode.SCROLL;
@@ -280,10 +380,10 @@ final class PdfPages implements Pages {
         PDPage pdfPage = document.getPage(index);
         double ratio = ratio(pdfPage);
         double h = Math.min(maxHeight, maxWidth * ratio);
-        StackPane sheet = sheet(h / ratio, h);
+        StackPane sheet = sheet(h / ratio, h, -1);
         draw(index, done -> {
-            if (sheet.getChildren().size() == 1) {
-                sheet.getChildren().add(view(done, h / ratio, h));
+            if (!hasPicture(sheet)) {
+                sheet.getChildren().add(1, view(done, h / ratio, h));
             }
         });
         return sheet;
@@ -318,14 +418,14 @@ final class PdfPages implements Pages {
             int index = i;
             if (scrolling() && index < sheets.size()) {
                 StackPane sheet = sheets.get(index);
-                if (sheet.getChildren().size() == 1) {
+                if (!hasPicture(sheet)) {
                     Image image = images.get(index);
                     if (image != null) {
-                        sheet.getChildren().add(view(image, sheet.getMinWidth(), sheet.getMinHeight()));
+                        sheet.getChildren().add(1, view(image, sheet.getMinWidth(), sheet.getMinHeight()));
                     } else {
                         draw(index, done -> {
-                            if (sheet.getChildren().size() == 1) {
-                                sheet.getChildren().add(view(done, sheet.getMinWidth(), sheet.getMinHeight()));
+                            if (!hasPicture(sheet)) {
+                                sheet.getChildren().add(1, view(done, sheet.getMinWidth(), sheet.getMinHeight()));
                             }
                         });
                     }

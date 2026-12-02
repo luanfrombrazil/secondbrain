@@ -42,6 +42,9 @@ final class EpubPages implements Pages {
     /** Where to land once the chapter has been cut into pages, as a fraction of it. */
     private double pending = -1;
     private final List<Region> chapterStarts = new ArrayList<>();
+    /** The chapter set in the page windows, and with which settings; -1 when they must be set again. */
+    private int builtChapter = -1;
+    private ReaderSettings builtSettings;
 
     EpubPages(List<EpubBook.Chapter> chapters) {
         this.chapters = chapters.isEmpty() ? List.of(new EpubBook.Chapter("Vazio",
@@ -60,11 +63,10 @@ final class EpubPages implements Pages {
         left.onCut(this::afterCut);
         root.getChildren().setAll(spread);
         root.setPadding(new Insets(40, 0, 40, 0));
-        // Without margins the column follows the width of the reader.
+        // The margins are a share of the room: the column follows the width of the reader.
         resized.setOnFinished(e -> apply(settings));
         root.widthProperty().addListener((o, a, b) -> {
-            if (settings != null && settings.margins() == ReaderSettings.Margins.NONE
-                    && Math.abs(b.doubleValue() - a.doubleValue()) > 1) {
+            if (settings != null && Math.abs(b.doubleValue() - a.doubleValue()) > 1) {
                 resized.playFromStart();
             }
         });
@@ -81,6 +83,8 @@ final class EpubPages implements Pages {
     public void apply(ReaderSettings value) {
         Position before = position();
         settings = value;
+        // New settings or a new width: the chapter is set and cut again.
+        builtChapter = -1;
         if (value.mode() == ReaderSettings.Mode.SCROLL) {
             VBox all = new VBox();
             all.setAlignment(Pos.TOP_CENTER);
@@ -127,11 +131,9 @@ final class EpubPages implements Pages {
      */
     private double columnWidth() {
         boolean twoPages = settings.mode() == ReaderSettings.Mode.DOUBLE;
-        if (settings.margins() != ReaderSettings.Margins.NONE) {
-            return twoPages ? Math.min(settings.margins().column, 560) : settings.margins().column;
-        }
         double room = root.getWidth() > 0 ? root.getWidth() : 1000;
-        return Math.max(320, twoPages ? (room - 120) / 2 : room - 64);
+        double page = twoPages ? (room - 120) / 2 : room - 64;
+        return Math.max(280, settings.margins().columnFor(page));
     }
 
     /** One chapter set in the page style: headings, numbered in the LaTeX style, and paragraphs. */
@@ -325,8 +327,20 @@ final class EpubPages implements Pages {
 
     @Override
     public void go(Position position) {
-        chapter = Math.max(0, Math.min(chapters.size() - 1, position.chapter()));
+        int target = Math.max(0, Math.min(chapters.size() - 1, position.chapter()));
         double fraction = Math.max(0, Math.min(1, position.fraction()));
+        if (settings.mode() != ReaderSettings.Mode.SCROLL && target == builtChapter && settings == builtSettings
+                && pending < 0) {
+            // The chapter is already set and cut: only the page changes, nothing is set again.
+            int count = left.pageCount();
+            page = fraction >= 1 ? count - 1 : Math.min(count - 1, (int) Math.floor(fraction * count));
+            if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
+                page -= page % 2;
+            }
+            show();
+            return;
+        }
+        chapter = target;
         if (settings.mode() == ReaderSettings.Mode.SCROLL) {
             scroll.applyCss();
             scroll.layout();
@@ -365,6 +379,8 @@ final class EpubPages implements Pages {
     /** Sets the chapter in the page windows; the page is chosen once the chapter is cut. */
     private void build(double fraction) {
         pending = fraction;
+        builtChapter = chapter;
+        builtSettings = settings;
         left.setColumn(column(chapter));
         if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
             right.setColumn(column(chapter));

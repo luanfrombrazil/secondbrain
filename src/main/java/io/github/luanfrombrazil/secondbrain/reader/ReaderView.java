@@ -262,6 +262,10 @@ public final class ReaderView extends StackPane {
 
     /** How many chapters the document has, at least one. */
     public int chapterCount() {
+        // A mark of a PDF is on a page: the tab on the cover is placed by the pages.
+        if (pages.pageCount() > 0) {
+            return pages.pageCount();
+        }
         return Math.max(1, pages.chapterMarks().size());
     }
 
@@ -701,15 +705,35 @@ public final class ReaderView extends StackPane {
             return;
         }
         settings = value;
-        applySettings();
+        // The paper changes color at once; the pages are set again only once the clicks stop, so
+        // quick clicks in the Aa panel do not pile up: each one replaces the one still waiting.
+        paintPaper();
+        settingsWait.playFromStart();
         host.settingsChanged(value);
         fillAa();
     }
 
+    /** How long the pages wait for the next click of the Aa panel before being set again. */
+    private final javafx.animation.PauseTransition settingsWait = new javafx.animation.PauseTransition(
+            javafx.util.Duration.millis(120));
+
+    {
+        settingsWait.setOnFinished(e -> applyPages());
+    }
+
     private void applySettings() {
+        settingsWait.stop();
+        paintPaper();
+        pages.apply(settings);
+    }
+
+    private void applyPages() {
+        pages.apply(settings);
+    }
+
+    private void paintPaper() {
         paper.setStyle("-fx-background-color: " + hex(settings.theme().paper) + ";");
         pseudoClassStateChanged(PseudoClass.getPseudoClass("light"), settings.theme() != ReaderSettings.Theme.DARK);
-        pages.apply(settings);
     }
 
     private static boolean isInside(Object target, Node container) {

@@ -78,15 +78,27 @@ public record ReaderSettings(Theme theme, Style style, double size, Spacing spac
     }
 
     public enum Margins {
-        NONE("Nenhuma", 0), NARROW("Estreitas", 760), NORMAL("Normais", 640), WIDE("Largas", 520);
+        NONE("Nenhuma", 0, Double.MAX_VALUE), NARROW("Estreitas", 0.05, 900), NORMAL("Normais", 0.13, 720),
+        WIDE("Largas", 0.21, 560);
 
         final String label;
-        /** The width of the column of text; 0 takes all the room the reader has. */
-        final double column;
+        /** The margin on each side, as a share of the room. */
+        private final double side;
+        /** The widest the column gets, so a line stays readable on a wide screen. */
+        private final double widest;
 
-        Margins(String label, double column) {
+        Margins(String label, double side, double widest) {
             this.label = label;
-            this.column = column;
+            this.side = side;
+            this.widest = widest;
+        }
+
+        /**
+         * The width of the column of text in this much room. Every margin is narrower than the
+         * next one at any width, so each choice always changes the page; none takes all the room.
+         */
+        public double columnFor(double room) {
+            return Math.min(widest, room * (1 - 2 * side));
         }
     }
 
