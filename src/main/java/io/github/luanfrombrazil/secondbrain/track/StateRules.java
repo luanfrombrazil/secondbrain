@@ -1,7 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.track;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
-import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.StateProperty;
 import io.github.luanfrombrazil.secondbrain.property.TasksProperty;
 import io.github.luanfrombrazil.secondbrain.track.StateOption.Category;
@@ -41,13 +40,14 @@ public final class StateRules {
     /**
      * The checklist of this card changed: the first task starts it, the last one finishes it,
      * and unchecking reopens it. This only runs on a change, so a card the user forced to
-     * Done before 100% stays Done.
+     * Done before 100% stays Done. Any card with tasks follows them, with or without the
+     * progress bar; a Blocked card with no pending prerequisite is finished by its last task too.
      */
     public static List<Change> tasksChanged(Track track, Card card) {
         List<Change> changes = new ArrayList<>();
         Optional<StateProperty> state = card.property(StateProperty.class);
         Optional<TasksProperty> tasks = card.property(TasksProperty.class);
-        if (state.isEmpty() || tasks.isEmpty() || card.property(ProgressProperty.class).isEmpty()) {
+        if (state.isEmpty() || tasks.isEmpty()) {
             return changes;
         }
         Category category = categoryOf(track, state.get());
@@ -56,8 +56,12 @@ public final class StateRules {
         if (total == 0) {
             return changes;
         }
-        if ((category == Category.AVAILABLE || category == Category.IN_PROGRESS) && done == total) {
-            moveTo(track, card, state.get(), Category.DONE, changes);
+        boolean free = category != Category.BLOCKED || !hasPendingDependency(track, card, levelOf(track.cards(), card));
+        if ((category == Category.AVAILABLE || category == Category.IN_PROGRESS || category == Category.BLOCKED)
+                && done == total && free) {
+            if (moveTo(track, card, state.get(), Category.DONE, changes)) {
+                state.get().setPreviousOptionId(null);
+            }
         } else if (category == Category.AVAILABLE && done > 0) {
             moveTo(track, card, state.get(), Category.IN_PROGRESS, changes);
         } else if (category == Category.DONE && done < total) {
@@ -85,6 +89,22 @@ public final class StateRules {
             });
             applyBlocking(track, card.innerCards(), blocked, chosenByUser, changes);
         }
+    }
+
+    /** The cards of the level the card is in, by id; empty when it is not in the track. */
+    private static Map<String, Card> levelOf(List<Card> level, Card card) {
+        if (level.contains(card)) {
+            Map<String, Card> byId = new HashMap<>();
+            level.forEach(c -> byId.put(c.id(), c));
+            return byId;
+        }
+        for (Card inner : level) {
+            Map<String, Card> found = levelOf(inner.innerCards(), card);
+            if (!found.isEmpty()) {
+                return found;
+            }
+        }
+        return Map.of();
     }
 
     /** A dependency without a state, or missing from this level, blocks nobody (D-45). */

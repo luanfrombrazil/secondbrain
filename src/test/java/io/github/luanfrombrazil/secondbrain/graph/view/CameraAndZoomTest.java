@@ -10,6 +10,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CameraAndZoomTest {
 
+    @Test
+    void aStoppedCameraStaysWhereItIs() {
+        Camera camera = new Camera();
+        camera.centerOn(500, 300, 1000, 800);
+        camera.update(0.02);
+        double x = camera.screenX(0);
+        camera.stop();
+        for (int i = 0; i < 20; i++) {
+            camera.update(0.02);
+        }
+        assertEquals(x, camera.screenX(0), 1e-9);
+    }
+
     private static final double[] THRESHOLDS = {0.14, 0.55, 0.86};
 
     @Test

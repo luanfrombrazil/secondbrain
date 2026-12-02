@@ -38,13 +38,15 @@ public final class NotePaper extends BorderPane {
         this(pdfFile, new Button("Editar"), onEdit, null);
     }
 
-    /** A PDF of the graph: the button opens it outside the app, × closes the paper. */
-    public static NotePaper file(Path pdfFile, Runnable openOutside, Runnable close) {
+    /** A PDF of the graph: the button opens it outside the app, maximize opens it in the reader, × closes the paper. */
+    public static NotePaper file(Path pdfFile, Runnable openOutside, Runnable maximize, Runnable close) {
         Button outside = new Button();
         outside.setGraphic(Icons.icon("external", 15));
         outside.getStyleClass().add("icon-button");
         outside.setTooltip(new Tooltip("Abrir fora"));
-        return new NotePaper(pdfFile, outside, openOutside, close);
+        NotePaper paper = new NotePaper(pdfFile, outside, openOutside, close);
+        paper.pdf.setOnMaximize(maximize);
+        return paper;
     }
 
     private NotePaper(Path pdfFile, Button actionButton, Runnable onAction, Runnable onClose) {

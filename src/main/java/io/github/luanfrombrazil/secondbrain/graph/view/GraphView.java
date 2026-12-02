@@ -16,6 +16,8 @@ import io.github.luanfrombrazil.secondbrain.graph.Node;
 import io.github.luanfrombrazil.secondbrain.graph.Point;
 import javafx.animation.AnimationTimer;
 import javafx.scene.canvas.Canvas;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
@@ -144,6 +146,13 @@ public final class GraphView extends Region {
             }
             e.setDropCompleted(done);
             e.consume();
+        });
+        // Enter on the selected card opens it, as a double click does.
+        addEventHandler(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ENTER && !e.isShortcutDown() && !e.isAltDown() && !e.isShiftDown()
+                    && openSelected()) {
+                e.consume();
+            }
         });
         canvas.setOnScroll(e -> {
             camera.zoomAtCursor(e.getX(), e.getY(), Math.pow(1.0018, e.getDeltaY()));
@@ -330,6 +339,40 @@ public final class GraphView extends Region {
 
     public String selectedCard() {
         return selected;
+    }
+
+    /**
+     * Opens the selected card for editing, as a double click on it does.
+     *
+     * @return false when no card is selected or nobody edits this graph
+     */
+    public boolean openSelected() {
+        if (selected == null || editor == null || !cards.containsKey(selected)) {
+            return false;
+        }
+        renameWait.stop();
+        holdStill();
+        editor.editCard(selected);
+        dirty = true;
+        return true;
+    }
+
+    /**
+     * The camera and the cards stop where they are: a card opened for editing does not keep
+     * sliding to the center, and the simulation does not keep pushing the cards around it.
+     */
+    public void holdStill() {
+        camera.stop();
+        followed = null;
+        frameWhenSettled = false;
+        if (simulation != null) {
+            simulation = null;
+            for (Visual v : visuals.values()) {
+                v.targetX = v.baseX = v.x;
+                v.targetY = v.baseY = v.y;
+            }
+        }
+        dirty = true;
     }
 
     /** Cards picked together with Ctrl, plus the one selected last. */
@@ -678,6 +721,9 @@ public final class GraphView extends Region {
         mouseX = e.getX();
         mouseY = e.getY();
         if (e.getEventType() == MouseEvent.MOUSE_PRESSED) {
+            // The graph takes the keyboard: Enter opens the selected card, and a field being
+            // edited elsewhere loses the focus and saves what was typed.
+            requestFocus();
             pressX = lastX = e.getX();
             pressY = lastY = e.getY();
             dragged = false;
@@ -811,6 +857,7 @@ public final class GraphView extends Region {
                 return;
             } else if (e.getClickCount() == 2 && editor != null) {
                 renameWait.stop();
+                holdStill();
                 editor.editCard(clicked);
             } else if (e.getClickCount() == 1) {
                 if (e.isShortcutDown() && clicked != null) {

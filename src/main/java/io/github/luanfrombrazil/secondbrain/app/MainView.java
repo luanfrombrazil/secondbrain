@@ -676,7 +676,35 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private java.util.Optional<io.github.luanfrombrazil.secondbrain.library.LibraryItem> libraryItem(String key) {
+        var loose = looseBooks.get(key);
+        if (loose != null) {
+            return java.util.Optional.of(loose);
+        }
         return libraryItems.stream().filter(item -> item.key(libraryFolder).equals(key)).findFirst();
+    }
+
+    /** Documents opened in the reader from outside the Biblioteca, such as a PDF placed on the graph. */
+    private final Map<String, io.github.luanfrombrazil.secondbrain.library.LibraryItem> looseBooks = new HashMap<>();
+
+    /** Opens any PDF or EPUB in a tab of the reader: as the book of the Biblioteca it is, or on its own. */
+    void openInReader(java.nio.file.Path file) {
+        java.nio.file.Path absolute = file.toAbsolutePath().normalize();
+        var format = io.github.luanfrombrazil.secondbrain.library.LibraryItem.Format.of(absolute);
+        if (format == null) {
+            openOutside(file);
+            return;
+        }
+        String key = libraryFolder == null ? null : libraryItems.stream()
+                .filter(item -> item.file().toAbsolutePath().normalize().equals(absolute))
+                .map(item -> item.key(libraryFolder)).findFirst().orElse(null);
+        if (key == null) {
+            key = "file:" + absolute;
+            String name = absolute.getFileName().toString();
+            looseBooks.putIfAbsent(key, new io.github.luanfrombrazil.secondbrain.library.LibraryItem(absolute,
+                    io.github.luanfrombrazil.secondbrain.library.LibraryItem.Kind.BOOK, format,
+                    name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name, null, null, null, 0, null, null));
+        }
+        openBook(key);
     }
 
     /** Reads the Biblioteca in the background: opening every PDF takes a while the first time. */
@@ -2305,7 +2333,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** One click: the note peeks at the right of the graph, unless an editor is open there. */
     @Override
     public void cardSelected(String id) {
-        if (cardEditor != null || noteEditor != null) {
+        if (noteEditor != null) {
+            return;
+        }
+        if (cardEditor != null) {
+            // With the editor open, a click on another card moves the editor to it; the one being
+            // edited is saved first. A click on the empty space leaves the editor as it is.
+            if (id != null && !id.equals(cardEditor.card().id()) && cardIn(id) != null) {
+                openCard(id);
+            }
             return;
         }
         Card card = id == null ? null
@@ -2499,6 +2535,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             elementClicked(id);
             return;
         }
+        if (cardEditor != null && !cardEditor.card().id().equals(id)) {
+            // What was being typed in the card that was open is kept before the editor changes card.
+            cardEditor.saveNow();
+        }
         if (cardIn(id) == null) {
             java.util.Optional<Located> found = locate(id);
             if (found.isEmpty()) {
@@ -2651,7 +2691,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
                 && cardEditor == null && noteEditor == null) {
             // A PDF opens in the same paper as a note, beside the graph.
-            workspace.setRight(NotePaper.file(file, () -> openOutside(file), () -> workspace.setRight(null)));
+            workspace.setRight(NotePaper.file(file, () -> openOutside(file), () -> {
+                workspace.setRight(null);
+                openInReader(file);
+            }, () -> workspace.setRight(null)));
             return;
         }
         openOutside(file);

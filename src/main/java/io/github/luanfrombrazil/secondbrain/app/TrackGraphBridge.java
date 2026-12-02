@@ -179,7 +179,8 @@ final class TrackGraphBridge {
                                 date.time().getHour(), date.time().getMinute())), false, "calendar")));
         card.properties().stream().filter(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::isInstance)
                 .map(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::cast)
-                .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(), text.name(), false, "document")));
+                .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(),
+                        isPlainText(text) ? null : text.name(), false, "document")));
         return items;
     }
 
@@ -248,13 +249,20 @@ final class TrackGraphBridge {
                                 .filter(o -> o.id().equals(selection.optionId())).findFirst()
                                 .map(io.github.luanfrombrazil.secondbrain.track.Selection.Option::name).orElse("—"),
                                 s.name(), "Propriedades", "tag")));
-                case TextProperty text -> details.add(new CardData.Detail(text.value(), text.name(), "Propriedades",
-                        "document"));
+                // The card's free text shows on its own, with no name and no heading; a named text keeps both.
+                case TextProperty text -> details.add(isPlainText(text)
+                        ? new CardData.Detail(text.value(), null, null, null)
+                        : new CardData.Detail(text.value(), text.name(), "Propriedades", "document"));
                 default -> {
                 }
             }
         }
         return details;
+    }
+
+    /** The free text of the card editor, the one without a name of its own. */
+    static boolean isPlainText(TextProperty text) {
+        return text.name() == null || text.name().isBlank() || CardEditorPane.TEXT.equals(text.name());
     }
 
     /** A deleted state option or a note that vanished from the disk (D-61). */

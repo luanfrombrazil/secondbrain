@@ -785,6 +785,12 @@ public final class GraphRenderer {
             row += DETAILS_GAP * e;
             double labelWidth = (w - 2 * margin) * 0.42;
             for (CardData.Detail detail : plainDetails) {
+                if (detail.value() == null) {
+                    // A free text, without a name: it takes the whole line.
+                    text(g, detail.label(), x + margin, row, w - 2 * margin, 11.5 * e, false, COLOR_TEXT, VPos.CENTER);
+                    row += ROW * e;
+                    continue;
+                }
                 text(g, detail.label(), x + margin, row, labelWidth - 6 * e, 11 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
                 text(g, detail.value(), x + margin + labelWidth, row, w - 2 * margin - labelWidth, 11.5 * e,
                         false, COLOR_TEXT, VPos.CENTER);

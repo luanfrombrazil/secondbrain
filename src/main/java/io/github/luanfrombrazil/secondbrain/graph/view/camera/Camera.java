@@ -74,6 +74,13 @@ public final class Camera {
         dy = targetDy;
     }
 
+    /** Stops where it is now: whatever it was easing to is forgotten. */
+    public void stop() {
+        targetScale = scale;
+        targetDx = dx;
+        targetDy = dy;
+    }
+
     /** Returns true while still moving. */
     public boolean update(double seconds) {
         double t = 1 - Math.exp(-seconds * SPEED);

@@ -81,7 +81,7 @@ final class PdfPages implements Pages {
             readOutline(document.getDocumentCatalog().getDocumentOutline(), 0);
         }
         PDPage first = document.getPage(0);
-        slides = first.getMediaBox().getWidth() > first.getMediaBox().getHeight() * 1.15;
+        slides = ratio(first) < 1 / 1.15;
         spread.setAlignment(Pos.CENTER);
         column.setAlignment(Pos.TOP_CENTER);
         column.setPadding(new Insets(32, 0, 120, 0));
@@ -105,6 +105,18 @@ final class PdfPages implements Pages {
                 show();
             }
         });
+    }
+
+    /**
+     * Height over width of the page as PDFBox draws it: its crop box, turned by the page's
+     * rotation. A page turned on its side would otherwise be squeezed into the wrong shape.
+     */
+    static double ratio(PDPage page) {
+        var box = page.getCropBox();
+        double width = Math.max(1, box.getWidth());
+        double height = Math.max(1, box.getHeight());
+        int rotation = ((page.getRotation() % 360) + 360) % 360;
+        return rotation == 90 || rotation == 270 ? width / height : height / width;
     }
 
     private void readOutline(PDOutlineNode node, int depth) {
@@ -156,7 +168,7 @@ final class PdfPages implements Pages {
                 : Math.min(900, settings.margins().column * 1.25);
         for (int i = 0; i < count; i++) {
             PDPage pdfPage = document.getPage(i);
-            double ratio = pdfPage.getMediaBox().getHeight() / Math.max(1, pdfPage.getMediaBox().getWidth());
+            double ratio = ratio(pdfPage);
             StackPane sheet = sheet(width, width * ratio);
             sheets.add(sheet);
             column.getChildren().add(sheet);
@@ -189,7 +201,7 @@ final class PdfPages implements Pages {
         spread.getChildren().clear();
         for (int i = page; i < Math.min(count, page + (two ? 2 : 1)); i++) {
             PDPage pdfPage = document.getPage(i);
-            double ratio = pdfPage.getMediaBox().getHeight() / Math.max(1, pdfPage.getMediaBox().getWidth());
+            double ratio = ratio(pdfPage);
             double h = Math.min(height, width * ratio);
             StackPane sheet = sheet(h / ratio, h);
             int index = i;
@@ -266,7 +278,7 @@ final class PdfPages implements Pages {
     /** One page fitted into the box, drawn as soon as it is ready. */
     private StackPane slideSheet(int index, double maxWidth, double maxHeight) {
         PDPage pdfPage = document.getPage(index);
-        double ratio = pdfPage.getMediaBox().getHeight() / Math.max(1, pdfPage.getMediaBox().getWidth());
+        double ratio = ratio(pdfPage);
         double h = Math.min(maxHeight, maxWidth * ratio);
         StackPane sheet = sheet(h / ratio, h);
         draw(index, done -> {

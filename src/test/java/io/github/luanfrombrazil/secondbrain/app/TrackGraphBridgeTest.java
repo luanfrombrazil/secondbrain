@@ -49,6 +49,19 @@ class TrackGraphBridgeTest {
     }
 
     @Test
+    void theFreeTextShowsOnItsOwnWithoutNameOrHeading() {
+        Track track = new Track("t", "T", "#fff", "t");
+        Card card = new Card("a", "Cálculo II", "t/calculo-ii.tex");
+        card.properties().add(new io.github.luanfrombrazil.secondbrain.property.TextProperty(CardEditorPane.TEXT, "Prova na sala 3"));
+        track.cards().add(card);
+
+        var data = TrackGraphBridge.build(track, track.cards(), c -> "").cards().get("a");
+
+        assertEquals(List.of(new io.github.luanfrombrazil.secondbrain.graph.view.data.CardData.Detail(
+                "Prova na sala 3", null, null, null)), data.details());
+    }
+
+    @Test
     void aNoteCommandBecomesALinkToTheCardWithThatFileName() {
         Track track = new Track("t", "T", "#fff", "t");
         Card calculus = new Card("a", "Cálculo I", "t/calculo-i.tex");

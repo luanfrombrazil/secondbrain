@@ -449,10 +449,7 @@ final class CardEditorPane extends BorderPane {
         field.setWrapText(true);
         field.setPrefRowCount(4);
         field.getStyleClass().add("card-text-field");
-        field.focusedProperty().addListener((o, was, now) -> {
-            if (now) {
-                return;
-            }
+        commitOnLeave(field, () -> {
             String written = field.getText() == null ? "" : field.getText().strip();
             if (plain == null && !written.isEmpty()) {
                 apply(() -> editor.addText(card, TEXT, written));
@@ -600,11 +597,41 @@ final class CardEditorPane extends BorderPane {
 
     private void commitOnEnterOrLeave(TextField field, Consumer<String> onCommit) {
         field.setOnAction(e -> onCommit.accept(field.getText()));
+        commitOnLeave(field, () -> onCommit.accept(field.getText()));
+    }
+
+    /** The commit of the field being typed in, run by {@link #saveNow()} when the panel goes to another card. */
+    private Runnable pendingCommit;
+
+    /** Commits when the field loses the focus, or earlier by {@link #saveNow()}, but only once. */
+    private void commitOnLeave(javafx.scene.control.TextInputControl field, Runnable commit) {
+        boolean[] saved = {false};
+        Runnable once = () -> {
+            if (!saved[0]) {
+                saved[0] = true;
+                commit.run();
+            }
+        };
         field.focusedProperty().addListener((o, was, focused) -> {
-            if (!focused) {
-                onCommit.accept(field.getText());
+            if (focused) {
+                saved[0] = false;
+                pendingCommit = once;
+            } else {
+                if (pendingCommit == once) {
+                    pendingCommit = null;
+                }
+                once.run();
             }
         });
+    }
+
+    /** Saves what is being typed in the panel right now, before it shows another card. */
+    void saveNow() {
+        Runnable commit = pendingCommit;
+        pendingCommit = null;
+        if (commit != null) {
+            commit.run();
+        }
     }
 
     private void apply(Change change) {

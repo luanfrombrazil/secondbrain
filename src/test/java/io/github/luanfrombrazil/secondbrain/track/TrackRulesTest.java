@@ -135,6 +135,36 @@ class TrackRulesTest {
     }
 
     @Test
+    void lastTaskFinishesACardWithoutTheProgressBar() {
+        Card a = card("a", "studying");
+        a.properties().add(new TasksProperty());
+        a.property(TasksProperty.class).orElseThrow().tasks().add(new Task("x", true));
+        StateRules.tasksChanged(track, a);
+        assertEquals("done", state(a));
+    }
+
+    @Test
+    void lastTaskFinishesABlockedCardWithNoPendingPrerequisite() {
+        Card a = card("a", "blocked");
+        withTasks(a, true, true);
+        a.property(StateProperty.class).orElseThrow().setPreviousOptionId("studying");
+        StateRules.tasksChanged(track, a);
+        StateRules.reevaluate(track);
+        assertEquals("done", state(a));
+        assertNull(a.property(StateProperty.class).orElseThrow().previousOptionId());
+    }
+
+    @Test
+    void lastTaskDoesNotFinishACardStillWaitingForAPrerequisite() {
+        card("p", "available");
+        Card a = card("a", "blocked");
+        a.dependencies().add("p");
+        withTasks(a, true, true);
+        StateRules.tasksChanged(track, a);
+        assertEquals("blocked", state(a));
+    }
+
+    @Test
     void cardForcedDoneBeforeAllTasksStaysDone() {
         Card a = card("a", "done");
         withTasks(a, true, false);
