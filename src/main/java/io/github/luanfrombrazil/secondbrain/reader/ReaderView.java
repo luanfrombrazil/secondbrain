@@ -255,6 +255,11 @@ public final class ReaderView extends StackPane {
         pages.setMarks(marks);
     }
 
+    /** For tests. */
+    Pages pagesForTest() {
+        return pages;
+    }
+
     /** How many chapters the document has, at least one. */
     public int chapterCount() {
         return Math.max(1, pages.chapterMarks().size());
@@ -399,6 +404,16 @@ public final class ReaderView extends StackPane {
         Button fullButton = iconButton("maximize", "Tela cheia");
         fullButton.setOnAction(e -> host.fullScreen());
         HBox bar = new HBox(6, back, names, space, contents, find, aaButton, theaterButton, fullButton);
+        if (pages.canPresent()) {
+            // Slides: the slide big, the next one small in the corner and its notes under it.
+            Button presenter = iconButton("panel", "Modo apresentador");
+            presenter.setOnAction(e -> {
+                boolean on = !pages.presenting();
+                pages.setPresenting(on);
+                presenter.pseudoClassStateChanged(ON, on);
+            });
+            bar.getChildren().add(bar.getChildren().indexOf(theaterButton), presenter);
+        }
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("reader-top");
         bar.setPadding(new Insets(10, 20, 10, 16));
@@ -644,7 +659,11 @@ public final class ReaderView extends StackPane {
             aaPanel.getChildren().add(section("Alinhamento", segmented(new Boolean[]{false, true}, settings.justified(),
                     j -> j ? "Justificado" : "Esquerda", j -> change(settings.justified(j)))));
         }
-        aaPanel.getChildren().add(section("Leitura", segmented(ReaderSettings.Mode.values(), settings.mode(),
+        // Slides are never side by side.
+        ReaderSettings.Mode[] modes = pages.canPresent()
+                ? new ReaderSettings.Mode[]{ReaderSettings.Mode.SINGLE, ReaderSettings.Mode.SCROLL}
+                : ReaderSettings.Mode.values();
+        aaPanel.getChildren().add(section("Leitura", segmented(modes, settings.mode(),
                 m -> m.label, m -> change(settings.with(m)))));
     }
 

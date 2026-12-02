@@ -59,6 +59,7 @@ final class PdfPages implements Pages {
         }
     };
     private final java.util.Set<Integer> drawing = new java.util.HashSet<>();
+    private final Map<Integer, List<Consumer<Image>>> waiting = new java.util.HashMap<>();
     private final ExecutorService painter = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "reader-pdf");
         thread.setDaemon(true);
@@ -68,6 +69,9 @@ final class PdfPages implements Pages {
     private ReaderSettings settings = ReaderSettings.DEFAULT;
     /** The page shown, from 0. */
     private int page;
+    /** Wider than tall: slides, never two side by side, and with the presenter mode. */
+    private final boolean slides;
+    private boolean presenting;
 
     PdfPages(Path file) throws IOException {
         document = Loader.loadPDF(file.toFile());
@@ -76,6 +80,8 @@ final class PdfPages implements Pages {
         if (document.getDocumentCatalog().getDocumentOutline() != null) {
             readOutline(document.getDocumentCatalog().getDocumentOutline(), 0);
         }
+        PDPage first = document.getPage(0);
+        slides = first.getMediaBox().getWidth() > first.getMediaBox().getHeight() * 1.15;
         spread.setAlignment(Pos.CENTER);
         column.setAlignment(Pos.TOP_CENTER);
         column.setPadding(new Insets(32, 0, 120, 0));
@@ -83,19 +89,19 @@ final class PdfPages implements Pages {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("reader-scroll");
         scroll.vvalueProperty().addListener((o, a, b) -> {
-            if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            if (scrolling()) {
                 page = pageAtScroll();
                 drawAround(page);
                 fire();
             }
         });
         root.heightProperty().addListener((o, a, b) -> {
-            if (settings.mode() != ReaderSettings.Mode.SCROLL) {
+            if (!scrolling()) {
                 show();
             }
         });
         root.widthProperty().addListener((o, a, b) -> {
-            if (settings.mode() != ReaderSettings.Mode.SCROLL) {
+            if (!scrolling()) {
                 show();
             }
         });
@@ -130,7 +136,7 @@ final class PdfPages implements Pages {
     @Override
     public void apply(ReaderSettings value) {
         settings = value;
-        if (value.mode() == ReaderSettings.Mode.SCROLL) {
+        if (scrolling()) {
             buildColumn();
             root.getChildren().setAll(scroll);
             int at = page;
@@ -169,10 +175,15 @@ final class PdfPages implements Pages {
 
     /** One or two pages, as big as the window allows. */
     private void show() {
-        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+        if (scrolling()) {
             return;
         }
-        boolean two = settings.mode() == ReaderSettings.Mode.DOUBLE;
+        if (presenting) {
+            showPresenter();
+            return;
+        }
+        root.getChildren().setAll(spread);
+        boolean two = !slides && settings.mode() == ReaderSettings.Mode.DOUBLE;
         double height = Math.max(200, root.getHeight() - 64);
         double width = Math.max(200, (root.getWidth() - 160) / (two ? 2 : 1));
         spread.getChildren().clear();
@@ -199,6 +210,89 @@ final class PdfPages implements Pages {
         drawAround(page);
     }
 
+    private boolean scrolling() {
+        return !presenting && settings.mode() == ReaderSettings.Mode.SCROLL;
+    }
+
+    @Override
+    public boolean canPresent() {
+        return slides;
+    }
+
+    @Override
+    public boolean presenting() {
+        return presenting;
+    }
+
+    @Override
+    public void setPresenting(boolean on) {
+        presenting = on;
+        apply(settings);
+    }
+
+    /** The slide big at the left; at the right the next one, small, and the notes of the slide under it. */
+    private void showPresenter() {
+        double gap = 24;
+        double rightWidth = Math.max(180, root.getWidth() * 0.26);
+        double height = Math.max(200, root.getHeight() - 64);
+        double leftWidth = Math.max(240, root.getWidth() - rightWidth - gap - 96);
+        StackPane current = slideSheet(page, leftWidth, height);
+        VBox side = new VBox(16);
+        side.setPrefWidth(rightWidth);
+        side.setMaxWidth(rightWidth);
+        if (page + 1 < count) {
+            side.getChildren().add(slideSheet(page + 1, rightWidth, height / 3));
+        }
+        VBox notes = new VBox(10);
+        notes.getStyleClass().add("presenter-notes");
+        for (String note : notes(page)) {
+            javafx.scene.control.Label label = new javafx.scene.control.Label(note);
+            label.setWrapText(true);
+            label.getStyleClass().add("presenter-note");
+            notes.getChildren().add(label);
+        }
+        ScrollPane notesScroll = new ScrollPane(notes);
+        notesScroll.setFitToWidth(true);
+        notesScroll.getStyleClass().add("reader-scroll");
+        VBox.setVgrow(notesScroll, javafx.scene.layout.Priority.ALWAYS);
+        side.getChildren().add(notesScroll);
+        HBox stage = new HBox(gap, current, side);
+        stage.setAlignment(Pos.CENTER);
+        stage.setPadding(new Insets(32, 48, 32, 48));
+        root.getChildren().setAll(stage);
+        drawAround(page);
+    }
+
+    /** One page fitted into the box, drawn as soon as it is ready. */
+    private StackPane slideSheet(int index, double maxWidth, double maxHeight) {
+        PDPage pdfPage = document.getPage(index);
+        double ratio = pdfPage.getMediaBox().getHeight() / Math.max(1, pdfPage.getMediaBox().getWidth());
+        double h = Math.min(maxHeight, maxWidth * ratio);
+        StackPane sheet = sheet(h / ratio, h);
+        draw(index, done -> {
+            if (sheet.getChildren().size() == 1) {
+                sheet.getChildren().add(view(done, h / ratio, h));
+            }
+        });
+        return sheet;
+    }
+
+    /** The comments left on the page: the text of its annotations. */
+    private List<String> notes(int index) {
+        List<String> notes = new ArrayList<>();
+        try {
+            for (var annotation : document.getPage(index).getAnnotations()) {
+                String text = annotation.getContents();
+                if (text != null && !text.isBlank()) {
+                    notes.add(text.strip());
+                }
+            }
+        } catch (IOException ignored) {
+            // a page whose annotations cannot be read has no notes
+        }
+        return notes;
+    }
+
     private static ImageView view(Image image, double width, double height) {
         ImageView view = new ImageView(image);
         view.setFitWidth(width);
@@ -210,7 +304,7 @@ final class PdfPages implements Pages {
     private void drawAround(int center) {
         for (int i = Math.max(0, center - 1); i < Math.min(count, center + 3); i++) {
             int index = i;
-            if (settings.mode() == ReaderSettings.Mode.SCROLL && index < sheets.size()) {
+            if (scrolling() && index < sheets.size()) {
                 StackPane sheet = sheets.get(index);
                 if (sheet.getChildren().size() == 1) {
                     Image image = images.get(index);
@@ -237,6 +331,8 @@ final class PdfPages implements Pages {
             then.accept(ready);
             return;
         }
+        // A page already being drawn keeps every caller, so none is left without its picture.
+        waiting.computeIfAbsent(index, i -> new ArrayList<>()).add(then);
         if (!drawing.add(index)) {
             return;
         }
@@ -247,21 +343,27 @@ final class PdfPages implements Pages {
                 Platform.runLater(() -> {
                     drawing.remove(index);
                     images.put(index, image);
-                    then.accept(image);
+                    List<Consumer<Image>> callers = waiting.remove(index);
+                    if (callers != null) {
+                        callers.forEach(caller -> caller.accept(image));
+                    }
                 });
             } catch (IOException | RuntimeException e) {
-                Platform.runLater(() -> drawing.remove(index));
+                Platform.runLater(() -> {
+                    drawing.remove(index);
+                    waiting.remove(index);
+                });
             }
         });
     }
 
     @Override
     public void next() {
-        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+        if (scrolling()) {
             scrollToPage(Math.min(count - 1, page + 1));
             return;
         }
-        int step = settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
+        int step = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
         if (page + step < count) {
             page += step;
             show();
@@ -271,11 +373,11 @@ final class PdfPages implements Pages {
 
     @Override
     public void previous() {
-        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+        if (scrolling()) {
             scrollToPage(Math.max(0, page - 1));
             return;
         }
-        int step = settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
+        int step = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
         if (page > 0) {
             page = Math.max(0, page - step);
             show();
@@ -313,10 +415,10 @@ final class PdfPages implements Pages {
     @Override
     public void go(Position position) {
         page = (int) Math.max(0, Math.min(count - 1, Math.round(position.fraction())));
-        if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
+        if (!slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE) {
             page -= page % 2;
         }
-        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+        if (scrolling()) {
             int at = page;
             Platform.runLater(() -> scrollToPage(at));
         } else {
@@ -352,7 +454,7 @@ final class PdfPages implements Pages {
 
     @Override
     public String where() {
-        boolean two = settings.mode() == ReaderSettings.Mode.DOUBLE && page + 1 < count;
+        boolean two = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE && page + 1 < count;
         return (page + 1) + (two ? "–" + (page + 2) : "") + " de " + count;
     }
 

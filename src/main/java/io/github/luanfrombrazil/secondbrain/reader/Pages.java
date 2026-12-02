@@ -78,6 +78,19 @@ public interface Pages {
     default void onSelect(Consumer<SelectionLayer.Selected> listener) {
     }
 
+    /** Slides, which can be shown in the presenter mode. */
+    default boolean canPresent() {
+        return false;
+    }
+
+    default boolean presenting() {
+        return false;
+    }
+
+    /** The presenter mode: the slide big, the next one small in the corner and the notes of the slide under it. */
+    default void setPresenting(boolean on) {
+    }
+
     /** Called whenever the position changes. */
     void onMove(Runnable listener);
 

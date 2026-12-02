@@ -1708,3 +1708,16 @@
 .paper-edge:hover {
     -fx-background-color: rgba(53, 116, 240, 0.45);
 }
+
+.presenter-notes {
+    -fx-padding: 4 2 4 2;
+}
+
+.presenter-note {
+    -fx-text-fill: #c9c9c9;
+    -fx-font-size: 14px;
+}
+
+.reader:light .presenter-note {
+    -fx-text-fill: #3a3a3a;
+}
