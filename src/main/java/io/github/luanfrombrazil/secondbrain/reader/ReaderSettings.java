@@ -78,10 +78,10 @@ public record ReaderSettings(Theme theme, Style style, double size, Spacing spac
     }
 
     public enum Margins {
-        NARROW("Estreitas", 760), NORMAL("Normais", 640), WIDE("Largas", 520);
+        NONE("Nenhuma", 0), NARROW("Estreitas", 760), NORMAL("Normais", 640), WIDE("Largas", 520);
 
         final String label;
-        /** The width of the column of text. */
+        /** The width of the column of text; 0 takes all the room the reader has. */
         final double column;
 
         Margins(String label, double column) {

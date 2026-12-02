@@ -761,6 +761,23 @@ public final class GraphView extends Region {
         } else if (e.getEventType() == MouseEvent.MOUSE_CLICKED
                 && e.getButton() == MouseButton.PRIMARY && !dragged) {
             GraphRenderer.Control control = renderer.controlAt(e.getX(), e.getY());
+            // The miniature of the inner graph: a double click opens that graph; one click selects the card.
+            // The first click slides the card to the center, so the second is judged by where the first was.
+            if (e.getClickCount() == 1) {
+                firstClickMini = control != null && control.kind() == GraphRenderer.Control.Kind.MINIGRAPH
+                        ? control.cardId() : null;
+            }
+            if (e.getClickCount() == 2 && firstClickMini != null && editor != null
+                    && Math.hypot(e.getX() - firstClickX, e.getY() - firstClickY) <= DOUBLE_CLICK_SLACK) {
+                renameWait.stop();
+                editor.openInnerGraph(firstClickMini);
+                firstClickMini = null;
+                dirty = true;
+                return;
+            }
+            if (control != null && control.kind() == GraphRenderer.Control.Kind.MINIGRAPH) {
+                control = null;
+            }
             if (control != null) {
                 use(control);
                 dirty = true;
@@ -846,6 +863,7 @@ public final class GraphView extends Region {
 
     private static final double DOUBLE_CLICK_SLACK = 12;
     private String firstClickCard;
+    private String firstClickMini;
     private double firstClickX;
     private double firstClickY;
 
@@ -943,9 +961,15 @@ public final class GraphView extends Region {
         if (visual == null) {
             return;
         }
+        // The same button again closes it, without moving the camera.
+        if (expanded.contains(id)) {
+            setExpanded(id, false);
+            return;
+        }
         expanded.add(id);
         focusCard(id);
-        double nearScale = parameters.zoomThresholds[2] * 1.25;
+        // Only as close as it takes to read it up close; never closer than the camera already is.
+        double nearScale = parameters.zoomThresholds[2] * 1.02;
         if (camera.scale() < nearScale) {
             camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, nearScale / camera.scale());
         }
@@ -954,7 +978,7 @@ public final class GraphView extends Region {
             // The whole open Módulo on screen: centered on it, closer or farther as needed.
             double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.size(card);
             double fit = Math.min(getWidth() * 0.55 / size[0], getHeight() * 0.8 / size[1]);
-            if (fit > 0 && Math.abs(fit - camera.scale()) > 0.01) {
+            if (fit > 0 && fit < camera.scale() - 0.01) {
                 camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, fit / camera.scale());
             }
             camera.centerOn(visual.targetX - Node.WIDTH / 2 + size[0] / 2, visual.targetY - Node.HEIGHT / 2 + size[1] / 2,

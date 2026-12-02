@@ -60,7 +60,17 @@ final class EpubPages implements Pages {
         left.onCut(this::afterCut);
         root.getChildren().setAll(spread);
         root.setPadding(new Insets(40, 0, 40, 0));
+        // Without margins the column follows the width of the reader.
+        resized.setOnFinished(e -> apply(settings));
+        root.widthProperty().addListener((o, a, b) -> {
+            if (settings != null && settings.margins() == ReaderSettings.Margins.NONE
+                    && Math.abs(b.doubleValue() - a.doubleValue()) > 1) {
+                resized.playFromStart();
+            }
+        });
     }
+
+    private final javafx.animation.PauseTransition resized = new javafx.animation.PauseTransition(javafx.util.Duration.millis(180));
 
     @Override
     public Node node() {
@@ -104,11 +114,24 @@ final class EpubPages implements Pages {
             root.getChildren().setAll(spread);
             root.setPadding(new Insets(40, 0, 40, 0));
             spread.getChildren().setAll(value.mode() == ReaderSettings.Mode.DOUBLE ? List.of(left, right) : List.of(left));
-            double width = value.mode() == ReaderSettings.Mode.DOUBLE ? Math.min(value.margins().column, 560) : value.margins().column;
+            double width = columnWidth();
             left.setPageWidth(width);
             right.setPageWidth(width);
         }
         go(before);
+    }
+
+    /**
+     * The width of the column of text. Without margins it is all the room of the reader, less a
+     * little gutter, and half of it for each page side by side.
+     */
+    private double columnWidth() {
+        boolean twoPages = settings.mode() == ReaderSettings.Mode.DOUBLE;
+        if (settings.margins() != ReaderSettings.Margins.NONE) {
+            return twoPages ? Math.min(settings.margins().column, 560) : settings.margins().column;
+        }
+        double room = root.getWidth() > 0 ? root.getWidth() : 1000;
+        return Math.max(320, twoPages ? (room - 120) / 2 : room - 64);
     }
 
     /** One chapter set in the page style: headings, numbered in the LaTeX style, and paragraphs. */
@@ -121,8 +144,7 @@ final class EpubPages implements Pages {
         double lineGap = Math.max(0, settings.size() * settings.spacing().lines - probe.getLayoutBounds().getHeight());
         VBox column = new VBox();
         column.getStyleClass().add("reader-column");
-        double width = settings.mode() == ReaderSettings.Mode.DOUBLE ? Math.min(settings.margins().column, 560)
-                : settings.margins().column;
+        double width = columnWidth();
         column.setPrefWidth(width);
         column.setMaxWidth(width);
         column.setMinWidth(width);

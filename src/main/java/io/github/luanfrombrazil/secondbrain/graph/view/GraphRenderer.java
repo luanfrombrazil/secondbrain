@@ -161,7 +161,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand and maximize buttons, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL }
+        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL, MINIGRAPH }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -960,7 +960,7 @@ public final class GraphRenderer {
         g.setLineWidth(Math.max(1, 1.4 * e));
         g.strokePolyline(new double[]{expandX - arm, expandX, expandX + arm},
                 new double[]{centerY - lift, centerY + lift, centerY - lift}, 3);
-        if (!card.hasInnerGraph()) {
+        if (card.isFile()) {
             return size + 4 * e;
         }
         double maximizeX = expandX - size - 2 * e;

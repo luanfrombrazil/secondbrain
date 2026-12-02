@@ -145,7 +145,9 @@ final class PdfPages implements Pages {
     private void buildColumn() {
         sheets.clear();
         column.getChildren().clear();
-        double width = Math.min(900, settings.margins().column * 1.25);
+        double width = settings.margins() == ReaderSettings.Margins.NONE
+                ? Math.max(320, (node().getLayoutBounds().getWidth() > 0 ? node().getLayoutBounds().getWidth() : 1100) - 64)
+                : Math.min(900, settings.margins().column * 1.25);
         for (int i = 0; i < count; i++) {
             PDPage pdfPage = document.getPage(i);
             double ratio = pdfPage.getMediaBox().getHeight() / Math.max(1, pdfPage.getMediaBox().getWidth());
