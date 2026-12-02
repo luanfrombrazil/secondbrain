@@ -115,9 +115,9 @@ final class TrackGraphBridge {
                 look(track, card));
     }
 
-    /** The card's own shape (D-101), with what only that shape shows. */
+    /** The card's own shape (D-105), with what only that shape shows. */
     static Look look(Track track, Card card) {
-        // A card that holds other cards is a Módulo, the binder, whatever its shape (D-95, D-101).
+        // A card that holds other cards is a Módulo, the binder, whatever its shape (D-95, D-105).
         if (!card.innerCards().isEmpty()) {
             return container(track, card);
         }
@@ -132,7 +132,7 @@ final class TrackGraphBridge {
 
     /**
      * How the card is drawn: its own shape; a card that never had one takes its type's, as the
-     * cards made before D-101 did; with an inner graph it is always a Módulo.
+     * cards made before D-105 did; with an inner graph it is always a Módulo.
      */
     static CardShape shape(Track track, Card card) {
         if (!card.innerCards().isEmpty()) {

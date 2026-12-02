@@ -3,22 +3,18 @@ package io.github.luanfrombrazil.secondbrain.app;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Tunable;
 import io.github.luanfrombrazil.secondbrain.graph.view.ViewParameters;
-import javafx.scene.Scene;
+import javafx.scene.layout.HBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.layout.VBox;
-import javafx.stage.Stage;
-import javafx.stage.Window;
 
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
-/** The "Graph" settings: the numbers the user tunes, saved with the vault. */
+/** Configurações › Grafo: the numbers the user tunes, saved with the vault. */
 final class GraphSettingsWindow {
 
     private static final String[] ZOOM_LABELS = {"Bolinha → miniatura", "Miniatura → médio", "Médio → próximo"};
@@ -58,14 +54,15 @@ final class GraphSettingsWindow {
         return values;
     }
 
-    /** @param onLayoutChange receives the layout whose setting changed; onViewChange takes the others */
-    static void show(Window owner, List<Layout> layouts, ViewParameters view,
-                     java.util.function.Consumer<Layout> onLayoutChange, Runnable onViewChange,
-                     javafx.scene.Node explorerOption) {
+    /**
+     * Configurações › Grafo. Every value shows from 0 to 100, in steps of 5, whatever the range of
+     * the physics behind it, so the user reads a level and not a raw number.
+     *
+     * @param onLayoutChange receives the layout whose setting changed; onViewChange takes the others
+     */
+    static VBox pane(List<Layout> layouts, ViewParameters view,
+                     java.util.function.Consumer<Layout> onLayoutChange, Runnable onViewChange) {
         VBox box = new VBox(4);
-        box.setStyle("-fx-padding: 14;");
-        title(box, "Explorador");
-        box.getChildren().add(explorerOption);
         for (Layout layout : layouts) {
             if (!layout.tunables().isEmpty()) {
                 title(box, layout.name());
@@ -90,15 +87,7 @@ final class GraphSettingsWindow {
                 onViewChange.run();
             });
         }
-        ScrollPane scroll = new ScrollPane(box);
-        scroll.setFitToWidth(true);
-        Scene scene = new Scene(scroll, 360, 640);
-        scene.getStylesheets().addAll(owner.getScene().getStylesheets());
-        Stage stage = new Stage();
-        stage.initOwner(owner);
-        stage.setTitle("Configurações · Grafo");
-        stage.setScene(scene);
-        stage.show();
+        return box;
     }
 
     private static String key(Layout layout, Tunable tunable) {
@@ -111,16 +100,41 @@ final class GraphSettingsWindow {
         box.getChildren().add(label);
     }
 
+    /** The level shown, 0 to 100, of a value between min and max. */
+    static int level(double min, double max, double value) {
+        double share = max == min ? 0 : (value - min) / (max - min);
+        return (int) Math.round(Math.max(0, Math.min(1, share)) * 100);
+    }
+
+    /** The value of a level, 0 to 100, between min and max. */
+    static double value(double min, double max, int level) {
+        return min + (max - min) * Math.max(0, Math.min(100, level)) / 100.0;
+    }
+
     private static void slider(VBox box, String text, double min, double max, DoubleSupplier getter, DoubleConsumer setter) {
-        Label label = new Label();
-        label.getStyleClass().add("label-text");
-        Slider slider = new Slider(min, max, getter.getAsDouble());
-        Runnable write = () -> label.setText(String.format(Locale.ROOT, "%s: %.2f", text, slider.getValue()));
-        write.run();
-        slider.valueProperty().addListener((o, a, value) -> {
-            write.run();
-            setter.accept(value.doubleValue());
+        Label name = new Label(text);
+        name.getStyleClass().add("label-text");
+        Label shown = new Label();
+        shown.getStyleClass().add("readout");
+        Slider slider = new Slider(0, 100, Math.round(level(min, max, getter.getAsDouble()) / 5.0) * 5);
+        slider.setMajorTickUnit(25);
+        slider.setMinorTickCount(4);
+        slider.setBlockIncrement(5);
+        slider.setSnapToTicks(true);
+        HBox.setHgrow(slider, javafx.scene.layout.Priority.ALWAYS);
+        shown.setMinWidth(32);
+        shown.setText(String.valueOf((int) slider.getValue()));
+        int[] last = {(int) slider.getValue()};
+        slider.valueProperty().addListener((o, a, now) -> {
+            int step = (int) (Math.round(now.doubleValue() / 5.0) * 5);
+            shown.setText(String.valueOf(step));
+            if (step != last[0]) {
+                last[0] = step;
+                setter.accept(value(min, max, step));
+            }
         });
-        box.getChildren().addAll(label, slider);
+        HBox row = new HBox(10, slider, shown);
+        row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        box.getChildren().addAll(name, row);
     }
 }

@@ -21,6 +21,33 @@ public final class Track {
     private final List<CardType> types = new ArrayList<>();
     private final List<Selection> selections = new ArrayList<>();
     private final List<Card> cards = new ArrayList<>();
+    private Display display;
+
+    /**
+     * How the graph of this track is shown: its layout, its backdrop and what it draws, by name, so
+     * each track keeps its own (dependency in one, forces in another). Null fields take the defaults
+     * of the settings.
+     */
+    public record Display(String layout, String backdrop, Boolean connections, Boolean links) {
+
+        public static final Display NONE = new Display(null, null, null, null);
+
+        public Display withLayout(String layout) {
+            return new Display(layout, backdrop, connections, links);
+        }
+
+        public Display withBackdrop(String backdrop) {
+            return new Display(layout, backdrop, connections, links);
+        }
+
+        public Display withConnections(Boolean connections) {
+            return new Display(layout, backdrop, connections, links);
+        }
+
+        public Display withLinks(Boolean links) {
+            return new Display(layout, backdrop, connections, links);
+        }
+    }
 
     public Track(String id, String name, String color, String folder) {
         this.id = id;
@@ -82,6 +109,15 @@ public final class Track {
 
     public List<Selection> selections() {
         return selections;
+    }
+
+    /** The track's own display, never null: {@link Display#NONE} when it has none yet. */
+    public Display display() {
+        return display == null ? Display.NONE : display;
+    }
+
+    public void setDisplay(Display display) {
+        this.display = display;
     }
 
     public List<Card> cards() {

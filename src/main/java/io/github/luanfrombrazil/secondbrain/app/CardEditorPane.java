@@ -91,7 +91,7 @@ final class CardEditorPane extends BorderPane {
         }
     }
 
-    /** The shapes the user may give a card or a type (D-82, D-101); deck, flashcard and file belong to the app. */
+    /** The shapes the user may give a card or a type (D-82, D-105); deck, flashcard and file belong to the app. */
     private static final List<Choice> SHAPES = List.of(new Choice("container", "Forma: Módulo"),
             new Choice("topic", "Forma: Assunto"), new Choice("task", "Forma: Atividade"),
             new Choice("note", "Forma: Nota"));
@@ -218,20 +218,32 @@ final class CardEditorPane extends BorderPane {
         track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
         types.add(new Choice(NEW_TYPE, "Novo tipo…"));
         types.add(new Choice(EDIT_TYPES, "Editar tipos…"));
-        chips.getChildren().add(chip(types, card.typeId(), id -> {
+        Node[] typeChip = new Node[1];
+        typeChip[0] = chip(types, card.typeId(), id -> {
             if (EDIT_TYPES.equals(id)) {
                 refresh();
                 host.editTypes();
             } else if (NEW_TYPE.equals(id)) {
-                ask("Novo tipo", "Nome do tipo:").ifPresentOrElse(name -> apply(() -> {
-                    CardType created = editor.createType(name);
-                    editor.setType(card, created.id());
-                }), this::refresh);
+                // The name is typed where the chip was, without a dialog.
+                javafx.application.Platform.runLater(() -> {
+                    int at = chips.getChildren().indexOf(typeChip[0]);
+                    if (at < 0) {
+                        return;
+                    }
+                    TextField name = io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome do tipo",
+                            typed -> apply(() -> {
+                                CardType created = editor.createType(typed);
+                                editor.setType(card, created.id());
+                            }), this::refresh);
+                    name.setPrefColumnCount(12);
+                    chips.getChildren().set(at, name);
+                });
             } else {
                 apply(() -> editor.setType(card, id));
             }
-        }));
-        // The shape is the card's own (D-101): the chip changes this card alone. A card with an
+        });
+        chips.getChildren().add(typeChip[0]);
+        // The shape is the card's own (D-105): the chip changes this card alone. A card with an
         // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.
         CardShape shape = TrackGraphBridge.shape(track, card);
         if (card.innerCards().isEmpty()) {
@@ -471,17 +483,6 @@ final class CardEditorPane extends BorderPane {
     /** The name of the card's plain text, the one field at the end of the editor. */
     static final String TEXT = "Texto";
 
-    private java.util.Optional<String> ask(String title, String question) {
-        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
-        dialog.setTitle(title);
-        dialog.setHeaderText(null);
-        dialog.setContentText(question);
-        if (getScene() != null) {
-            dialog.initOwner(getScene().getWindow());
-            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        }
-        return dialog.showAndWait().map(String::strip).filter(s -> !s.isEmpty());
-    }
 
     private Node footer() {
         // Only the red bin; its name shows under the mouse.

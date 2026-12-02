@@ -203,6 +203,11 @@ public final class GraphView extends Region {
         dirty = true;
     }
 
+    /** The layout the next {@link #show} arranges with, as when a track with its own layout opens; nothing moves now. */
+    public void useLayout(Layout next) {
+        layout = next;
+    }
+
     /** Changing or forcing the layout sends loose cards to the strip (D-58) and recenters the camera. */
     public void reorganize(Layout next) {
         layout = next;

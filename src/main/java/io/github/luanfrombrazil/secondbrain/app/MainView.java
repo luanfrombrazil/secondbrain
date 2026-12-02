@@ -67,7 +67,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** A row of the explorer. */
     private record Entry(Track track, Card card, Card parent) {
         String label() {
-            return card == null ? track.name() : card.title();
+            return card == null ? (track == null ? "" : track.name()) : card.title();
         }
     }
 
@@ -180,6 +180,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String HIDDEN_MODULES = "hiddenModules";
     private static final String BAR_ON_RIGHT = "moduleBarOnRight";
     private static final String PANEL_ON_RIGHT = "sidePanelOnRight";
+    /** What a track without its own display uses, and what a new track starts with (item 19). */
+    private static final String DEFAULT_DISPLAY = "defaultDisplay";
+    private Track.Display defaultDisplay = Track.Display.NONE;
     private static final String CALENDAR_MODE = "calendarMode";
     private final CalendarView calendarView = new CalendarView();
     private final java.util.Set<String> hiddenCalendars = new java.util.HashSet<>();
@@ -223,6 +226,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
+        if (saved.get(DEFAULT_DISPLAY) instanceof Map<?, ?> shown) {
+            defaultDisplay = new Track.Display(shown.get("layout") instanceof String l ? l : null,
+                    shown.get("backdrop") instanceof String b ? b : null,
+                    shown.get("connections") instanceof Boolean c ? c : null,
+                    shown.get("links") instanceof Boolean k ? k : null);
+        }
         if (saved.get(CALENDAR_HIDDEN) instanceof List<?> hidden) {
             hidden.forEach(id -> hiddenCalendars.add(String.valueOf(id)));
         }
@@ -1189,8 +1198,263 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void openSettings() {
-        GraphSettingsWindow.show(getScene().getWindow(), layouts, parameters,
-                this::onLayoutSetting, this::onViewSetting, explorerOption());
+        openSettings(SettingsWindow.GENERAL, null);
+    }
+
+    private SettingsWindow settingsWindow;
+    /** The track whose types, states and preamble the settings show. */
+    private Track settingsTrack;
+
+    /** Configurações in its own window, at that category, for that track when it has one. */
+    void openSettings(String category, Track track) {
+        if (track != null) {
+            settingsTrack = track;
+        }
+        if (settingsWindow == null) {
+            Map<String, java.util.function.Supplier<javafx.scene.Node>> pages = new java.util.LinkedHashMap<>();
+            pages.put(SettingsWindow.GENERAL, this::generalPage);
+            pages.put(SettingsWindow.TYPES, () -> trackPage(this::typesPage));
+            pages.put(SettingsWindow.STATES, () -> trackPage(this::statesPage));
+            pages.put(SettingsWindow.LATEX, () -> trackPage(this::latexPage));
+            pages.put(SettingsWindow.DEFAULT_VIEW, this::defaultViewPage);
+            pages.put(SettingsWindow.GRAPH, () -> GraphSettingsWindow.pane(layouts, parameters,
+                    this::onLayoutSetting, this::onViewSetting));
+            pages.put(SettingsWindow.CALENDAR, this::calendarPage);
+            pages.put(SettingsWindow.MODULES, this::modulesPage);
+            pages.put(SettingsWindow.LIBRARY, this::libraryOption);
+            pages.put(SettingsWindow.APPEARANCE, this::appearancePage);
+            pages.put(SettingsWindow.SHORTCUTS, this::shortcutsPage);
+            settingsWindow = new SettingsWindow(getScene().getWindow(), getScene().getStylesheets(), pages);
+        }
+        settingsWindow.show(category);
+    }
+
+    /** For tests: the settings window, once it was opened. */
+    SettingsWindow settingsWindow() {
+        return settingsWindow;
+    }
+
+    /** The track the settings show: the one chosen there, or the open one, or the first. */
+    private Track settingsTrack() {
+        if (settingsTrack == null || !vault.tracks().contains(settingsTrack)) {
+            settingsTrack = editor != null ? editor.track() : vault.tracks().isEmpty() ? null : vault.tracks().getFirst();
+        }
+        return settingsTrack;
+    }
+
+    /** A page about one track: the track to choose on top, and the page of the chosen one. */
+    private javafx.scene.Node trackPage(java.util.function.Function<Track, javafx.scene.Node> page) {
+        Track track = settingsTrack();
+        if (track == null) {
+            return new VBox();
+        }
+        ComboBox<Track> choice = new ComboBox<>();
+        choice.getItems().setAll(vault.tracks());
+        choice.setConverter(named(Track::name));
+        choice.setValue(track);
+        choice.getStyleClass().add("chip");
+        choice.setOnAction(e -> {
+            if (choice.getValue() != null && choice.getValue() != settingsTrack) {
+                settingsTrack = choice.getValue();
+                settingsWindow.refresh();
+            }
+        });
+        return new VBox(14, choice, page.apply(track));
+    }
+
+    private javafx.scene.Node generalPage() {
+        CheckBox inner = new CheckBox("Cards internos no explorador");
+        inner.setSelected(showInnerCards);
+        inner.setOnAction(e -> {
+            showInnerCards = inner.isSelected();
+            rebuildExplorer();
+            saveSettings();
+        });
+        ComboBox<FileDrop> drop = new ComboBox<>();
+        drop.getItems().addAll(FileDrop.values());
+        drop.setValue(fileDrop);
+        drop.setOnAction(e -> {
+            fileDrop = drop.getValue();
+            saveSettings();
+        });
+        return new VBox(10, inner, labeled("Ao adicionar arquivos", drop));
+    }
+
+    /** Tipos de card: each type of the track, and a new one named where it will be. */
+    private javafx.scene.Node typesPage(Track track) {
+        VBox page = new VBox(14, typesPane(track));
+        Button add = new Button("Novo tipo", io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 14));
+        add.setOnAction(e -> {
+            int at = page.getChildren().indexOf(add);
+            TextField name = io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome do tipo",
+                    typed -> attempt(() -> {
+                        editorFor(track).createType(typed);
+                        afterEdit();
+                    }),
+                    settingsWindow::refresh);
+            name.setMaxWidth(260);
+            page.getChildren().set(at, name);
+        });
+        page.getChildren().add(add);
+        return page;
+    }
+
+    private javafx.scene.Node statesPage(Track track) {
+        VBox page = new VBox(6);
+        Label states = new Label("Estados");
+        states.getStyleClass().add("group-title");
+        page.getChildren().add(states);
+        for (var state : track.states()) {
+            javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(5, javafx.scene.paint.Color.web(state.color()));
+            HBox row = new HBox(8, dot, new Label(state.name()));
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            page.getChildren().add(row);
+        }
+        for (var selection : track.selections()) {
+            Label name = new Label(selection.name());
+            name.getStyleClass().add("group-title");
+            javafx.scene.layout.FlowPane options = new javafx.scene.layout.FlowPane(6, 6);
+            selection.options().forEach(option -> {
+                Label chip = new Label(option.name());
+                chip.getStyleClass().add("shelf-chip");
+                options.getChildren().add(chip);
+            });
+            page.getChildren().addAll(name, options);
+        }
+        return page;
+    }
+
+    /** LaTeX: the track's preamble, what comes before the document in every note (D-78). */
+    private javafx.scene.Node latexPage(Track track) {
+        TextArea text = new TextArea(track.preamble());
+        text.setPrefRowCount(18);
+        Button save = new Button("Salvar");
+        save.setDisable(true);
+        text.textProperty().addListener((o, was, now) -> save.setDisable(now.equals(track.preamble())));
+        save.setOnAction(e -> attempt(() -> {
+            track.setPreamble(text.getText());
+            vault.saveTrack(track);
+            save.setDisable(true);
+        }));
+        return new VBox(8, text, save);
+    }
+
+    /** Visualização padrão: what a track without its own display shows, and a new track starts with. */
+    private javafx.scene.Node defaultViewPage() {
+        ComboBox<Layout> layout = new ComboBox<>();
+        layout.getItems().setAll(layouts);
+        layout.setConverter(named(Layout::name));
+        layout.setValue(layouts.stream().filter(l -> l.name().equals(defaultDisplay.layout())).findFirst()
+                .orElse(layouts.getFirst()));
+        layout.setOnAction(e -> {
+            defaultDisplay = defaultDisplay.withLayout(layout.getValue().name());
+            saveSettings();
+        });
+        ComboBox<Backdrop> backdrop = new ComboBox<>();
+        backdrop.getItems().setAll(Backdrops.ALL);
+        backdrop.setConverter(named(Backdrop::name));
+        backdrop.setValue(Backdrops.ALL.stream().filter(b -> b.name().equals(defaultDisplay.backdrop())).findFirst()
+                .orElse(Backdrops.DEFAULT));
+        backdrop.setOnAction(e -> {
+            defaultDisplay = defaultDisplay.withBackdrop(backdrop.getValue().name());
+            saveSettings();
+        });
+        CheckBox connections = new CheckBox("Conexões");
+        connections.setSelected(defaultDisplay.connections() == null || defaultDisplay.connections());
+        connections.setOnAction(e -> {
+            defaultDisplay = defaultDisplay.withConnections(connections.isSelected());
+            saveSettings();
+        });
+        CheckBox links = new CheckBox("Links");
+        links.setSelected(defaultDisplay.links() == null || defaultDisplay.links());
+        links.setOnAction(e -> {
+            defaultDisplay = defaultDisplay.withLinks(links.isSelected());
+            saveSettings();
+        });
+        return new VBox(10, labeled("Disposição", layout), labeled("Fundo", backdrop), connections, links);
+    }
+
+    private javafx.scene.Node calendarPage() {
+        ComboBox<CalendarView.Mode> mode = new ComboBox<>();
+        mode.getItems().setAll(CalendarView.Mode.values());
+        mode.setConverter(named(m -> m == CalendarView.Mode.WEEK ? "Semana" : "Mês"));
+        mode.setValue(calendarView.mode());
+        mode.setOnAction(e -> {
+            calendarView.setMode(mode.getValue());
+            saveSettings();
+        });
+        VBox shown = new VBox(6);
+        for (Track track : vault.tracks()) {
+            CheckBox box = new CheckBox(track.name());
+            box.setSelected(!hiddenCalendars.contains(track.id()));
+            box.setOnAction(e -> trackShown(track.id(), box.isSelected()));
+            shown.getChildren().add(box);
+        }
+        return new VBox(10, labeled("Visualização", mode), labeled("Trilhas no calendário", shown));
+    }
+
+    private javafx.scene.Node modulesPage() {
+        VBox page = new VBox(6);
+        for (var module : moduleBar.modules()) {
+            if (SETTINGS.equals(module.id())) {
+                continue;
+            }
+            CheckBox box = new CheckBox(module.name());
+            box.setSelected(moduleBar.isShown(module.id()));
+            box.setOnAction(e -> moduleBar.setHidden(module.id(), !box.isSelected()));
+            page.getChildren().add(box);
+        }
+        return page;
+    }
+
+    private javafx.scene.Node appearancePage() {
+        CheckBox bar = new CheckBox("Barra de módulos à direita");
+        bar.setSelected(barOnRight);
+        bar.setOnAction(e -> {
+            barOnRight = bar.isSelected();
+            arrangeSides();
+            saveSettings();
+        });
+        CheckBox panel = new CheckBox("Painel lateral à direita");
+        panel.setSelected(panelOnRight);
+        panel.setOnAction(e -> {
+            panelOnRight = panel.isSelected();
+            arrangeSides();
+            saveSettings();
+        });
+        return new VBox(10, bar, panel);
+    }
+
+    private javafx.scene.Node shortcutsPage() {
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(28);
+        grid.setVgap(8);
+        List<String[]> rows = new ArrayList<>(List.of(
+                new String[]{"Nova nota", "Ctrl N"},
+                new String[]{"Nova trilha", "Ctrl Shift N"},
+                new String[]{"Ir para arquivo", "Ctrl Space"},
+                new String[]{"Buscar no explorador", "Ctrl F"},
+                new String[]{"Desfazer", "Ctrl Z"},
+                new String[]{"Compilar a nota", "Ctrl S"},
+                new String[]{"Abrir o card selecionado", "Enter"},
+                new String[]{"Fechar o editor do card", "Esc"}));
+        for (var module : moduleBar.modules()) {
+            if (module.shortcut() != null) {
+                rows.add(new String[]{module.name(), module.shortcut().getDisplayText().replace("+", " ")});
+            }
+        }
+        for (int i = 0; i < rows.size(); i++) {
+            Label keys = new Label(rows.get(i)[1]);
+            keys.getStyleClass().add("readout");
+            grid.addRow(i, new Label(rows.get(i)[0]), keys);
+        }
+        return grid;
+    }
+
+    private static javafx.scene.Node labeled(String text, javafx.scene.Node control) {
+        Label label = new Label(text);
+        label.getStyleClass().add("label-text");
+        return new VBox(6, label, control);
     }
 
     /** The vault icon: where the vault is, and a way to open its folder. */
@@ -1314,11 +1578,40 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (layout != graphView.currentLayout()) {
             graphView.reorganize(layout);
         }
+        keepDisplay(d -> d.withLayout(layout.name()));
     }
 
     void chooseBackdrop(Backdrop backdrop) {
         currentBackdrop = backdrop;
         graphView.setBackdrop(backdrop);
+        keepDisplay(d -> d.withBackdrop(backdrop.name()));
+    }
+
+    /** Each track keeps its own layout, backdrop and what it draws (item 19). */
+    private void keepDisplay(java.util.function.UnaryOperator<Track.Display> change) {
+        if (editor == null) {
+            return;
+        }
+        Track track = editor.track();
+        track.setDisplay(change.apply(track.display()));
+        attempt(() -> vault.saveTrack(track));
+    }
+
+    /** The track's display, field by field, or the default of the settings, or the app's own. */
+    private void applyDisplay(Track track) {
+        Track.Display own = track.display();
+        String layoutName = own.layout() != null ? own.layout() : defaultDisplay.layout();
+        Layout layout = layouts.stream().filter(l -> l.name().equals(layoutName)).findFirst().orElse(layouts.getFirst());
+        graphView.useLayout(layout);
+        String backdropName = own.backdrop() != null ? own.backdrop() : defaultDisplay.backdrop();
+        currentBackdrop = Backdrops.ALL.stream().filter(b -> b.name().equals(backdropName)).findFirst()
+                .orElse(Backdrops.DEFAULT);
+        graphView.setBackdrop(currentBackdrop);
+        showsConnections = own.connections() != null ? own.connections()
+                : defaultDisplay.connections() == null || defaultDisplay.connections();
+        showsLinks = own.links() != null ? own.links() : defaultDisplay.links() == null || defaultDisplay.links();
+        graphView.setShowConnections(showsConnections);
+        graphView.setShowLinks(showsLinks);
     }
 
     /** A square button with one of the screens' icons and a tooltip. */
@@ -1433,16 +1726,28 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
-    /** How near the corner the mouse must come for the eye to show, in pixels. */
-    private static final double EYE_REACH = 160;
+    /** From this far from the eye, in pixels, it starts to show; nearer than EYE_FULL it is whole. */
+    static final double EYE_REACH = 320;
+    static final double EYE_FULL = 70;
+
+    /** The eye's opacity for the mouse at that distance: the nearer, the clearer (item 17). */
+    static double eyeOpacity(double distance) {
+        if (distance <= EYE_FULL) {
+            return 1;
+        }
+        if (distance >= EYE_REACH) {
+            return 0;
+        }
+        return 1 - (distance - EYE_FULL) / (EYE_REACH - EYE_FULL);
+    }
     private final Button eye = new Button();
     private final javafx.animation.FadeTransition eyeFade = new javafx.animation.FadeTransition(javafx.util.Duration.millis(180), eye);
     private final javafx.animation.PauseTransition eyeLinger = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1.2));
 
     /**
      * The eye floats in a corner of the infinite space, with the display, the layout and the
-     * backdrop. It shows when the mouse comes near its corner, fades out while cards are being
-     * handled, and fades away again a moment after the mouse leaves.
+     * backdrop. It shows as the mouse comes near its corner, clearer the nearer it is, fades out
+     * while cards are being handled, and fades away a moment after the mouse leaves the space.
      */
     private void floatingEye() {
         eye.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("eye", 18));
@@ -1460,12 +1765,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         graphArea.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_MOVED, e -> {
             double dx = graphArea.getWidth() - 18 - 20 - e.getX();
             double dy = graphArea.getHeight() - 18 - 20 - e.getY();
-            if (Math.hypot(dx, dy) <= EYE_REACH) {
-                eyeLinger.stop();
-                fadeEye(true);
-            } else if (eye.getOpacity() > 0 && eyeLinger.getStatus() != javafx.animation.Animation.Status.RUNNING) {
-                eyeLinger.playFromStart();
-            }
+            // The opacity follows the distance at once; past the reach it is simply gone.
+            double opacity = eyeOpacity(Math.hypot(dx, dy));
+            eyeLinger.stop();
+            eyeFade.stop();
+            eye.setOpacity(opacity);
+            eye.setMouseTransparent(opacity < 0.3);
         });
         // Handling cards (dragging them, connecting, moving the space) hides it at once.
         graphArea.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, e -> {
@@ -1495,12 +1800,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         connections.setOnAction(a -> {
             showsConnections = connections.isSelected();
             graphView.setShowConnections(showsConnections);
+            keepDisplay(d -> d.withConnections(showsConnections));
         });
         javafx.scene.control.CheckMenuItem links = new javafx.scene.control.CheckMenuItem("Links");
         links.setSelected(showsLinks);
         links.setOnAction(a -> {
             showsLinks = links.isSelected();
             graphView.setShowLinks(showsLinks);
+            keepDisplay(d -> d.withLinks(showsLinks));
         });
         items.add(connections);
         items.add(links);
@@ -1616,17 +1923,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
+    /** Tipos da trilha: Configurações › Tipos de card, at that track. */
     private void editTypes(Track track) {
-        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(typesPane(track));
-        scroll.setFitToWidth(true);
-        scroll.setPadding(new Insets(16));
-        Stage stage = new Stage();
-        Scene scene = new Scene(scroll, 520, 460);
-        scene.getStylesheets().addAll(getScene().getStylesheets());
-        stage.initOwner(getScene().getWindow());
-        stage.setTitle("Tipos · " + track.name());
-        stage.setScene(scene);
-        stage.show();
+        openSettings(SettingsWindow.TYPES, track);
     }
 
     /** The shapes a type can give its new cards, in the order of the card editor's chip. */
@@ -1637,7 +1936,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /**
      * The types of a track: for each, the shape and the initial properties its new cards start
-     * with (D-100, D-101), and the bin that deletes it. Its cards keep what they have.
+     * with (D-100, D-105), and the bin that deletes it. Its cards keep what they have.
      */
     javafx.scene.Node typesPane(Track track) {
         VBox list = new VBox(14);
@@ -1681,18 +1980,104 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     chips.getChildren().add(remove);
                 }
                 Button add = iconButton("plus", "Adicionar");
-                add.setOnAction(e -> showMenu(add, typeEntryChoices(track, entries, chosen -> attempt(() -> {
+                java.util.function.Consumer<String> choose = chosen -> attempt(() -> {
                     List<String> more = new ArrayList<>(entries);
                     more.add(chosen);
                     editorFor(track).setTypeProperties(type.id(), more);
                     fill[0].run();
-                }))));
+                });
+                // A named date is named where the + was, without a dialog.
+                Runnable namedDate = () -> {
+                    int at = chips.getChildren().indexOf(add);
+                    if (at >= 0) {
+                        TextField dateName = io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome da data",
+                                typed -> choose.accept(TypeTemplate.DATE + typed), fill[0]);
+                        dateName.setPrefColumnCount(10);
+                        chips.getChildren().set(at, dateName);
+                    }
+                };
+                add.setOnAction(e -> showMenu(add, typeEntryChoices(track, entries, choose, namedDate)));
                 chips.getChildren().add(add);
                 list.getChildren().add(new VBox(6, head, chips));
             }
         };
         fill[0].run();
         return list;
+    }
+
+    /** A card that takes its inner graph with it asks first; the others go at once. */
+    private boolean confirmInnerGraphs(List<Card> cards) {
+        List<Card> holding = cards.stream().filter(c -> !c.innerCards().isEmpty()).toList();
+        if (holding.isEmpty()) {
+            return true;
+        }
+        String question = holding.size() == 1
+                ? "Excluir “" + holding.getFirst().title() + "” e o grafo interno?"
+                : "Excluir " + holding.size() + " cards e os grafos internos?";
+        return confirm(question, "Excluir");
+    }
+
+    /**
+     * Apagar trilha, as deleting a repository on GitHub: the button frees itself only when the
+     * track's name is typed.
+     */
+    private boolean confirmByName(Track track) {
+        ButtonType ok = new ButtonType("Apagar", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        javafx.scene.control.Dialog<ButtonType> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Apagar trilha");
+        dialog.setHeaderText("Apagar a trilha “" + track.name() + "”?");
+        dialog.getDialogPane().getButtonTypes().setAll(ok, ButtonType.CANCEL);
+        TextField typed = new TextField();
+        typed.setPromptText(track.name());
+        dialog.getDialogPane().setContent(typed);
+        javafx.scene.Node button = dialog.getDialogPane().lookupButton(ok);
+        button.getStyleClass().add("danger-button");
+        button.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> !typed.getText().strip().equals(track.name().strip()), typed.textProperty()));
+        if (getScene() != null) {
+            dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        javafx.application.Platform.runLater(typed::requestFocus);
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == ok;
+    }
+
+    /** Clique direito › Apagar: the track's folder goes to the system trash, and its records go. */
+    void deleteTrack(Track track) {
+        if (!confirmByName(track)) {
+            return;
+        }
+        attempt(() -> {
+            for (Doc doc : List.copyOf(docs)) {
+                if (doc.note() && locate(doc.card().id()).map(found -> found.track() == track).orElse(false)) {
+                    closeDoc(doc);
+                }
+            }
+            boolean showing = editor != null && editor.track() == track;
+            if (showing) {
+                closeNoteEditor();
+                closeCardEditor();
+            }
+            editors.remove(track);
+            kanbanChoices.remove(track.id());
+            vault.deleteTrack(track);
+            if (showing) {
+                editor = null;
+                if (!vault.tracks().isEmpty()) {
+                    openTrack(vault.tracks().getFirst());
+                } else {
+                    graphView.show(new io.github.luanfrombrazil.secondbrain.graph.Graph(List.of(), List.of(), List.of()),
+                            Map.of(), List.of());
+                    openView = null;
+                    if (activeDoc == null) {
+                        showCenter(viewArea());
+                    }
+                }
+            }
+            rebuildExplorer();
+            saveSettings();
+            status.setText("Trilha apagada. A pasta foi para a lixeira.");
+        });
     }
 
     /** A simple yes or no before deleting something that cannot come back with Ctrl Z. */
@@ -1709,7 +2094,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** What the + of a type offers: what the type does not have yet, and named dates and texts. */
     private List<javafx.scene.control.MenuItem> typeEntryChoices(Track track, List<String> entries,
-                                                                java.util.function.Consumer<String> choose) {
+                                                                java.util.function.Consumer<String> choose,
+                                                                Runnable namedDate) {
         List<javafx.scene.control.MenuItem> items = new ArrayList<>();
         for (String fixed : List.of(TypeTemplate.STATE, TypeTemplate.TASKS, TypeTemplate.PROGRESS)) {
             if (!entries.contains(fixed)) {
@@ -1718,8 +2104,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 items.add(item);
             }
         }
-        javafx.scene.control.MenuItem date = new javafx.scene.control.MenuItem("Data…");
-        date.setOnAction(e -> askName("Data", "Nome da data:").ifPresent(n -> choose.accept(TypeTemplate.DATE + n)));
+        javafx.scene.control.MenuItem date = new javafx.scene.control.MenuItem("Data");
+        date.setOnAction(e -> namedDate.run());
         items.add(date);
         if (!track.selections().isEmpty()) {
             javafx.scene.control.Menu selection = new javafx.scene.control.Menu("Seleção");
@@ -1736,42 +2122,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return items;
     }
 
-    private java.util.Optional<String> askName(String title, String prompt) {
-        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
-        dialog.setTitle(title);
-        dialog.setHeaderText(null);
-        dialog.setContentText(prompt);
-        dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        return dialog.showAndWait().map(String::strip).filter(s -> !s.isEmpty());
-    }
-
     private void editPreamble() {
         if (editor != null) {
             editPreamble(editor.track());
         }
     }
 
-    /** Parâmetros › Preâmbulo, from the right click on a track in the explorer. */
+    /** Parâmetros › Preâmbulo, from the right click on a track in the explorer: Configurações › LaTeX. */
     private void editPreamble(Track track) {
-        TextArea text = new TextArea(track.preamble());
-        Button save = new Button("Salvar");
-        Stage stage = new Stage();
-        save.setOnAction(e -> attempt(() -> {
-            track.setPreamble(text.getText());
-            vault.saveTrack(track);
-            stage.close();
-        }));
-        VBox box = new VBox(8, text, save);
-        box.setPadding(new Insets(10));
-        VBox.setVgrow(text, Priority.ALWAYS);
-        Scene scene = new Scene(box, 620, 420);
-        scene.getStylesheets().addAll(getScene().getStylesheets());
-        stage.initOwner(getScene().getWindow());
-        stage.setTitle("Preâmbulo · " + track.name());
-        stage.setScene(scene);
-        stage.show();
+        openSettings(SettingsWindow.LATEX, track);
     }
-
     private javafx.scene.Node explorerPanel() {
         explorer.setShowRoot(false);
         explorer.setCellFactory(tree -> {
@@ -1784,6 +2144,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                         setGraphic(null);
                         return;
                     }
+                    if (entry.track() == null) {
+                        // The row of a track being named, where it will be.
+                        setGraphic(trackNameField);
+                        if (trackNameField != null) {
+                            javafx.application.Platform.runLater(trackNameField::requestFocus);
+                        }
+                        return;
+                    }
                     // The row fits the panel, so a long name shortens instead of pushing the + away.
                     HBox row = (HBox) explorerRow(entry);
                     int depth = explorer.getTreeItemLevel(getTreeItem());
@@ -1794,10 +2162,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             };
             dragBetweenTracks(cell);
-            // Right click on a track: Parâmetros › Preâmbulo. The types are edited from the card.
+            // Right click on a track: Parâmetros › Preâmbulo and Tipos, and Apagar.
             cell.setOnContextMenuRequested(e -> {
                 Entry entry = cell.getItem();
-                if (entry == null ) {
+                if (entry == null || entry.track() == null) {
                     return;
                 }
                 if (entry.card() != null) {
@@ -1807,9 +2175,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
                 javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo");
                 preamble.setOnAction(a -> editPreamble(entry.track()));
+                javafx.scene.control.MenuItem types = new javafx.scene.control.MenuItem("Tipos");
+                types.setOnAction(a -> openSettings(SettingsWindow.TYPES, entry.track()));
                 javafx.scene.control.Menu parameters = new javafx.scene.control.Menu("Parâmetros");
-                parameters.getItems().setAll(preamble);
-                new javafx.scene.control.ContextMenu(parameters).show(cell, e.getScreenX(), e.getScreenY());
+                parameters.getItems().setAll(preamble, types);
+                javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Apagar");
+                delete.setOnAction(a -> deleteTrack(entry.track()));
+                new javafx.scene.control.ContextMenu(parameters, new javafx.scene.control.SeparatorMenuItem(), delete)
+                        .show(cell, e.getScreenX(), e.getScreenY());
                 e.consume();
             });
             return cell;
@@ -2102,25 +2475,41 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return count;
     }
 
+    /** The name of a new track, typed in the explorer where the track will be; null when none is. */
+    private javafx.scene.control.TextField trackNameField;
+
+    /** Nova trilha: a field at the end of the explorer, as "New folder" in VS Code. */
     private void createTrack() {
-        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
-        dialog.setTitle("Nova trilha");
-        dialog.setHeaderText(null);
-        dialog.setContentText("Nome da trilha:");
-        if (getScene() != null) {
-            dialog.initOwner(getScene().getWindow());
-            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        sidePanel.getChildren().setAll(expandedExplorer);
+        setExplorerCollapsed(false);
+        if (trackNameField != null) {
+            trackNameField.requestFocus();
+            return;
         }
-        dialog.showAndWait().map(String::strip).filter(name -> !name.isEmpty()).ifPresent(name -> attempt(() -> {
-            Track track = vault.createTrack(name);
-            rebuildExplorer();
-            openTrack(track);
-        }));
+        trackNameField = io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome da trilha",
+                name -> attempt(() -> {
+                    trackNameField = null;
+                    Track track = vault.createTrack(name);
+                    // A new track starts with the display chosen in the settings.
+                    track.setDisplay(defaultDisplay);
+                    vault.saveTrack(track);
+                    rebuildExplorer();
+                    openTrack(track);
+                }),
+                () -> {
+                    if (trackNameField != null) {
+                        trackNameField = null;
+                        rebuildExplorer();
+                    }
+                });
+        rebuildExplorer();
+        explorer.scrollTo(explorer.getExpandedItemCount() - 1);
     }
 
     private void openTrack(Track track) throws IOException {
         closeNoteEditor();
         closeCardEditor();
+        applyDisplay(track);
         editor = editors.containsKey(track) ? editors.get(track) : new LevelEditor(vault, track);
         editors.put(track, editor);
         editor.open(null);
@@ -2128,6 +2517,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void reveal(Entry entry) {
+        if (entry.track() == null) {
+            return;
+        }
         ensureTrackView();
         attempt(() -> {
             if (editor == null || editor.track() != entry.track()) {
@@ -2190,26 +2582,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
-    private javafx.scene.Node explorerOption() {
-        CheckBox option = new CheckBox("Mostrar no explorador");
-        option.setSelected(showInnerCards);
-        option.setOnAction(e -> {
-            showInnerCards = option.isSelected();
-            rebuildExplorer();
-            saveSettings();
-        });
-        ComboBox<FileDrop> drop = new ComboBox<>();
-        drop.getItems().addAll(FileDrop.values());
-        drop.setValue(fileDrop);
-        drop.setOnAction(e -> {
-            fileDrop = drop.getValue();
-            saveSettings();
-        });
-        Label dropLabel = new Label("Ao adicionar arquivos");
-        dropLabel.getStyleClass().add("label-text");
-        return new VBox(6, option, dropLabel, drop, libraryOption());
-    }
-
     /**
      * A card's inner notes are listed only when the user asks for it in the settings, or while
      * that card's inner graph is open, so a card does not look like a mere folder.
@@ -2229,6 +2601,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             if (search.isEmpty() || !item.getChildren().isEmpty()) {
                 root.getChildren().add(item);
             }
+        }
+        if (trackNameField != null) {
+            root.getChildren().add(new TreeItem<>(new Entry(null, null, null)));
         }
         explorer.setRoot(root);
     }
@@ -2673,15 +3048,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
                 @Override
                 public void delete(Card card) {
+                    if (!confirmInnerGraphs(List.of(card))) {
+                        return;
+                    }
                     attempt(() -> {
-                        if (editor.deleteCard(card.id())) {
-                            closeNoteEditor();
-                            closeCardEditor();
-                            afterEdit();
-                            status.setText("Card excluído. Ctrl Z desfaz.");
-                        } else {
-                            status.setText("Ainda não dá para excluir um card com grafo interno.");
-                        }
+                        editor.deleteCard(card.id());
+                        closeNoteEditor();
+                        closeCardEditor();
+                        afterEdit();
+                        status.setText("Card excluído. Ctrl Z desfaz.");
                     });
                 }
             });
@@ -3048,25 +3423,25 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Deletes every selected card and file; each one can be undone with Ctrl Z. */
     void deleteSelected(List<String> ids) {
+        List<Card> cards = ids.stream().map(this::cardIn).filter(java.util.Objects::nonNull).toList();
+        if (!confirmInnerGraphs(cards)) {
+            return;
+        }
         attempt(() -> {
-            int kept = 0;
             for (String id : ids) {
                 if (cardIn(id) == null && !vault.elements().containsKey(id)) {
                     continue;
                 }
                 if (vault.elements().containsKey(id)) {
                     editor.forgetFile(id);
-                } else if (!editor.deleteCard(id)) {
-                    kept++;
+                } else {
+                    editor.deleteCard(id);
                 }
             }
             closeCardEditorIfGone();
             afterEdit();
             graphView.setSelection(List.of());
-            if (kept > 0) {
-                status.setText(kept == 1 ? "Um card com grafo interno não foi excluído."
-                        : kept + " cards com grafo interno não foram excluídos.");
-            } else if (ids.size() > 1) {
+            if (ids.size() > 1) {
                 status.setText(ids.size() + " itens excluídos. Ctrl Z desfaz um por vez.");
             }
         });
@@ -3139,6 +3514,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(HIDDEN_MODULES, new ArrayList<>(moduleBar.hidden()));
             settings.put(BAR_ON_RIGHT, barOnRight);
             settings.put(PANEL_ON_RIGHT, panelOnRight);
+            Map<String, Object> shown = new HashMap<>();
+            if (defaultDisplay.layout() != null) {
+                shown.put("layout", defaultDisplay.layout());
+            }
+            if (defaultDisplay.backdrop() != null) {
+                shown.put("backdrop", defaultDisplay.backdrop());
+            }
+            if (defaultDisplay.connections() != null) {
+                shown.put("connections", defaultDisplay.connections());
+            }
+            if (defaultDisplay.links() != null) {
+                shown.put("links", defaultDisplay.links());
+            }
+            settings.put(DEFAULT_DISPLAY, shown);
             settings.put(READER_SETTINGS, readerSettings.toData());
             if (externalLibrary != null) {
                 settings.put(Vault.EXTERNAL_LIBRARY, externalLibrary.toString());

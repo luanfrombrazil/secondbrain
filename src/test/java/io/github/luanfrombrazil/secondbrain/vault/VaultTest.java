@@ -146,4 +146,46 @@ class VaultTest {
             assertEquals(0, vault.moveFilesToLibrary());
         }
     }
+
+    @Test
+    void eachTrackKeepsItsOwnDisplay() throws IOException {
+        try (Vault vault = Vault.open(root)) {
+            Track computing = vault.createTrack("Computação");
+            vault.createTrack("Francês");
+            computing.setDisplay(Track.Display.NONE.withLayout("Dependência").withLinks(false));
+            vault.saveTrack(computing);
+        }
+        try (Vault vault = Vault.open(root)) {
+            Track computing = vault.tracks().stream().filter(t -> t.name().equals("Computação")).findFirst().orElseThrow();
+            Track french = vault.tracks().stream().filter(t -> t.name().equals("Francês")).findFirst().orElseThrow();
+            assertEquals(new Track.Display("Dependência", null, null, false), computing.display());
+            assertEquals(Track.Display.NONE, french.display());
+        }
+    }
+
+    @Test
+    void aDeletedTrackLeavesNoRecordBehind() throws IOException {
+        try (Vault vault = Vault.open(root)) {
+            Track gone = vault.createTrack("Rascunhos");
+            Track kept = vault.createTrack("Cálculo");
+            Card outer = vault.createCard(gone, null, "Fora");
+            vault.createCard(gone, outer, "Dentro");
+            vault.createCard(kept, null, "Limites");
+            // The folder itself would go to the system trash; here it is removed first.
+            try (var files = Files.walk(root.resolve(gone.folder()))) {
+                for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.delete(file);
+                }
+            }
+            vault.deleteTrack(gone);
+            assertEquals(1, vault.tracks().size());
+        }
+        try (Vault vault = Vault.open(root)) {
+            assertEquals(1, vault.tracks().size());
+            assertEquals("Cálculo", vault.tracks().getFirst().name());
+            try (var cards = Files.list(root.resolve(".secondbrain").resolve("cards"))) {
+                assertEquals(1, cards.count());
+            }
+        }
+    }
 }

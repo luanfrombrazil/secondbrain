@@ -99,7 +99,7 @@ public final class Card {
     }
 
     /**
-     * How the card is drawn (D-101): its own, given by its type when the type is chosen and
+     * How the card is drawn (D-105): its own, given by its type when the type is chosen and
      * changed on this card alone; null for a card that never had one, drawn as a topic.
      */
     public CardShape shape() {

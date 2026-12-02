@@ -283,29 +283,47 @@ public final class LevelEditor {
                 snapshot(), null));
     }
 
-    /** @return false for a card that has an inner graph, which cannot be deleted yet */
+    /**
+     * Deletes the card and, with it, its whole inner graph; every note goes to the system trash
+     * (D-34). One Ctrl Z brings them all back, in their places.
+     *
+     * @return true; kept for the callers that once had to handle a card that could not go
+     */
     public boolean deleteCard(String id) throws IOException {
         Card owner = parent;
         List<Card> level = level();
         Card card = find(level, id);
-        if (!card.innerCards().isEmpty()) {
-            return false;
-        }
         List<Card> dependents = level.stream().filter(c -> c.dependencies().contains(id)).toList();
-        byte[][] note = new byte[1][];
+        List<Card[]> removed = new ArrayList<>();
+        List<byte[]> notes = new ArrayList<>();
         perform(new Edit(
                 () -> {
-                    note[0] = vault.deleteCard(track, owner, card);
+                    removed.clear();
+                    notes.clear();
+                    removeDeep(owner, card, removed, notes);
                     dependents.forEach(c -> c.dependencies().remove(id));
                     vault.saveCards(track, dependents);
                 },
                 () -> {
-                    vault.restoreCard(track, owner, card, note[0]);
+                    // The card comes back first, then what was inside it, in the order it had.
+                    for (int i = removed.size() - 1; i >= 0; i--) {
+                        vault.restoreCard(track, removed.get(i)[0], removed.get(i)[1], notes.get(i));
+                    }
                     dependents.forEach(c -> c.dependencies().add(id));
                     vault.saveCards(track, dependents);
                 },
                 snapshot(), null));
         return true;
+    }
+
+    /** The inner cards first, the last one first, so that undoing in reverse keeps their order. */
+    private void removeDeep(Card owner, Card card, List<Card[]> removed, List<byte[]> notes) throws IOException {
+        List<Card> inner = card.innerCards();
+        for (int i = inner.size() - 1; i >= 0; i--) {
+            removeDeep(card, inner.get(i), removed, notes);
+        }
+        notes.add(vault.deleteCard(track, owner, card));
+        removed.add(new Card[]{owner, card});
     }
 
     /**
@@ -444,7 +462,7 @@ public final class LevelEditor {
     }
 
     /**
-     * The type is a starting point (D-100, D-101): the card takes its shape and the initial
+     * The type is a starting point (D-100, D-105): the card takes its shape and the initial
      * properties it lacks, and nothing stays linked to the type afterwards.
      */
     private void applyType(Card c, CardType type, String typeId) {
@@ -457,7 +475,7 @@ public final class LevelEditor {
         }
     }
 
-    /** The shape of this card alone (D-101); its type and the other cards of the type stay as they are. */
+    /** The shape of this card alone (D-105); its type and the other cards of the type stay as they are. */
     public void setShape(Card card, CardShape shape) throws IOException {
         editCard(card, c -> c.setShape(shape), false);
     }
@@ -491,7 +509,7 @@ public final class LevelEditor {
         vault.saveTrack(track);
     }
 
-    /** The shape a new card of the type starts with; the cards that already have the type keep theirs (D-101). */
+    /** The shape a new card of the type starts with; the cards that already have the type keep theirs (D-105). */
     public void setTypeShape(String typeId, CardShape shape) throws IOException {
         List<CardType> types = track.types();
         for (int i = 0; i < types.size(); i++) {

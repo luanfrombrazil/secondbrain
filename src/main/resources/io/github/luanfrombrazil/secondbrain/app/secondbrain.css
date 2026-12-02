@@ -1721,3 +1721,52 @@
 .reader:light .presenter-note {
     -fx-text-fill: #3a3a3a;
 }
+
+/* Configurações: the categories on the left, the chosen one on the right. */
+.settings-window {
+    -fx-background-color: -sb-app;
+}
+
+.settings-categories {
+    -fx-background-color: -sb-panel;
+    -fx-background-insets: 0;
+    -fx-padding: 8 6 8 6;
+    -fx-border-color: transparent -sb-border transparent transparent;
+}
+
+.settings-categories .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text-2;
+    -fx-padding: 7 12 7 12;
+    -fx-background-radius: 6;
+}
+
+.settings-categories .list-cell:filled:hover {
+    -fx-background-color: -sb-hover;
+    -fx-text-fill: -sb-text;
+}
+
+.settings-categories .list-cell:filled:selected {
+    -fx-background-color: -sb-selected;
+    -fx-text-fill: -sb-text;
+}
+
+.settings-content,
+.settings-content > .viewport {
+    -fx-background-color: -sb-app;
+    -fx-background-insets: 0;
+}
+
+.settings-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 18px;
+    -fx-text-fill: -sb-text;
+}
+
+.inline-name {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-padding: 3 6 3 6;
+}

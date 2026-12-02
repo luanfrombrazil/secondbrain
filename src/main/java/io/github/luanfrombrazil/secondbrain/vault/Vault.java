@@ -141,6 +141,23 @@ public final class Vault implements AutoCloseable {
         data.put("states", track.states().stream().map(Vault::optionData).toList());
         data.put("types", track.types().stream().map(Vault::typeData).toList());
         data.put("selections", track.selections().stream().map(Vault::selectionData).toList());
+        Track.Display display = track.display();
+        if (!display.equals(Track.Display.NONE)) {
+            Map<String, Object> shown = new LinkedHashMap<>();
+            if (display.layout() != null) {
+                shown.put("layout", display.layout());
+            }
+            if (display.backdrop() != null) {
+                shown.put("backdrop", display.backdrop());
+            }
+            if (display.connections() != null) {
+                shown.put("connections", display.connections());
+            }
+            if (display.links() != null) {
+                shown.put("links", display.links());
+            }
+            data.put("display", shown);
+        }
         YamlFiles.write(trackFile(track.id()), data);
     }
 
@@ -204,6 +221,40 @@ public final class Vault implements AutoCloseable {
         level(track, parent).remove(card);
         Files.deleteIfExists(cardFile(card.id()));
         return content;
+    }
+
+    /**
+     * Takes a whole track out of the vault: its folder, with the notes of all its cards, goes to
+     * the system trash (as a card's note does, D-34), and its records and its cards' records go.
+     * The files of the Biblioteca stay; only their places in the track are forgotten.
+     */
+    public void deleteTrack(Track track) throws IOException {
+        Path folder = root.resolve(track.folder());
+        if (Files.exists(folder)) {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.MOVE_TO_TRASH)
+                    || !Desktop.getDesktop().moveToTrash(folder.toFile())) {
+                throw new IOException("Could not move to the trash: " + folder);
+            }
+        }
+        List<Card> all = new ArrayList<>();
+        collect(track.cards(), all);
+        for (Card card : all) {
+            Files.deleteIfExists(cardFile(card.id()));
+        }
+        for (FileElement element : List.copyOf(elements.values())) {
+            if (track.id().equals(element.trackId())) {
+                forgetFile(element);
+            }
+        }
+        Files.deleteIfExists(trackFile(track.id()));
+        tracks.remove(track);
+    }
+
+    private static void collect(List<Card> cards, List<Card> into) {
+        for (Card card : cards) {
+            into.add(card);
+            collect(card.innerCards(), into);
+        }
     }
 
     private static String noteTemplate(Track track, String title) {
@@ -738,7 +789,7 @@ public final class Vault implements AutoCloseable {
                 track.cards().add(cards.get(id));
             }
         });
-        // D-101: the shape was the type's and is now the card's. A card from before gets the shape
+        // D-105: the shape was the type's and is now the card's. A card from before gets the shape
         // its type has today, written to its file once.
         for (var entry : cardData.entrySet()) {
             Card card = cards.get(entry.getKey());
@@ -768,6 +819,12 @@ public final class Vault implements AutoCloseable {
                 (String) data.get("color"), (String) data.get("folder"));
         if (data.get("preamble") instanceof String preamble) {
             track.setPreamble(preamble);
+        }
+        if (data.get("display") instanceof Map<?, ?> shown) {
+            track.setDisplay(new Track.Display(shown.get("layout") instanceof String layout ? layout : null,
+                    shown.get("backdrop") instanceof String backdrop ? backdrop : null,
+                    shown.get("connections") instanceof Boolean connections ? connections : null,
+                    shown.get("links") instanceof Boolean links ? links : null));
         }
         for (Map<String, Object> state : (List<Map<String, Object>>) data.getOrDefault("states", List.of())) {
             track.states().add(new StateOption((String) state.get("id"), (String) state.get("name"),

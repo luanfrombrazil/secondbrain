@@ -460,4 +460,32 @@ class LevelEditorTest {
     private static Card byTitle(Track track, String title) {
         return track.cards().stream().filter(c -> c.title().equals(title)).findFirst().orElseThrow();
     }
+
+    @Test
+    void aCardGoesWithItsWholeInnerGraphAndComesBackInOrder() throws IOException {
+        Card module = editor.createCard("Cálculo", null);
+        Card first = editor.createInnerCard(module, "Limites");
+        Card second = editor.createInnerCard(module, "Derivadas");
+        editor.createInnerCard(first, "Epsilon");
+        assertTrue(editor.deleteCard(module.id()));
+        assertTrue(editor.track().cards().isEmpty());
+        editor.undo();
+        assertEquals(java.util.List.of(module), editor.track().cards());
+        assertEquals(java.util.List.of(first, second), module.innerCards());
+        assertEquals("Epsilon", first.innerCards().getFirst().title());
+        vault.close();
+        vault = Vault.open(root);
+        Card reloaded = vault.tracks().getFirst().cards().getFirst();
+        assertEquals(2, reloaded.innerCards().size());
+    }
+
+    @Test
+    void graphSettingsShowLevelsFromZeroToAHundred() {
+        assertEquals(0, GraphSettingsWindow.level(0.5, 8, 0.5));
+        assertEquals(100, GraphSettingsWindow.level(0.5, 8, 8));
+        assertEquals(50, GraphSettingsWindow.level(0.05, 1.5, GraphSettingsWindow.value(0.05, 1.5, 50)));
+        assertEquals(1, MainView.eyeOpacity(10));
+        assertEquals(0, MainView.eyeOpacity(MainView.EYE_REACH + 1));
+        assertTrue(MainView.eyeOpacity(150) > MainView.eyeOpacity(250));
+    }
 }
