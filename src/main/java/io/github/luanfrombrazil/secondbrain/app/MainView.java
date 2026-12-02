@@ -446,6 +446,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Puts a view or a document in the center and brings the bar on top in line with it. */
     private void showCenter(javafx.scene.Node node) {
+        // What was picked on the start page takes the place of its tab, as in a browser.
+        if (replacingHome != null && node != homeView) {
+            int place = docs.indexOf(replacingHome);
+            docs.remove(replacingHome);
+            if (place >= 0 && activeDoc != null && docs.remove(activeDoc)) {
+                docs.add(Math.min(place, docs.size()), activeDoc);
+            }
+            replacingHome = null;
+        }
         if (node == homeView) {
             refreshHome();
         }
@@ -495,8 +504,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 : new io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab(doc.key(), doc.card().title(), "document");
     }
 
+    /** The start page whose tab goes away once one of its options opens something. */
+    private Doc replacingHome;
+
+    /** Runs an option of the start page: what it opens replaces the tab "Nova aba". */
+    private void fromHome(Runnable action) {
+        replacingHome = activeDoc != null && activeDoc.home() ? activeDoc : null;
+        action.run();
+    }
+
     /** The + of the tabs: the start page in a tab; there is never more than one of those. */
     private void openHome() {
+        replacingHome = null;
         Doc home = docs.stream().filter(Doc::home).findFirst().orElseGet(() -> {
             Doc doc = new Doc(Doc.HOME, null, null);
             docs.add(doc);
@@ -1015,32 +1034,32 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return new io.github.luanfrombrazil.secondbrain.home.HomeView.Actions() {
             @Override
             public void newNote() {
-                MainView.this.newNote();
+                fromHome(MainView.this::newNote);
             }
 
             @Override
             public void newTrack() {
-                createTrack();
+                fromHome(MainView.this::createTrack);
             }
 
             @Override
             public void goToFile() {
-                goToFileSearch();
+                fromHome(MainView.this::goToFileSearch);
             }
 
             @Override
             public void commands() {
-                showCommands(homeView);
+                fromHome(() -> showCommands(homeView));
             }
 
             @Override
             public void openCard(String id) {
-                openCardNote(id);
+                fromHome(() -> openCardNote(id));
             }
 
             @Override
             public void openBook(String id) {
-                MainView.this.openBook(id);
+                fromHome(() -> MainView.this.openBook(id));
             }
         };
     }
@@ -1701,7 +1720,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
             };
             dragBetweenTracks(cell);
-            // Right click on a track: Parâmetros › Preâmbulo and Tipos.
+            // Right click on a track: Parâmetros › Preâmbulo. The types are edited from the card.
             cell.setOnContextMenuRequested(e -> {
                 Entry entry = cell.getItem();
                 if (entry == null ) {
@@ -1714,10 +1733,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
                 javafx.scene.control.MenuItem preamble = new javafx.scene.control.MenuItem("Preâmbulo");
                 preamble.setOnAction(a -> editPreamble(entry.track()));
-                javafx.scene.control.MenuItem types = new javafx.scene.control.MenuItem("Tipos");
-                types.setOnAction(a -> editTypes(entry.track()));
                 javafx.scene.control.Menu parameters = new javafx.scene.control.Menu("Parâmetros");
-                parameters.getItems().setAll(preamble, types);
+                parameters.getItems().setAll(preamble);
                 new javafx.scene.control.ContextMenu(parameters).show(cell, e.getScreenX(), e.getScreenY());
                 e.consume();
             });
@@ -2522,6 +2539,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 @Override
                 public void openInnerGraph(Card card) {
                     MainView.this.openInnerGraph(card.id());
+                }
+
+                @Override
+                public void editTypes() {
+                    MainView.this.editTypes();
                 }
 
                 @Override

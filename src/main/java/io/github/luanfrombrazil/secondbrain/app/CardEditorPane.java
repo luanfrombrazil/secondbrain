@@ -66,6 +66,10 @@ final class CardEditorPane extends BorderPane {
 
         void openNote(Card card);
 
+        /** Editar tipos…: the presets of the cards of the track. */
+        default void editTypes() {
+        }
+
         /** Excluir card; the main screen asks nothing, since the deletion can be undone. */
         default void delete(Card card) {
         }
@@ -97,6 +101,7 @@ final class CardEditorPane extends BorderPane {
     private static final String NONE = "—";
     /** The item of the type chip that creates a type. */
     private static final String NEW_TYPE = "secondbrain:new-type";
+    private static final String EDIT_TYPES = "secondbrain.edit-types";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** The repetitions the editor offers; any other RRULE written by hand is kept as it is. */
@@ -212,8 +217,12 @@ final class CardEditorPane extends BorderPane {
         List<Choice> types = new ArrayList<>(List.of(new Choice(null, "Sem tipo")));
         track.types().forEach(type -> types.add(new Choice(type.id(), type.name())));
         types.add(new Choice(NEW_TYPE, "Novo tipo…"));
+        types.add(new Choice(EDIT_TYPES, "Editar tipos…"));
         chips.getChildren().add(chip(types, card.typeId(), id -> {
-            if (NEW_TYPE.equals(id)) {
+            if (EDIT_TYPES.equals(id)) {
+                refresh();
+                host.editTypes();
+            } else if (NEW_TYPE.equals(id)) {
                 ask("Novo tipo", "Nome do tipo:").ifPresentOrElse(name -> apply(() -> {
                     CardType created = editor.createType(name);
                     editor.setType(card, created.id());
