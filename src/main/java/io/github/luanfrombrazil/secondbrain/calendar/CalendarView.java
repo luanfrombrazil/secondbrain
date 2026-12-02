@@ -306,7 +306,7 @@ public final class CalendarView extends BorderPane {
             more.getStyleClass().add("label-text");
             cell.getChildren().add(more);
         }
-        acceptDrops(cell, day, null, false);
+        acceptDrops(cell, day, null, false, true);
         return cell;
     }
 
@@ -336,12 +336,12 @@ public final class CalendarView extends BorderPane {
     private javafx.stage.Popup creator;
 
     /** The small window of a new card: its title, then Enter creates it with the date shown. */
-    private void showCreator(Node owner, LocalDate day, LocalTime hour, double screenX, double screenY) {
+    private void showCreator(Node owner, LocalDate day, LocalTime hour, LocalTime end, double screenX, double screenY) {
         if (creator != null) {
             creator.hide();
         }
         Label when = new Label("Novo card · " + day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-                + (hour == null ? " · dia todo" : " · " + hour));
+                + (hour == null ? " · dia todo" : " · " + hour + (end == null ? "" : " – " + end)));
         when.getStyleClass().add("row-detail");
         javafx.scene.control.TextField title = new javafx.scene.control.TextField();
         title.setPromptText("Título do card");
@@ -358,7 +358,11 @@ public final class CalendarView extends BorderPane {
             String text = title.getText().strip();
             popup.hide();
             if (!text.isEmpty()) {
-                source.createCard(text, day, hour);
+                if (end == null) {
+                    source.createCard(text, day, hour);
+                } else {
+                    source.createCard(text, day, hour, end);
+                }
             }
         });
         title.setOnKeyPressed(e -> {
@@ -381,12 +385,13 @@ public final class CalendarView extends BorderPane {
      *
      * @param hour     the hour the drop sets, or null to keep the time
      * @param clearTime the all-day band: a date dropped there loses its time
+     * @param clickCreates a double click on it creates a card; the hours of the week handle their own clicks
      */
-    private void acceptDrops(Region target, LocalDate day, LocalTime hour, boolean clearTime) {
-        // A double click on an empty spot creates a card on that day, and at that hour in the week.
+    private void acceptDrops(Region target, LocalDate day, LocalTime hour, boolean clearTime, boolean clickCreates) {
+        // A double click on an empty day creates a card on that day; the hours of the week create with a click.
         target.setOnMouseClicked(e -> {
-            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) {
-                showCreator(target, day, hour, e.getScreenX(), e.getScreenY());
+            if (clickCreates && e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2) {
+                showCreator(target, day, hour, null, e.getScreenX(), e.getScreenY());
                 e.consume();
             }
         });
@@ -481,23 +486,24 @@ public final class CalendarView extends BorderPane {
             allDay.setMinHeight(34);
             allDay.getStyleClass().add("calendar-day");
             ofDay.stream().filter(e -> e.time() == null).forEach(e -> allDay.getChildren().add(entry(e, false)));
-            acceptDrops(allDay, day, null, true);
+            acceptDrops(allDay, day, null, true, true);
             head.getChildren().add(equalColumn(new VBox(name, allDay)));
 
-            VBox hours = new VBox();
+            VBox slots = new VBox();
             for (int hour = 0; hour < 24; hour++) {
-                int slotHour = hour;
-                VBox slot = new VBox(2);
-                slot.setPadding(new Insets(2));
+                Region slot = new Region();
                 slot.setMinHeight(HOUR_HEIGHT);
                 slot.setPrefHeight(HOUR_HEIGHT);
                 slot.getStyleClass().add("calendar-hour");
-                ofDay.stream().filter(e -> e.time() != null && e.time().getHour() == slotHour)
-                        .forEach(e -> slot.getChildren().add(entry(e, true)));
-                acceptDrops(slot, day, LocalTime.of(hour, 0), false);
-                hours.getChildren().add(slot);
+                acceptDrops(slot, day, LocalTime.of(hour, 0), false, false);
+                slots.getChildren().add(slot);
             }
-            body.getChildren().add(equalColumn(hours));
+            DayHours blocks = new DayHours();
+            ofDay.stream().filter(e -> e.time() != null).forEach(e -> blocks.add(e, block(e, blocks)));
+            createOnHours(slots, blocks, day);
+            javafx.scene.layout.StackPane dayColumn = new javafx.scene.layout.StackPane(slots, blocks);
+            dayColumn.setAlignment(Pos.TOP_LEFT);
+            body.getChildren().add(equalColumn(dayColumn));
         }
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -508,6 +514,174 @@ public final class CalendarView extends BorderPane {
         scroll.setVvalue(7.0 / 17);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return new VBox(head, scroll);
+    }
+
+    /** Minutes the week snaps to when a card is created or a block's end is dragged. */
+    static final int SNAP = 15;
+    private static final int DAY_MINUTES = 24 * 60;
+
+    /** The minute of the day at that height of the hours, snapped to {@link #SNAP}. */
+    static int minuteAt(double y, double hourHeight) {
+        int minute = (int) Math.round(y / hourHeight * 60 / SNAP) * SNAP;
+        return Math.max(0, Math.min(DAY_MINUTES - SNAP, minute));
+    }
+
+    private static LocalTime time(int minute) {
+        return LocalTime.of(minute / 60, minute % 60);
+    }
+
+    private static int minutes(LocalTime time) {
+        return time.getHour() * 60 + time.getMinute();
+    }
+
+    /**
+     * A click on an empty hour opens a new card at that time; a click and a drag draws the block
+     * of the new card, from where the mouse was pressed to where it is let go, as in Google Calendar.
+     */
+    private void createOnHours(VBox slots, DayHours blocks, LocalDate day) {
+        double[] pressed = {-1};
+        Region ghost = new Region();
+        ghost.getStyleClass().add("calendar-ghost");
+        ghost.setMouseTransparent(true);
+        ghost.setManaged(false);
+        slots.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, e -> {
+            pressed[0] = e.getButton() == MouseButton.PRIMARY ? e.getY() : -1;
+        });
+        slots.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, e -> {
+            if (pressed[0] < 0 || Math.abs(e.getY() - pressed[0]) < 6) {
+                return;
+            }
+            int from = minuteAt(Math.min(pressed[0], e.getY()), HOUR_HEIGHT);
+            int to = Math.max(from + SNAP, minuteAt(Math.max(pressed[0], e.getY()), HOUR_HEIGHT));
+            if (!blocks.getChildren().contains(ghost)) {
+                blocks.getChildren().add(ghost);
+            }
+            ghost.resizeRelocate(2, from / 60.0 * HOUR_HEIGHT, Math.max(10, blocks.getWidth() - 4),
+                    (to - from) / 60.0 * HOUR_HEIGHT);
+            e.consume();
+        });
+        slots.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_RELEASED, e -> {
+            if (pressed[0] < 0) {
+                return;
+            }
+            double start = pressed[0];
+            pressed[0] = -1;
+            if (blocks.getChildren().remove(ghost)) {
+                int from = minuteAt(Math.min(start, e.getY()), HOUR_HEIGHT);
+                int to = Math.max(from + SNAP, minuteAt(Math.max(start, e.getY()), HOUR_HEIGHT));
+                showCreator(slots, day, time(from), to >= DAY_MINUTES ? LocalTime.of(23, 59) : time(to),
+                        e.getScreenX(), e.getScreenY());
+            } else if (e.isStillSincePress()) {
+                // A plain click: the hour under the mouse, to the half hour.
+                int minute = Math.max(0, Math.min(DAY_MINUTES - 30, (int) (e.getY() / HOUR_HEIGHT * 2) * 30));
+                showCreator(slots, day, time(minute), null, e.getScreenX(), e.getScreenY());
+            }
+            e.consume();
+        });
+    }
+
+    /** A date with a time on the week: a block as tall as it lasts, with an edge at the bottom to change its end. */
+    private Region block(CalendarEntry entry, DayHours hours) {
+        Label label = (Label) entry(entry, true);
+        if (entry.end() != null) {
+            label.setText((entry.done() ? "✓ " : "") + entry.time() + " – " + entry.end() + "  " + entry.label());
+        }
+        label.setAlignment(Pos.TOP_LEFT);
+        label.setMaxHeight(Double.MAX_VALUE);
+        label.setWrapText(true);
+        Region edge = new Region();
+        edge.getStyleClass().add("calendar-block-edge");
+        edge.setMinHeight(6);
+        edge.setMaxHeight(6);
+        edge.setMaxWidth(Double.MAX_VALUE);
+        edge.setCursor(javafx.scene.Cursor.S_RESIZE);
+        javafx.scene.layout.StackPane block = new javafx.scene.layout.StackPane(label, edge);
+        javafx.scene.layout.StackPane.setAlignment(edge, Pos.BOTTOM_CENTER);
+        block.getStyleClass().add("calendar-block");
+        int start = minutes(entry.time());
+        edge.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.event.Event::consume);
+        edge.addEventHandler(javafx.scene.input.MouseEvent.DRAG_DETECTED, javafx.event.Event::consume);
+        edge.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_DRAGGED, e -> {
+            double y = hours.sceneToLocal(e.getSceneX(), e.getSceneY()).getY();
+            hours.setEnd(block, Math.max(start + SNAP, minuteAt(y, HOUR_HEIGHT)));
+            e.consume();
+        });
+        edge.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_RELEASED, e -> {
+            int end = hours.end(block);
+            source.setDateEnd(entry.cardId(), entry.dateUid(), end >= DAY_MINUTES ? LocalTime.of(23, 59) : time(end));
+            e.consume();
+        });
+        return block;
+    }
+
+    /**
+     * The blocks of one day of the week, placed by their times: dates at the same time share the
+     * width side by side.
+     */
+    private static final class DayHours extends Pane {
+
+        private final Map<Node, int[]> spans = new java.util.LinkedHashMap<>();
+
+        DayHours() {
+            setPickOnBounds(false);
+            setMinHeight(24 * HOUR_HEIGHT);
+            setPrefHeight(24 * HOUR_HEIGHT);
+        }
+
+        void add(CalendarEntry entry, Region block) {
+            int start = minutes(entry.time());
+            int end = entry.end() == null ? start + 60 : Math.max(start + SNAP, minutes(entry.end()));
+            spans.put(block, new int[]{start, Math.min(DAY_MINUTES, end)});
+            getChildren().add(block);
+        }
+
+        int end(Node block) {
+            return spans.get(block)[1];
+        }
+
+        void setEnd(Node block, int end) {
+            spans.get(block)[1] = Math.min(DAY_MINUTES, end);
+            requestLayout();
+        }
+
+        @Override
+        protected void layoutChildren() {
+            List<Map.Entry<Node, int[]>> sorted = spans.entrySet().stream()
+                    .sorted(Comparator.comparingInt(e -> e.getValue()[0])).toList();
+            // Lanes inside each group of blocks that overlap; the group shares the width.
+            int i = 0;
+            while (i < sorted.size()) {
+                int groupEnd = sorted.get(i).getValue()[1];
+                int j = i + 1;
+                while (j < sorted.size() && sorted.get(j).getValue()[0] < groupEnd) {
+                    groupEnd = Math.max(groupEnd, sorted.get(j).getValue()[1]);
+                    j++;
+                }
+                List<Integer> laneEnds = new java.util.ArrayList<>();
+                int[] lanes = new int[j - i];
+                for (int k = i; k < j; k++) {
+                    int[] span = sorted.get(k).getValue();
+                    int lane = 0;
+                    while (lane < laneEnds.size() && laneEnds.get(lane) > span[0]) {
+                        lane++;
+                    }
+                    if (lane == laneEnds.size()) {
+                        laneEnds.add(span[1]);
+                    } else {
+                        laneEnds.set(lane, span[1]);
+                    }
+                    lanes[k - i] = lane;
+                }
+                double width = (getWidth() - 4) / laneEnds.size();
+                for (int k = i; k < j; k++) {
+                    int[] span = sorted.get(k).getValue();
+                    double top = span[0] / 60.0 * HOUR_HEIGHT;
+                    double height = Math.max(22, (span[1] - span[0]) / 60.0 * HOUR_HEIGHT - 2);
+                    sorted.get(k).getKey().resizeRelocate(2 + lanes[k - i] * width, top, Math.max(10, width - 2), height);
+                }
+                i = j;
+            }
+        }
     }
 
     /** Columns that all grow alike share the width equally. */

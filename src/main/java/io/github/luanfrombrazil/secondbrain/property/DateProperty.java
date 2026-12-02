@@ -46,6 +46,29 @@ public record DateProperty(String uid, String name, String description, LocalDat
                 ZoneId.systemDefault().getId(), null, CONFIRMED, now(), 0);
     }
 
+    /** A new date from one time to another on that day, as a drag on the week creates. */
+    public static DateProperty between(String name, LocalDate day, LocalTime start, LocalTime end) {
+        return at(name, day, start).withEnd(end);
+    }
+
+    /**
+     * The time it ends on its own day, as the bottom edge of its block on the week sets; null
+     * takes the end away. An end not after the start is ignored.
+     */
+    public DateProperty withEnd(LocalTime endTime) {
+        if (allDay) {
+            return this;
+        }
+        LocalDateTime newEnd = endTime == null || !endTime.isAfter(start.toLocalTime()) ? null : day().atTime(endTime);
+        return new DateProperty(uid, name, description, start, newEnd, false, timeZone, recurrence, status,
+                now(), sequence + 1);
+    }
+
+    /** The time it ends on its own day, or null when it has no end there. */
+    public LocalTime endTime() {
+        return allDay || end == null || !end.toLocalDate().equals(day()) ? null : end.toLocalTime();
+    }
+
     public LocalDate day() {
         return start.toLocalDate();
     }

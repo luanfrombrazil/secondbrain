@@ -35,8 +35,17 @@ public interface CalendarSource {
     /** A card without dates dropped on a day: it gets its first date there. */
     void addDate(String cardId, LocalDate day, LocalTime time);
 
-    /** A double click on an empty day or hour: a new card in the open level, with that date. */
+    /** A double click on an empty day, or a click on an hour of the week: a new card in the open level, with that date. */
     void createCard(String title, LocalDate day, LocalTime time);
+
+    /** A click and a drag on the hours of the week: a new card from one time to the other. */
+    default void createCard(String title, LocalDate day, LocalTime start, LocalTime end) {
+        createCard(title, day, start);
+    }
+
+    /** The bottom edge of a date's block dragged on the week: the time it ends that day. */
+    default void setDateEnd(String cardId, String dateUid, LocalTime end) {
+    }
 
     /** A double click on a date. */
     void openCard(String cardId);

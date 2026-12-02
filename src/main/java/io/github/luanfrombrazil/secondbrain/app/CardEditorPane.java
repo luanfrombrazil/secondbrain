@@ -367,21 +367,128 @@ final class CardEditorPane extends BorderPane {
                 apply(() -> editor.updateDate(card, date.withTime(text.isBlank() ? null : parsed)));
             }
         });
-        List<Choice> repeats = new ArrayList<>(REPEATS);
-        if (date.recurrence() != null && repeats.stream().noneMatch(c -> date.recurrence().equals(c.id()))) {
-            repeats.add(new Choice(date.recurrence(), date.recurrence()));
-        }
-        ComboBox<Choice> repeat = combo(repeats, date.recurrence(),
-                rule -> apply(() -> editor.updateDate(card, date.withRecurrence(rule))));
         HBox when = new HBox(6, day, time);
         when.setAlignment(Pos.CENTER_LEFT);
-        VBox fields = new VBox(6, name, when, repeat);
+        VBox fields = new VBox(6, name, when);
+        fields.getChildren().addAll(repetition(date));
         fields.getStyleClass().add("date-fields");
         return fields;
     }
 
+    /**
+     * The repetition of a date (item 21): how often and every how many, the days of a weekly
+     * one, and when it ends, never, after a number of times or on a day. A rule written by hand
+     * that the editor cannot show is kept as it is, with "Não repete" to take it away.
+     */
+    private List<Node> repetition(DateProperty date) {
+        io.github.luanfrombrazil.secondbrain.property.RecurrenceRule rule =
+                io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.parse(date.recurrence());
+        Consumer<io.github.luanfrombrazil.secondbrain.property.RecurrenceRule> save = next -> apply(() ->
+                editor.updateDate(card, date.withRecurrence(next == null ? null : next.toRule())));
+        List<Choice> frequencies = new ArrayList<>(REPEATS);
+        String current = rule == null ? date.recurrence() : "FREQ=" + rule.frequency();
+        if (rule == null && date.recurrence() != null) {
+            frequencies.add(new Choice(date.recurrence(), date.recurrence()));
+        }
+        ComboBox<Choice> frequency = combo(frequencies, current, chosen -> {
+            if (chosen == null) {
+                save.accept(null);
+            } else if (io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.FREQUENCIES.contains(chosen.replace("FREQ=", ""))) {
+                String next = chosen.substring("FREQ=".length());
+                save.accept(rule == null
+                        ? io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.every(next)
+                        : rule.withFrequency(next));
+            }
+        });
+        List<Node> rows = new ArrayList<>(List.of(frequency));
+        if (rule == null) {
+            return rows;
+        }
+        javafx.scene.control.Spinner<Integer> interval = new javafx.scene.control.Spinner<>(1, 99, rule.interval());
+        interval.setEditable(true);
+        interval.setPrefWidth(70);
+        interval.valueProperty().addListener((o, was, now) -> {
+            if (now != null && now != rule.interval()) {
+                save.accept(rule.withInterval(now));
+            }
+        });
+        Label unit = new Label(switch (rule.frequency()) {
+            case "DAILY" -> rule.interval() == 1 ? "dia" : "dias";
+            case "WEEKLY" -> rule.interval() == 1 ? "semana" : "semanas";
+            case "MONTHLY" -> rule.interval() == 1 ? "mês" : "meses";
+            default -> rule.interval() == 1 ? "ano" : "anos";
+        });
+        Label every = new Label("A cada");
+        every.getStyleClass().add("row-detail");
+        HBox intervalRow = new HBox(6, every, interval, unit);
+        intervalRow.setAlignment(Pos.CENTER_LEFT);
+        rows.add(intervalRow);
+        if ("WEEKLY".equals(rule.frequency())) {
+            HBox days = new HBox(3);
+            String[] initials = {"S", "T", "Q", "Q", "S", "S", "D"};
+            java.util.Set<java.time.DayOfWeek> chosen = rule.days().isEmpty()
+                    ? java.util.EnumSet.of(date.day().getDayOfWeek()) : rule.days();
+            for (java.time.DayOfWeek weekday : java.time.DayOfWeek.values()) {
+                javafx.scene.control.ToggleButton toggle = new javafx.scene.control.ToggleButton(initials[weekday.getValue() - 1]);
+                toggle.getStyleClass().add("weekday-toggle");
+                toggle.setSelected(chosen.contains(weekday));
+                toggle.setTooltip(new Tooltip(weekday.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.of("pt", "BR"))));
+                toggle.setOnAction(e -> {
+                    java.util.Set<java.time.DayOfWeek> next = java.util.EnumSet.noneOf(java.time.DayOfWeek.class);
+                    next.addAll(chosen);
+                    if (toggle.isSelected()) {
+                        next.add(weekday);
+                    } else {
+                        next.remove(weekday);
+                    }
+                    save.accept(rule.withDays(next.isEmpty() ? java.util.EnumSet.of(date.day().getDayOfWeek()) : next));
+                });
+                days.getChildren().add(toggle);
+            }
+            rows.add(days);
+        }
+        List<Choice> endings = List.of(new Choice("never", "Termina: nunca"), new Choice("count", "Termina depois de"),
+                new Choice("until", "Termina em"));
+        String ending = rule.count() != null ? "count" : rule.until() != null ? "until" : "never";
+        ComboBox<Choice> end = combo(endings, ending, chosenEnd -> {
+            if ("count".equals(chosenEnd)) {
+                save.accept(rule.endingAfter(10));
+            } else if ("until".equals(chosenEnd)) {
+                save.accept(rule.endingOn(date.day().plusMonths(3)));
+            } else {
+                save.accept(rule.endless());
+            }
+        });
+        HBox endRow = new HBox(6, end);
+        endRow.setAlignment(Pos.CENTER_LEFT);
+        if (rule.count() != null) {
+            javafx.scene.control.Spinner<Integer> times = new javafx.scene.control.Spinner<>(1, 999, rule.count());
+            times.setEditable(true);
+            times.setPrefWidth(76);
+            times.valueProperty().addListener((o, was, now) -> {
+                if (now != null && !now.equals(rule.count())) {
+                    save.accept(rule.endingAfter(now));
+                }
+            });
+            endRow.getChildren().addAll(times, new Label(rule.count() == 1 ? "vez" : "vezes"));
+        } else if (rule.until() != null) {
+            DatePicker until = new DatePicker(rule.until());
+            until.setPrefWidth(130);
+            until.setOnAction(e -> {
+                if (until.getValue() != null && !until.getValue().equals(rule.until())) {
+                    save.accept(rule.endingOn(until.getValue()));
+                }
+            });
+            endRow.getChildren().add(until);
+        }
+        rows.add(endRow);
+        return rows;
+    }
+
     private static String repeatName(String rule) {
-        return REPEATS.stream().filter(c -> rule.equals(c.id())).map(Choice::name).findFirst().orElse(rule);
+        io.github.luanfrombrazil.secondbrain.property.RecurrenceRule parsed =
+                io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.parse(rule);
+        return parsed == null ? rule : parsed.describe();
     }
 
     /** "14:00", "14h", "9:30" or "9"; null when it is not a time. */

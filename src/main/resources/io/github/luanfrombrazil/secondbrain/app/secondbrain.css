@@ -1770,3 +1770,27 @@
     -fx-background-radius: 4;
     -fx-padding: 3 6 3 6;
 }
+
+/* The week: a date with a time is a block as tall as it lasts. */
+.calendar-block-edge {
+    -fx-background-color: transparent;
+}
+
+.calendar-block-edge:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.25);
+    -fx-background-radius: 0 0 4 4;
+}
+
+.calendar-ghost {
+    -fx-background-color: rgba(53, 116, 240, 0.30);
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+
+.weekday-toggle {
+    -fx-min-width: 26;
+    -fx-pref-width: 26;
+    -fx-padding: 3 0 3 0;
+    -fx-font-size: 11px;
+}

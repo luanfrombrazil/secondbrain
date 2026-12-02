@@ -48,4 +48,18 @@ class CalendarBridgeTest {
                 CalendarBridge.entries(List.of(engineering, languages), Set.of("l"), DAY, DAY.plusDays(30))
                         .stream().map(CalendarEntry::label).toList());
     }
+
+    @Test
+    void aDateWithAnEndOnItsDayGivesTheWeekItsLength() {
+        Track track = new Track("e", "Engenharia", "#4f8fea", "e");
+        Card card = new Card("a", "Cálculo II", "e/calculo-ii.tex");
+        card.properties().add(DateProperty.between("Aula", DAY, java.time.LocalTime.of(14, 0), java.time.LocalTime.of(15, 30)));
+        card.properties().add(DateProperty.at("Monitoria", DAY, java.time.LocalTime.of(18, 0)));
+        track.cards().add(card);
+
+        List<CalendarEntry> all = CalendarBridge.entries(List.of(track), Set.of(), DAY, DAY);
+
+        assertEquals(java.time.LocalTime.of(15, 30), all.get(0).end());
+        assertEquals(null, all.get(1).end());
+    }
 }
