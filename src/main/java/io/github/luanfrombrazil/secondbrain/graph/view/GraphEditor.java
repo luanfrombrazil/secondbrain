@@ -6,6 +6,16 @@ public interface GraphEditor {
     /** Novo › Card in the menu of a right click on empty space (D-99). */
     void createCardAt(double worldX, double worldY, double screenX, double screenY);
 
+    /** Novo › one of the kinds below: the same as Card, but the new card starts as that kind. */
+    default void createCardAt(double worldX, double worldY, double screenX, double screenY, String kindId) {
+        createCardAt(worldX, worldY, screenX, screenY);
+    }
+
+    /** The kinds of card offered under Novo after Card, by id, in order, with their names. */
+    default java.util.Map<String, String> cardKinds() {
+        return java.util.Map.of();
+    }
+
     /** A drag from one card to another: the source becomes a prerequisite of the target. */
     void connect(String sourceId, String targetId);
 

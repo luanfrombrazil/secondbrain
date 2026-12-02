@@ -108,4 +108,25 @@ class TrackGraphBridgeTest {
         assertEquals(Look.Tape.ONE_CORNER, note.tape());
         assertEquals(javafx.scene.paint.Color.web("#7FC890"), note.color());
     }
+
+    @Test
+    void theCardsOwnShapeWinsOverItsTypeAndInnerCardsMakeAModule() {
+        Track track = new Track("t", "T", "#fff", "t");
+        track.types().add(new io.github.luanfrombrazil.secondbrain.card.CardType("task", "Atividade", "check", List.of())
+                .withShape(io.github.luanfrombrazil.secondbrain.card.CardShape.TASK));
+        Card own = new Card("a", "Ideia", "t/ideia.tex");
+        own.setTypeId("task");
+        own.setShape(io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE);
+        Card old = new Card("b", "Lista", "t/lista.tex");
+        old.setTypeId("task");
+        Card plain = new Card("c", "Solto", "t/solto.tex");
+        Card module = new Card("d", "Cálculo", "t/calculo.tex");
+        module.setShape(io.github.luanfrombrazil.secondbrain.card.CardShape.TOPIC);
+        module.innerCards().add(new Card("e", "Limites", "t/limites.tex"));
+
+        assertEquals(io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE, TrackGraphBridge.shape(track, own));
+        assertEquals(io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, TrackGraphBridge.shape(track, old));
+        assertEquals(io.github.luanfrombrazil.secondbrain.card.CardShape.TOPIC, TrackGraphBridge.shape(track, plain));
+        assertEquals(io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, TrackGraphBridge.shape(track, module));
+    }
 }

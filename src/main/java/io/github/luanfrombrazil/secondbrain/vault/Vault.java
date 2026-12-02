@@ -165,6 +165,9 @@ public final class Vault implements AutoCloseable {
         if (card.fixedPoint() != null) {
             data.put("fixed", List.of(card.fixedPoint()[0], card.fixedPoint()[1]));
         }
+        if (card.shape() != null) {
+            data.put("shape", card.shape().key());
+        }
         if (card.noteColor() != null) {
             data.put("noteColor", card.noteColor().key());
         }
@@ -735,6 +738,18 @@ public final class Vault implements AutoCloseable {
                 track.cards().add(cards.get(id));
             }
         });
+        // D-101: the shape was the type's and is now the card's. A card from before gets the shape
+        // its type has today, written to its file once.
+        for (var entry : cardData.entrySet()) {
+            Card card = cards.get(entry.getKey());
+            Track track = byId.get((String) entry.getValue().get("track"));
+            if (card.shape() != null || track == null) {
+                continue;
+            }
+            card.setShape(track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
+                    .map(CardType::shape).orElse(CardShape.TOPIC));
+            saveCard(track, card, cards.get((String) entry.getValue().get("parent")));
+        }
     }
 
     private List<Path> yamlFiles(String folder) throws IOException {
@@ -780,6 +795,9 @@ public final class Vault implements AutoCloseable {
         card.dependencies().addAll((List<String>) data.getOrDefault("dependencies", List.of()));
         card.links().addAll((List<String>) data.getOrDefault("links", List.of()));
         card.refusedSections().addAll((List<String>) data.getOrDefault("refusedSections", List.of()));
+        if (data.get("shape") != null) {
+            card.setShape(CardShape.fromKey(data.get("shape")));
+        }
         card.setNoteColor(NoteColor.fromKey(data.get("noteColor")));
         NoteTape tape = NoteTape.fromKey(data.get("tape"));
         if (tape != null) {

@@ -86,6 +86,18 @@ public final class LevelEditor {
     }
 
     public Card createCard(String title, double[] fixedPoint) throws IOException {
+        return createCard(title, fixedPoint, null);
+    }
+
+    /**
+     * Novo › with a type: the card is born with the type's shape and initial properties, in one
+     * step that one Ctrl Z undoes.
+     *
+     * @param typeId the type to start from, or null for a blank card
+     */
+    public Card createCard(String title, double[] fixedPoint, String typeId) throws IOException {
+        CardType type = typeId == null ? null
+                : track.types().stream().filter(t -> t.id().equals(typeId)).findFirst().orElse(null);
         Card owner = parent;
         Card[] created = new Card[1];
         byte[][] note = new byte[1][];
@@ -94,6 +106,9 @@ public final class LevelEditor {
                     if (created[0] == null) {
                         created[0] = vault.createCard(track, owner, title);
                         created[0].setFixedPoint(fixedPoint);
+                        if (type != null) {
+                            applyType(created[0], type, type.id());
+                        }
                         vault.saveCard(track, created[0], owner);
                     } else {
                         vault.restoreCard(track, owner, created[0], note[0]);
@@ -425,12 +440,43 @@ public final class LevelEditor {
     public void setType(Card card, String typeId) throws IOException {
         CardType type = typeId == null ? null
                 : track.types().stream().filter(t -> t.id().equals(typeId)).findFirst().orElse(null);
-        editCard(card, c -> {
-            c.setTypeId(typeId);
-            if (type != null && type.initialProperties() != null) {
+        editCard(card, c -> applyType(c, type, typeId), false);
+    }
+
+    /**
+     * The type is a starting point (D-100, D-101): the card takes its shape and the initial
+     * properties it lacks, and nothing stays linked to the type afterwards.
+     */
+    private void applyType(Card c, CardType type, String typeId) {
+        c.setTypeId(typeId);
+        if (type != null) {
+            c.setShape(type.shape());
+            if (type.initialProperties() != null) {
                 type.initialProperties().forEach(entry -> TypeTemplate.apply(track, c, entry));
             }
-        }, false);
+        }
+    }
+
+    /** The shape of this card alone (D-101); its type and the other cards of the type stay as they are. */
+    public void setShape(Card card, CardShape shape) throws IOException {
+        editCard(card, c -> c.setShape(shape), false);
+    }
+
+    /**
+     * Takes the type out of the track. Its cards keep everything they have, the shape included,
+     * since the type was only where they started; they are left without a type.
+     */
+    public void deleteType(String typeId) throws IOException {
+        track.types().removeIf(type -> type.id().equals(typeId));
+        List<Card> changed = new ArrayList<>();
+        forEachCard(track.cards(), c -> {
+            if (typeId.equals(c.typeId())) {
+                c.setTypeId(null);
+                changed.add(c);
+            }
+        });
+        vault.saveTrack(track);
+        vault.saveCards(track, changed);
     }
 
     /** The properties a new card of this type starts with, as chosen in the types' settings. */
@@ -445,7 +491,7 @@ public final class LevelEditor {
         vault.saveTrack(track);
     }
 
-    /** The shape belongs to the type, so every card of the type changes with it (D-82). */
+    /** The shape a new card of the type starts with; the cards that already have the type keep theirs (D-101). */
     public void setTypeShape(String typeId, CardShape shape) throws IOException {
         List<CardType> types = track.types();
         for (int i = 0; i < types.size(); i++) {
@@ -637,6 +683,7 @@ public final class LevelEditor {
         String title = card.title();
         String typeId = card.typeId();
         var noteColor = card.noteColor();
+        var shape = card.shape();
         java.util.Set<String> refused = new java.util.LinkedHashSet<>(card.refusedSections());
         List<StoredProperty> properties = new ArrayList<>();
         card.properties().forEach(p -> properties.add(new StoredProperty(p.kind(), p.toData())));
@@ -650,6 +697,7 @@ public final class LevelEditor {
                     card.setTitle(title);
                     card.setTypeId(typeId);
                     card.setNoteColor(noteColor);
+                    card.setShape(shape);
                     card.refusedSections().clear();
                     card.refusedSections().addAll(refused);
                     card.properties().clear();

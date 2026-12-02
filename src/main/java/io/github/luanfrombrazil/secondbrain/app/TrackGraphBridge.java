@@ -115,18 +115,34 @@ final class TrackGraphBridge {
                 look(track, card));
     }
 
-    /** The shape of the card's type (D-82), with what only that shape shows. */
+    /** The card's own shape (D-101), with what only that shape shows. */
     static Look look(Track track, Card card) {
-        CardShape shape = track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
-                .map(CardType::shape).orElse(CardShape.TOPIC);
-        return switch (shape) {
-            // A card that holds other cards is a Módulo, the binder, whatever its type (D-95).
-            case TOPIC -> card.innerCards().isEmpty() ? Look.TOPIC : container(track, card);
+        // A card that holds other cards is a Módulo, the binder, whatever its shape (D-95, D-101).
+        if (!card.innerCards().isEmpty()) {
+            return container(track, card);
+        }
+        return switch (shape(track, card)) {
+            case TOPIC -> Look.TOPIC;
             case CONTAINER -> container(track, card);
             case TASK -> new Look.Task(due(card), isDone(track, card));
             case NOTE -> new Look.Note(card.noteColor() == null ? null : Color.web(card.noteColor().hex()),
                     Look.Tape.valueOf(card.tape().name()), card.tapeAngle());
         };
+    }
+
+    /**
+     * How the card is drawn: its own shape; a card that never had one takes its type's, as the
+     * cards made before D-101 did; with an inner graph it is always a Módulo.
+     */
+    static CardShape shape(Track track, Card card) {
+        if (!card.innerCards().isEmpty()) {
+            return CardShape.CONTAINER;
+        }
+        if (card.shape() != null) {
+            return card.shape();
+        }
+        return track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
+                .map(CardType::shape).orElse(CardShape.TOPIC);
     }
 
     /** The inner cards as dots, each in the column of its longest chain of prerequisites inside. */

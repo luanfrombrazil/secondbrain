@@ -1617,13 +1617,56 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void editTypes(Track track) {
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(typesPane(track));
+        scroll.setFitToWidth(true);
+        scroll.setPadding(new Insets(16));
+        Stage stage = new Stage();
+        Scene scene = new Scene(scroll, 520, 460);
+        scene.getStylesheets().addAll(getScene().getStylesheets());
+        stage.initOwner(getScene().getWindow());
+        stage.setTitle("Tipos · " + track.name());
+        stage.setScene(scene);
+        stage.show();
+    }
+
+    /** The shapes a type can give its new cards, in the order of the card editor's chip. */
+    private static final List<io.github.luanfrombrazil.secondbrain.card.CardShape> TYPE_SHAPES = List.of(
+            io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, io.github.luanfrombrazil.secondbrain.card.CardShape.TOPIC,
+            io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE);
+    private static final List<String> TYPE_SHAPE_NAMES = List.of("Módulo", "Assunto", "Atividade", "Nota");
+
+    /**
+     * The types of a track: for each, the shape and the initial properties its new cards start
+     * with (D-100, D-101), and the bin that deletes it. Its cards keep what they have.
+     */
+    javafx.scene.Node typesPane(Track track) {
         VBox list = new VBox(14);
         Runnable[] fill = new Runnable[1];
         fill[0] = () -> {
             list.getChildren().clear();
-            for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
+            for (io.github.luanfrombrazil.secondbrain.card.CardType type : List.copyOf(track.types())) {
                 Label name = new Label(type.name());
                 name.getStyleClass().add("group-title");
+                HBox.setHgrow(name, Priority.ALWAYS);
+                name.setMaxWidth(Double.MAX_VALUE);
+                javafx.scene.control.ComboBox<String> shape = new javafx.scene.control.ComboBox<>();
+                shape.getItems().setAll(TYPE_SHAPE_NAMES);
+                shape.getSelectionModel().select(Math.max(0, TYPE_SHAPES.indexOf(type.shape())));
+                shape.getStyleClass().add("chip");
+                shape.setOnAction(e -> attempt(() -> editorFor(track).setTypeShape(type.id(),
+                        TYPE_SHAPES.get(shape.getSelectionModel().getSelectedIndex()))));
+                Button delete = iconButton("trash", "Apagar tipo");
+                delete.setOnAction(e -> {
+                    if (confirm("Apagar o tipo “" + type.name() + "”?", "Apagar")) {
+                        attempt(() -> {
+                            editorFor(track).deleteType(type.id());
+                            fill[0].run();
+                            afterEdit();
+                        });
+                    }
+                });
+                HBox head = new HBox(8, name, shape, delete);
+                head.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 javafx.scene.layout.FlowPane chips = new javafx.scene.layout.FlowPane(6, 6);
                 List<String> entries = type.initialProperties() == null ? List.of() : type.initialProperties();
                 for (String entry : entries) {
@@ -1645,20 +1688,23 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     fill[0].run();
                 }))));
                 chips.getChildren().add(add);
-                list.getChildren().add(new VBox(6, name, chips));
+                list.getChildren().add(new VBox(6, head, chips));
             }
         };
         fill[0].run();
-        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(list);
-        scroll.setFitToWidth(true);
-        scroll.setPadding(new Insets(16));
-        Stage stage = new Stage();
-        Scene scene = new Scene(scroll, 520, 460);
-        scene.getStylesheets().addAll(getScene().getStylesheets());
-        stage.initOwner(getScene().getWindow());
-        stage.setTitle("Tipos · " + track.name());
-        stage.setScene(scene);
-        stage.show();
+        return list;
+    }
+
+    /** A simple yes or no before deleting something that cannot come back with Ctrl Z. */
+    private boolean confirm(String question, String yes) {
+        ButtonType ok = new ButtonType(yes, javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", ok, ButtonType.CANCEL);
+        alert.setHeaderText(question);
+        if (getScene() != null) {
+            alert.initOwner(getScene().getWindow());
+            alert.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        return alert.showAndWait().orElse(ButtonType.CANCEL) == ok;
     }
 
     /** What the + of a type offers: what the type does not have yet, and named dates and texts. */
@@ -1950,8 +1996,31 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
     }
 
+    /** The + of a track in the explorer: with types, Novo › Card or one of them; without, a card at once. */
+    void createCardInTrack(Track track, Button under) {
+        if (track.types().isEmpty()) {
+            createCardInTrack(track, (String) null);
+            return;
+        }
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        javafx.scene.control.MenuItem plain = new javafx.scene.control.MenuItem("Card");
+        plain.setOnAction(e -> createCardInTrack(track, (String) null));
+        items.add(plain);
+        for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
+            javafx.scene.control.MenuItem kind = new javafx.scene.control.MenuItem(type.name());
+            kind.setOnAction(e -> createCardInTrack(track, type.id()));
+            items.add(kind);
+        }
+        showMenu(under, items);
+    }
+
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
     void createCardInTrack(Track track) {
+        createCardInTrack(track, (String) null);
+    }
+
+    /** A card at the root of that track, of that type when there is one, opened in the editor. */
+    void createCardInTrack(Track track, String typeId) {
         ensureTrackView();
         attempt(() -> {
             if (editor == null || editor.track() != track) {
@@ -1961,7 +2030,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 editor.open(null);
                 showLevel(true);
             }
-            Card card = editor.createCard("Novo card", null);
+            Card card = editor.createCard("Novo card", null, typeId);
             afterEdit();
             showNewCard(card);
         });
@@ -1999,7 +2068,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             Button add = iconButton("plus", "Novo card em " + entry.track().name());
             add.getStyleClass().add("explorer-add");
             add.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            add.setOnAction(e -> createCardInTrack(entry.track()));
+            add.setOnAction(e -> createCardInTrack(entry.track(), add));
             row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count, add);
         } else {
             // Shown under the mouse: opens this card expanded in the graph, up close.
@@ -2235,6 +2304,22 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public void createCardAt(double worldX, double worldY, double screenX, double screenY) {
+        createCardAt(worldX, worldY, screenX, screenY, null);
+    }
+
+    @Override
+    public java.util.Map<String, String> cardKinds() {
+        java.util.Map<String, String> kinds = new java.util.LinkedHashMap<>();
+        if (editor != null) {
+            for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
+                kinds.put(type.id(), type.name());
+            }
+        }
+        return kinds;
+    }
+
+    @Override
+    public void createCardAt(double worldX, double worldY, double screenX, double screenY, String typeId) {
         if (editor == null) {
             status.setText("Crie uma trilha antes de criar cards.");
             return;
@@ -2249,7 +2334,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             overlay.getChildren().clear();
             if (!text.isEmpty()) {
                 attempt(() -> {
-                    Card created = editor.createCard(text, new double[]{worldX, worldY});
+                    Card created = editor.createCard(text, new double[]{worldX, worldY}, typeId);
                     javafx.application.Platform.runLater(() -> graphView.focusCard(created.id()));
                     afterEdit();
                 });

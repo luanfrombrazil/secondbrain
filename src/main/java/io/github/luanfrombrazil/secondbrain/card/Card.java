@@ -23,6 +23,7 @@ public final class Card {
     private Integer column;
     private final Set<String> refusedSections = new LinkedHashSet<>();
     private NoteColor noteColor;
+    private CardShape shape;
     private NoteTape tape;
     private double tapeAngle;
 
@@ -95,6 +96,18 @@ public final class Card {
 
     public void setFixedPoint(double[] fixedPoint) {
         this.fixedPoint = fixedPoint;
+    }
+
+    /**
+     * How the card is drawn (D-101): its own, given by its type when the type is chosen and
+     * changed on this card alone; null for a card that never had one, drawn as a topic.
+     */
+    public CardShape shape() {
+        return shape;
+    }
+
+    public void setShape(CardShape shape) {
+        this.shape = shape;
     }
 
     /** The color chosen for a note-shaped card, or null for grey. */

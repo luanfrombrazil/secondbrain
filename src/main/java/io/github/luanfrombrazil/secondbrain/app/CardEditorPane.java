@@ -91,7 +91,7 @@ final class CardEditorPane extends BorderPane {
         }
     }
 
-    /** The shapes the user may give a type (D-82); deck, flashcard and file belong to the app. */
+    /** The shapes the user may give a card or a type (D-82, D-101); deck, flashcard and file belong to the app. */
     private static final List<Choice> SHAPES = List.of(new Choice("container", "Forma: Módulo"),
             new Choice("topic", "Forma: Assunto"), new Choice("task", "Forma: Atividade"),
             new Choice("note", "Forma: Nota"));
@@ -231,15 +231,20 @@ final class CardEditorPane extends BorderPane {
                 apply(() -> editor.setType(card, id));
             }
         }));
-        if (card.typeId() != null) {
-            track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst().ifPresent(type -> {
-                // The shape belongs to the type: changing it here changes every card of the type (D-82).
-                chips.getChildren().add(chip(SHAPES, type.shape().key(),
-                        key -> apply(() -> editor.setTypeShape(type.id(), CardShape.fromKey(key)))));
-                if (type.shape() == CardShape.NOTE) {
-                    chips.getChildren().add(notePalette());
-                }
+        // The shape is the card's own (D-101): the chip changes this card alone. A card with an
+        // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.
+        CardShape shape = TrackGraphBridge.shape(track, card);
+        if (card.innerCards().isEmpty()) {
+            chips.getChildren().add(chip(SHAPES, shape.key(),
+                    key -> apply(() -> editor.setShape(card, CardShape.fromKey(key)))));
+        } else {
+            ComboBox<Choice> module = chip(SHAPES.subList(0, 1), CardShape.CONTAINER.key(), key -> {
             });
+            module.setDisable(true);
+            chips.getChildren().add(module);
+        }
+        if (shape == CardShape.NOTE) {
+            chips.getChildren().add(notePalette());
         }
         // No state chip: the state is the stripe on top, and it changes on the kanban.
         for (Selection selection : track.selections()) {
