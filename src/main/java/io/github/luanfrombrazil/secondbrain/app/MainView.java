@@ -238,6 +238,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         reading.putAll(vault.readData(READING));
         kinds.putAll(vault.readData(KINDS));
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
+        articleStyle = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.style(saved.get(ARTICLE_STYLE),
+                io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style.LATEX);
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(DEFAULT_DISPLAY) instanceof Map<?, ?> shown) {
@@ -918,6 +920,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private final Map<String, io.github.luanfrombrazil.secondbrain.reader.ReaderView> readers = new HashMap<>();
     private static final String READER_SETTINGS = "reader";
+    private static final String ARTICLE_STYLE = "reader-article-style";
+    /** The articles have a page style of their own; the other choices are the same for every document. */
+    private io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style articleStyle =
+            io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style.LATEX;
     private io.github.luanfrombrazil.secondbrain.reader.ReaderSettings readerSettings =
             io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT;
     private final javafx.animation.PauseTransition readingPause = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1));
@@ -925,6 +931,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** For tests: the reader of an open document. */
     io.github.luanfrombrazil.secondbrain.reader.ReaderView reader(String id) {
         return readers.get(id);
+    }
+
+    private boolean isArticle(String id) {
+        if (kinds.get(id) instanceof String chosen) {
+            return chosen.equals(io.github.luanfrombrazil.secondbrain.library.LibraryItem.Kind.ARTICLE.name());
+        }
+        return libraryItem(id).map(i -> i.kind() == io.github.luanfrombrazil.secondbrain.library.LibraryItem.Kind.ARTICLE).orElse(false);
     }
 
     private void showReader(Doc doc) {
@@ -940,7 +953,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     : entry.get("page") instanceof Number p && item.format() == io.github.luanfrombrazil.secondbrain.library.LibraryItem.Format.PDF
                     ? Math.max(0, p.intValue() - 1) : 0;
             try {
-                reader = io.github.luanfrombrazil.secondbrain.reader.ReaderView.open(item.file(), item.title(), readerSettings,
+                reader = io.github.luanfrombrazil.secondbrain.reader.ReaderView.open(item.file(), item.title(),
+                        isArticle(doc.book()) ? readerSettings.with(articleStyle) : readerSettings,
                         chapter, fraction, readerHost(doc.book()));
             } catch (IOException | RuntimeException e) {
                 status.setText("Erro ao abrir o livro: " + e.getMessage());
@@ -988,7 +1002,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
             @Override
             public void settingsChanged(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings settings) {
-                readerSettings = settings;
+                if (isArticle(id)) {
+                    articleStyle = settings.style();
+                    readerSettings = settings.with(readerSettings.style());
+                } else {
+                    readerSettings = settings;
+                }
                 saveSettings();
             }
 
@@ -4071,6 +4090,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
             settings.put(DEFAULT_DISPLAY, shown);
             settings.put(READER_SETTINGS, readerSettings.toData());
+            settings.put(ARTICLE_STYLE, articleStyle.name());
             if (externalLibrary != null) {
                 settings.put(Vault.EXTERNAL_LIBRARY, externalLibrary.toString());
             }

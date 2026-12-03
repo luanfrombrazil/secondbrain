@@ -10,10 +10,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
-import javafx.scene.text.TextAlignment;
 import javafx.scene.text.TextFlow;
 
 import java.util.ArrayList;
@@ -132,152 +129,13 @@ final class EpubPages implements Pages {
         return Math.max(1, Math.min(page, Math.max(280, settings.margins().columnFor(page))));
     }
 
-    /** One chapter set in the page style: headings, numbered in the LaTeX style, and paragraphs. */
     private VBox column(int index) {
-        ReaderSettings.Style style = settings.style();
-        Font body = Font.font(style.body(), settings.size());
-        // The spacing is a multiple of the size, whatever room the font itself leaves between lines.
-        Text probe = new Text("Ag");
-        probe.setFont(body);
-        double lineGap = Math.max(0, settings.size() * settings.spacing().lines - probe.getLayoutBounds().getHeight());
-        VBox column = new VBox();
-        column.getStyleClass().add("reader-column");
-        double width = columnWidth();
-        column.setPrefWidth(width);
-        column.setMaxWidth(width);
-        column.setMinWidth(width);
-        int section = 0;
-        boolean firstParagraph = true;
-        javafx.scene.paint.Color accent = javafx.scene.paint.Color.web("#b5523b");
-        double size = settings.size();
-        int blockIndex = -1;
-        for (EpubBook.Block block : chapters.get(index).blocks()) {
-            blockIndex++;
-            if (block.heading()) {
-                section++;
-                headings(column, style, block, index, section, accent);
-                firstParagraph = true;
-                continue;
-            }
-            Text text = new Text(block.text());
-            text.setFont(body);
-            text.setFill(settings.theme().ink);
-            TextFlow paragraph = new TextFlow();
-            boolean indented = style != ReaderSettings.Style.MODERN;
-            // Every style but the modern ebook indents its paragraphs, except the first after a heading.
-            if (indented && !firstParagraph) {
-                Region indent = new Region();
-                indent.setPrefWidth(size * 1.5);
-                indent.setMinWidth(size * 1.5);
-                paragraph.getChildren().add(indent);
-            }
-            if (style == ReaderSettings.Style.CLASSIC && firstParagraph && !block.text().isEmpty()) {
-                // The classic book opens the chapter with a large red initial.
-                Text initial = new Text(block.text().substring(0, 1));
-                initial.setFont(Font.font(style.body(), size * 2.6));
-                initial.setFill(accent);
-                text.setText(block.text().substring(1));
-                paragraph.getChildren().add(initial);
-            }
-            paragraph.getChildren().add(text);
-            paragraph.setLineSpacing(lineGap);
-            paragraph.setTextAlignment(settings.justified() ? TextAlignment.JUSTIFY : TextAlignment.LEFT);
-            // The modern ebook separates paragraphs with space; the others only by the indent.
-            paragraph.setPadding(new Insets(0, 0, indented ? lineGap : size * 0.9, 0));
-            // Its place in the book, for selecting and marking: the indent counts as one character.
-            paragraph.getProperties().put(SelectionLayer.CHAPTER, index);
-            paragraph.getProperties().put(SelectionLayer.BLOCK, blockIndex);
-            paragraph.getProperties().put(SelectionLayer.OFFSET, indented && !firstParagraph ? 1 : 0);
-            paragraph.getProperties().put(SelectionLayer.TEXT, block.text());
-            column.getChildren().add(paragraph);
-            firstParagraph = false;
-        }
-        return column;
+        return EpubColumn.of(chapters, index, settings, columnWidth());
     }
 
-    /**
-     * The heading of each page style, as in the screens: LaTeX with the number above in red and a
-     * bold serif title; the classic book with a centered italic line, a centered title and an
-     * ornament; the modern ebook with a plain bold title; the textbook with a red kicker under a
-     * rule and the number in red beside a sans-serif title.
-     */
-    private void headings(VBox column, ReaderSettings.Style style, EpubBook.Block block, int index, int section,
-                          javafx.scene.paint.Color accent) {
-        double size = settings.size();
-        javafx.scene.paint.Color ink = settings.theme().ink;
-        javafx.scene.paint.Color faint = ink.deriveColor(0, 1, 1, 0.6);
-        String number = (index + 1) + (section > 1 ? "." + (section - 1) : "");
-        double scale = block.level() == 1 ? 1.65 : block.level() == 2 ? 1.35 : 1.12;
-        double top = section > 1 ? size * 1.4 : 0;
-        switch (style) {
-            case CLASSIC -> {
-                Text line = new Text("Capítulo " + (index + 1) + (section > 1 ? " · Seção " + (section - 1) : ""));
-                line.setFont(Font.font(style.body(), javafx.scene.text.FontPosture.ITALIC, size * 0.8));
-                line.setFill(faint);
-                column.getChildren().add(keep(new TextFlow(line), TextAlignment.CENTER, top, size * 0.4));
-                Text title = new Text(block.text());
-                title.setFont(Font.font(style.body(), size * scale * 1.05));
-                title.setFill(ink);
-                column.getChildren().add(keep(new TextFlow(title), TextAlignment.CENTER, 0, size * 0.3));
-                Text ornament = new Text("❧");
-                ornament.setFont(Font.font(style.body(), size));
-                ornament.setFill(faint);
-                column.getChildren().add(keep(new TextFlow(ornament), TextAlignment.CENTER, 0, size * 0.9));
-            }
-            case MODERN -> {
-                Text title = new Text(block.text());
-                title.setFont(Font.font(style.headings(), FontWeight.BOLD, size * scale));
-                title.setFill(ink);
-                column.getChildren().add(keep(new TextFlow(title), TextAlignment.LEFT, top + size * 0.4, size * 0.9));
-            }
-            case TEXTBOOK -> {
-                Region rule = new Region();
-                rule.setMinHeight(1);
-                rule.setPrefHeight(1);
-                rule.setMaxHeight(1);
-                rule.setStyle("-fx-background-color: " + web(faint) + ";");
-                VBox.setMargin(rule, new Insets(top, 0, size * 0.5, 0));
-                column.getChildren().add(rule);
-                Text kicker = new Text(("Capítulo " + (index + 1)).toUpperCase(java.util.Locale.ROOT));
-                kicker.setFont(Font.font("Roboto Medium", size * 0.62));
-                kicker.setFill(accent);
-                column.getChildren().add(keep(new TextFlow(kicker), TextAlignment.LEFT, 0, size * 0.9));
-                Text red = new Text(number + "  ");
-                red.setFont(Font.font("Roboto Medium", size * scale));
-                red.setFill(accent);
-                Text title = new Text(block.text());
-                title.setFont(Font.font("Roboto Medium", size * scale));
-                title.setFill(ink);
-                column.getChildren().add(keep(new TextFlow(red, title), TextAlignment.LEFT, 0, size * 0.9));
-            }
-            default -> {
-                if (block.level() <= 2) {
-                    Text numbered = new Text(number);
-                    numbered.setFont(Font.font(style.headings(), FontWeight.BOLD, size * 0.7));
-                    numbered.setFill(accent);
-                    column.getChildren().add(keep(new TextFlow(numbered), TextAlignment.LEFT, top, 4));
-                    top = 0;
-                }
-                Text title = new Text(block.text());
-                title.setFont(Font.font(style.headings(), FontWeight.BOLD, size * scale));
-                title.setFill(ink);
-                column.getChildren().add(keep(new TextFlow(title), TextAlignment.LEFT, top, size * 0.8));
-            }
-        }
-    }
-
-    /** A heading line: it stays with what follows it, never alone at the foot of a page. */
-    private static TextFlow keep(TextFlow flow, TextAlignment alignment, double top, double bottom) {
-        flow.setTextAlignment(alignment);
-        flow.setPadding(new Insets(top, 0, bottom, 0));
-        flow.setLineSpacing(2);
-        flow.getStyleClass().add("keep-with-next");
-        return flow;
-    }
-
-    private static String web(javafx.scene.paint.Color color) {
-        return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.2f)", (int) Math.round(color.getRed() * 255),
-                (int) Math.round(color.getGreen() * 255), (int) Math.round(color.getBlue() * 255), color.getOpacity());
+    /** In a LaTeX book every chapter opens on the page of the right. */
+    private boolean opensOnRight() {
+        return settings.mode() == ReaderSettings.Mode.DOUBLE && settings.style() == ReaderSettings.Style.LATEX_BOOK;
     }
 
     @Override
@@ -531,17 +389,23 @@ final class EpubPages implements Pages {
         pending = fraction;
         builtChapter = chapter;
         builtSettings = settings;
+        EpubBook.Chapter set = chapters.get(chapter);
+        ReaderSettings with = settings;
+        boolean opensOnRight = opensOnRight();
+        for (PageWindow window : List.of(left, right)) {
+            window.setOpensOnRight(opensOnRight);
+            // Side by side, the pages with an even place are on the left; alone, the first one is on the right, as in a book.
+            boolean two = settings.mode() == ReaderSettings.Mode.DOUBLE;
+            window.setRunning((place, number, section) -> EpubColumn.running(set, with, number, (place % 2 == 1) == two, section));
+        }
         left.setColumn(column(chapter));
         right.clear();
         if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
             // The page on the right comes a moment later: the left one, where the reading goes on, first.
             int built = ++builds;
             javafx.application.Platform.runLater(() -> {
-                if (built == builds && settings.mode() == ReaderSettings.Mode.DOUBLE) {
-                    right.setColumn(column(chapter));
-                    right.cutLike(left);
-                    right.showPage(page + 1);
-                    drawMarks();
+                if (built == builds) {
+                    setRightNow();
                 }
             });
         }
@@ -549,6 +413,16 @@ final class EpubPages implements Pages {
     }
 
     private int builds;
+
+    /** Sets the page on the right, when it is still to come. */
+    void setRightNow() {
+        if (settings.mode() == ReaderSettings.Mode.DOUBLE && right.isEmpty()) {
+            right.setColumn(column(chapter));
+            right.cutLike(left);
+            right.showPage(page + 1);
+            drawMarks();
+        }
+    }
 
     private void afterCut() {
         if (pending >= 0) {
@@ -734,8 +608,10 @@ final class EpubPages implements Pages {
     private static List<TextFlow> paragraphs(VBox column) {
         List<TextFlow> flows = new ArrayList<>();
         for (Node node : column.getChildren()) {
-            if (node instanceof TextFlow flow && flow.getProperties().containsKey(SelectionLayer.BLOCK)) {
-                flows.add(flow);
+            for (Node part : node instanceof Pane pane && !(node instanceof TextFlow) ? pane.getChildren() : List.of(node)) {
+                if (part instanceof TextFlow flow && flow.getProperties().containsKey(SelectionLayer.BLOCK)) {
+                    flows.add(flow);
+                }
             }
         }
         return flows;
@@ -761,9 +637,23 @@ final class EpubPages implements Pages {
         };
         private final Rectangle clip = new Rectangle();
         final SelectionLayer layer = new SelectionLayer();
+        /** The text, behind the clip; the head and the foot of the page stay outside it. */
+        private final Pane body = new Pane();
+        private final Pane running = new Pane();
+        private static final double HEAD = 34;
+        private static final double FOOT = 26;
+        private boolean opensOnRight;
+        private RunningTexts texts;
+
+        /** The head and the foot of a page: its place in the chapter, its number and the section it is in. */
+        interface RunningTexts {
+            EpubColumn.Running[] of(int place, int number, String section);
+        }
 
         PageWindow() {
-            setClip(clip);
+            body.setClip(clip);
+            body.setLayoutY(HEAD);
+            running.setMouseTransparent(true);
             setMinHeight(200);
             layer.attach(this);
         }
@@ -772,10 +662,22 @@ final class EpubPages implements Pages {
             onCut = listener;
         }
 
+        void setOpensOnRight(boolean value) {
+            opensOnRight = value;
+        }
+
+        void setRunning(RunningTexts value) {
+            texts = value;
+        }
+
         void setPageWidth(double width) {
             setMinWidth(width);
             setPrefWidth(width);
             setMaxWidth(width);
+        }
+
+        boolean isEmpty() {
+            return column == null;
         }
 
         void clear() {
@@ -786,7 +688,8 @@ final class EpubPages implements Pages {
 
         void setColumn(VBox value) {
             column = value;
-            getChildren().setAll(column, layer);
+            body.getChildren().setAll(column, layer);
+            getChildren().setAll(body, running);
             layer.setFlows(paragraphs(column));
             laidOutWidth = -1;
             requestLayout();
@@ -816,6 +719,40 @@ final class EpubPages implements Pages {
                 layer.clearSelection();
                 clip.setHeight(breaks.get(index + 1) - top);
             }
+            showRunning(exists && breaks.get(index + 1) > breaks.get(index));
+        }
+
+        private void showRunning(boolean shown) {
+            running.getChildren().clear();
+            if (!shown || texts == null) {
+                return;
+            }
+            int number = 1;
+            for (int i = 0; i < this.shown; i++) {
+                number += breaks.get(i + 1) > breaks.get(i) ? 1 : 0;
+            }
+            EpubColumn.Running[] around = texts.of(this.shown, number, sectionAt(breaks.get(this.shown + 1)));
+            for (int i = 0; i < 2; i++) {
+                double y = i == 0 ? 14 : getHeight() - 6;
+                for (Text text : around[i].texts()) {
+                    double room = getWidth() - text.getLayoutBounds().getWidth();
+                    text.setX(Math.round(text == around[i].left() ? 0 : text == around[i].right() ? room : room / 2));
+                    text.setY(y);
+                    running.getChildren().add(text);
+                }
+            }
+        }
+
+        /** The last section that starts before the end of the page, or null. */
+        private String sectionAt(double end) {
+            String section = null;
+            for (Node child : column.getChildren()) {
+                if (child.getBoundsInParent().getMinY() >= end) {
+                    break;
+                }
+                section = child.getProperties().get(EpubColumn.SECTION) instanceof String s ? s : section;
+            }
+            return section;
         }
 
         /** The window takes the room it is given; the column's height must not push the page. */
@@ -830,7 +767,7 @@ final class EpubPages implements Pages {
                 return;
             }
             double width = getWidth();
-            double height = getHeight();
+            double height = getHeight() - HEAD - FOOT;
             column.resizeRelocate(0, 0, width, column.prefHeight(width));
             column.layout();
             clip.setWidth(width);
@@ -847,8 +784,23 @@ final class EpubPages implements Pages {
         private void cut(double height) {
             breaks.clear();
             List<Double> lines = new ArrayList<>();
+            List<Double> forced = new ArrayList<>();
+            List<Double> starts = new ArrayList<>();
             for (Node child : column.getChildren()) {
                 double top = child.getBoundsInParent().getMinY();
+                // The room over an opening belongs to its page.
+                double above = VBox.getMargin(child) == null ? 0 : VBox.getMargin(child).getTop();
+                if (child.getStyleClass().contains(EpubColumn.PAGE_START) && top - above > 1) {
+                    forced.add(top - above);
+                    starts.add(top - above);
+                }
+                if (child.getStyleClass().contains(EpubColumn.PAGE_END)) {
+                    forced.add(child.getBoundsInParent().getMaxY());
+                }
+                // A heading keeps with what comes next: no heading alone at the foot of a page.
+                if (child.getStyleClass().contains(EpubColumn.KEEP)) {
+                    continue;
+                }
                 if (child instanceof TextFlow flow) {
                     double lineHeight = lineHeight(flow);
                     double inner = flow.getHeight() - flow.getPadding().getTop() - flow.getPadding().getBottom();
@@ -857,22 +809,23 @@ final class EpubPages implements Pages {
                     for (int i = 1; i <= count; i++) {
                         lines.add(top + flow.getPadding().getTop() + step * i);
                     }
-                    // A heading keeps its first line with the next one: no heading alone at the foot of a page.
-                    if (flow.getStyleClass().contains("keep-with-next")) {
-                        lines.removeLast();
-                    }
                 } else {
                     lines.add(child.getBoundsInParent().getMaxY());
                 }
             }
             double end = column.getHeight();
             breaks.add(0.0);
+            if (opensOnRight) {
+                breaks.add(0.0);
+            }
             double page = Math.max(120, height);
             double top = 0;
             // The lines come in order down the column: each page only looks past the last one.
             int next = 0;
             while (top < end - 1) {
-                double limit = top + page;
+                double from = top;
+                double stop = forced.stream().filter(f -> f > from + 1).findFirst().orElse(end);
+                double limit = Math.min(top + page, stop);
                 double best = -1;
                 while (next < lines.size() && lines.get(next) <= top + 1) {
                     next++;
@@ -883,10 +836,13 @@ final class EpubPages implements Pages {
                 if (best < 0) {
                     best = Math.min(end, limit);
                 }
-                if (limit >= end) {
-                    best = end;
+                if (limit >= stop) {
+                    best = stop;
                 }
                 breaks.add(best);
+                if (opensOnRight && starts.contains(best) && breaks.size() % 2 == 1) {
+                    breaks.add(best);
+                }
                 top = best;
             }
             if (breaks.size() == 1) {

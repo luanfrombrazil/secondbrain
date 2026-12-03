@@ -15,7 +15,7 @@ import java.util.Map;
 public record ReaderSettings(Theme theme, Style style, double size, Spacing spacing, Margins margins,
                              boolean justified, Mode mode) {
 
-    public static final ReaderSettings DEFAULT = new ReaderSettings(Theme.DARK, Style.LATEX, 18, Spacing.NORMAL,
+    public static final ReaderSettings DEFAULT = new ReaderSettings(Theme.DARK, Style.LATEX_BOOK, 18, Spacing.NORMAL,
             Margins.NORMAL, true, Mode.SINGLE);
 
     public enum Theme {
@@ -32,12 +32,19 @@ public record ReaderSettings(Theme theme, Style style, double size, Spacing spac
         }
     }
 
+    private static final class Fonts {
+        static final List<String> LATIN_MODERN = List.of("Latin Modern Roman", "LM Roman 10", "CMU Serif", "Cambria", "Georgia");
+    }
+
     /**
      * The page styles of D-86. The fonts are used when installed; otherwise the closest serif of
      * the system takes their place.
      */
     public enum Style {
-        LATEX("LaTeX padrão", List.of("Latin Modern Roman", "LM Roman 10", "CMU Serif", "Cambria", "Georgia"), null, true),
+        /** The {@code book} class. */
+        LATEX_BOOK("LaTeX livro", Fonts.LATIN_MODERN, null, true),
+        /** The {@code article} class; the name stays as it was first saved. */
+        LATEX("LaTeX artigo", Fonts.LATIN_MODERN, null, true),
         CLASSIC("Clássico", List.of("EB Garamond", "Garamond", "Georgia"), null, false),
         MODERN("Ebook moderno", List.of("Literata", "Georgia"), null, false),
         TEXTBOOK("Livro didático", List.of("Source Serif 4", "Source Serif Pro", "Georgia"), "Roboto Medium", false);
@@ -164,6 +171,11 @@ public record ReaderSettings(Theme theme, Style style, double size, Spacing spac
                 pick(Margins.class, data.get("margins"), DEFAULT.margins),
                 !(data.get("justified") instanceof Boolean b) || b,
                 pick(Mode.class, data.get("mode"), DEFAULT.mode));
+    }
+
+    /** A page style as it was saved by its name, or the one given. */
+    public static Style style(Object value, Style fallback) {
+        return pick(Style.class, value, fallback);
     }
 
     private static <E extends Enum<E>> E pick(Class<E> type, Object value, E fallback) {

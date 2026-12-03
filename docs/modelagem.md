@@ -869,7 +869,13 @@ Cuidados:
 - **Gavetas:** sumário, marcações e notas, e busca no livro.
 - **Painel Aa:** tema (claro, sépia, escuro), estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura.
 - **Modos:** página única, página dupla (como folhas de papel com sombra e número, ou só o texto) e rolagem infinita, um texto contínuo em que os capítulos seguem um após o outro.
-- **Estilos da página:** **LaTeX padrão** (o padrão: Latin Modern embutido, justificado com hifenização, recuo de parágrafo sem espaço entre parágrafos, seções numeradas, número de página centralizado), **Clássico** (EB Garamond, com capitular), **Ebook moderno** (Literata) e **Livro didático** (Source Serif com títulos em Inter).
+- **Estilos da página:**
+  - **LaTeX livro** (o padrão dos livros): a classe `book`, em Latin Modern. O capítulo abre numa página nova, à direita na página dupla, com “Capítulo N” e o título grandes; seções N.M numeradas; cabeçalho corrido com o capítulo à esquerda e a seção à direita.
+  - **LaTeX artigo** (o padrão dos artigos): a classe `article`, com título e seções numerados em negrito, sem quebra, e o número da página centralizado.
+  - **Clássico** (EB Garamond): título centralizado com ornamento, capitular na primeira letra do texto e seções em versalete.
+  - **Ebook moderno** (Literata): número grande e claro acima do título, com um traço embaixo.
+  - **Livro didático** (Source Serif com títulos em Roboto): o capítulo e a parte numa linha pequena acima do título.
+- **Estrutura do EPUB:** partes, capítulos, seções, epígrafes e resumos são reconhecidos pelas tags de título, pelo `epub:type`, pelas classes e estilos do livro, pelo sumário e, por último, pela aparência. Uma parte tem uma página só dela. O número do capítulo é o do próprio livro; só num livro sem números o leitor conta os capítulos.
 - **Marcações** são um sublinhado na cor da nota (D-82); o comentário de uma marcação é uma nota com fita.
 - **Artigos** abrem no mesmo leitor dos livros. Não há extração de referências nem janela de citação (decidido em 29/11/2026).
 - A página dupla existe aqui; a D-77 (sem página dupla) vale só para o papel da nota aberto a partir do grafo.
@@ -1248,7 +1254,7 @@ Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.
 | **Barra de progresso** | Mostra a página, o capítulo e quanto falta para o fim dele; arrastar pula. | |
 | **Sumário, Buscar, Marcações** | Abrem as gavetas. | |
 | **Selecionar um trecho** | Marca com a cor da nota e permite escrever um comentário. | A marcação é uma nota com fita (D-82). |
-| **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O estilo padrão é o LaTeX padrão. |
+| **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O padrão é LaTeX livro nos livros e LaTeX artigo nos artigos; cada um guarda a sua escolha de estilo. |
 
 ### 5.14 Versões (futuro, D-87)
 

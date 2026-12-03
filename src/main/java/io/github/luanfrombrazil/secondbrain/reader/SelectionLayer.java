@@ -36,6 +36,9 @@ final class SelectionLayer extends Pane {
     static final String BLOCK = "secondbrain.block";
     static final String OFFSET = "secondbrain.offset";
     static final String TEXT = "secondbrain.text";
+    /** The characters of the block a text shows: a paragraph may be set as more than one. */
+    static final String FROM = "secondbrain.from";
+    static final String TO = "secondbrain.to";
     private static final Color SELECTION = Color.web("#3574f0", 0.32);
 
     private final List<TextFlow> flows = new ArrayList<>();
@@ -116,11 +119,7 @@ final class SelectionLayer extends Pane {
     void drawMarks(List<Pages.Mark> chapterMarks) {
         marks.getChildren().clear();
         for (Pages.Mark mark : chapterMarks) {
-            TextFlow flow = flowOf(mark.chapter(), mark.block());
-            if (flow == null) {
-                continue;
-            }
-            for (double[] line : lines(flow, mark.start(), mark.end())) {
+            for (double[] line : lines(mark.chapter(), mark.block(), mark.start(), mark.end())) {
                 Line underline = new Line(line[0], line[3] - 1, line[2], line[3] - 1);
                 underline.setStroke(Color.web(mark.color()));
                 underline.setStrokeWidth(2.2);
@@ -142,18 +141,19 @@ final class SelectionLayer extends Pane {
         List<Range> ranges = new ArrayList<>();
         for (int i = firstFlow; i <= lastFlow; i++) {
             TextFlow flow = flows.get(i);
-            int length = text(flow).length();
-            int start = i == firstFlow ? firstIndex : 0;
-            int end = i == lastFlow ? lastIndex : length;
-            if (end > start) {
+            int start = i == firstFlow ? firstIndex : from(flow);
+            int end = i == lastFlow ? lastIndex : to(flow);
+            Range last = ranges.isEmpty() ? null : ranges.getLast();
+            if (end > start && last != null && last.chapter() == chapter(flow) && last.block() == block(flow)) {
+                ranges.set(ranges.size() - 1, new Range(last.chapter(), last.block(), last.start(), end));
+            } else if (end > start) {
                 ranges.add(new Range(chapter(flow), block(flow), start, end));
             }
         }
         current = ranges;
         selection.getChildren().clear();
         for (Range range : ranges) {
-            TextFlow flow = flowOf(range.chapter(), range.block());
-            for (double[] line : lines(flow, range.start(), range.end())) {
+            for (double[] line : lines(range.chapter(), range.block(), range.start(), range.end())) {
                 javafx.scene.shape.Rectangle box = new javafx.scene.shape.Rectangle(line[0], line[1],
                         Math.max(1, line[2] - line[0]), Math.max(1, line[3] - line[1]));
                 box.setFill(SELECTION);
@@ -163,10 +163,22 @@ final class SelectionLayer extends Pane {
     }
 
     /** The rectangles of the lines a range covers, {left, top, right, bottom}, in this layer. */
+    private List<double[]> lines(int chapter, int block, int start, int end) {
+        List<double[]> rects = new ArrayList<>();
+        for (TextFlow flow : flows) {
+            int from = Math.max(start, from(flow));
+            int to = Math.min(end, to(flow));
+            if (chapter(flow) == chapter && block(flow) == block && to > from) {
+                rects.addAll(lines(flow, from, to));
+            }
+        }
+        return rects;
+    }
+
     private List<double[]> lines(TextFlow flow, int start, int end) {
         List<double[]> rects = new ArrayList<>();
         int offset = offset(flow);
-        PathElement[] elements = flow.rangeShape(start + offset, end + offset);
+        PathElement[] elements = flow.rangeShape(Math.max(0, start + offset), Math.max(0, end + offset));
         double minX = Double.MAX_VALUE;
         double minY = Double.MAX_VALUE;
         double maxX = -Double.MAX_VALUE;
@@ -233,7 +245,7 @@ final class SelectionLayer extends Pane {
         Point2D local = flow.sceneToLocal(sceneX, sceneY);
         HitInfo hit = flow.hitTest(local);
         int index = hit.getInsertionIndex() - offset(flow);
-        return Math.max(0, Math.min(text(flow).length(), index));
+        return Math.max(from(flow), Math.min(to(flow), index));
     }
 
     private TextFlow flowOf(int chapter, int block) {
@@ -270,6 +282,14 @@ final class SelectionLayer extends Pane {
 
     private static int offset(TextFlow flow) {
         return flow.getProperties().get(OFFSET) instanceof Integer i ? i : 0;
+    }
+
+    private static int from(TextFlow flow) {
+        return flow.getProperties().get(FROM) instanceof Integer i ? i : 0;
+    }
+
+    private static int to(TextFlow flow) {
+        return flow.getProperties().get(TO) instanceof Integer i ? i : text(flow).length();
     }
 
     private static String text(TextFlow flow) {

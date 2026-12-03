@@ -6,15 +6,18 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -25,14 +28,53 @@ import java.util.zip.ZipFile;
  */
 public final class EpubBook {
 
-    /** One block of text. A heading has a level from 1 to 6; a paragraph has level 0. */
-    public record Block(int level, String text) {
+    /** What a block is in the book. */
+    public enum Role {
+        PART, CHAPTER, SECTION, SUBSECTION,
+        /** A line above a title with its number: "Capítulo 3". */
+        KICKER,
+        EPIGRAPH,
+        /** The topics or the summary at the start of a chapter. */
+        SUMMARY,
+        BODY;
+
         public boolean heading() {
-            return level > 0;
+            return ordinal() <= KICKER.ordinal();
         }
     }
 
-    public record Chapter(String title, List<Block> blocks) {
+    /**
+     * One block of text. A heading has a level from 1 to 6; a paragraph has level 0.
+     *
+     * @param split where the title itself starts, after its number or label ("1. ", "Livro I "), or 0
+     */
+    public record Block(int level, String text, Role role, int split) {
+
+        public Block(int level, String text) {
+            this(level, text, level == 0 ? Role.BODY : level == 1 ? Role.CHAPTER : level == 2 ? Role.SECTION
+                    : Role.SUBSECTION, 0);
+        }
+
+        public boolean heading() {
+            return role.heading();
+        }
+
+        /** The number or label in front of the title, without the mark that ends it; "" when there is none. */
+        public String label() {
+            return text.substring(0, split).replaceAll("[\\s.:–—-]+$", "").replaceAll("^(\\d+)\\)$", "$1");
+        }
+
+        public String title() {
+            return text.substring(split);
+        }
+    }
+
+    /** @param number the number of the chapter, the book's own or counted, or "" */
+    public record Chapter(String title, List<Block> blocks, String number) {
+
+        public Chapter(String title, List<Block> blocks) {
+            this(title, blocks, "");
+        }
     }
 
     private static final Set<String> HEADINGS = Set.of("h1", "h2", "h3", "h4", "h5", "h6");
@@ -53,7 +95,8 @@ public final class EpubBook {
                 Element item = (Element) items.item(i);
                 manifest.put(item.getAttribute("id"), item.getAttribute("href"));
             }
-            Map<String, String> titles = navTitles(zip, opf, opfPath, manifest);
+            Map<String, List<EpubStructure.Label>> contents = contents(zip, opf, opfPath);
+            Map<String, String> sheets = new HashMap<>();
             List<Chapter> chapters = new ArrayList<>();
             NodeList spine = opf.getElementsByTagNameNS("*", "itemref");
             for (int i = 0; i < spine.getLength(); i++) {
@@ -62,28 +105,77 @@ public final class EpubBook {
                     continue;
                 }
                 String path = resolve(opfPath, href);
-                List<Block> blocks = new ArrayList<>();
+                List<EpubStructure.Label> labels = contents.getOrDefault(path, List.of());
+                List<Block> blocks;
                 try {
                     Document page = xml(zip, path);
-                    NodeList bodies = page.getElementsByTagNameNS("*", "body");
-                    if (bodies.getLength() > 0) {
-                        collect(bodies.item(0), blocks);
-                    }
+                    blocks = blocks(page, styles(zip, path, page, sheets), labels);
                 } catch (IOException broken) {
                     continue;
                 }
                 if (blocks.isEmpty()) {
                     continue;
                 }
-                String title = titles.get(path);
+                String title = labels.isEmpty() ? null : labels.getFirst().text();
                 if (title == null) {
                     title = blocks.stream().filter(Block::heading).map(Block::text).findFirst()
                             .orElse("Capítulo " + (chapters.size() + 1));
                 }
                 chapters.add(new Chapter(title, blocks));
             }
-            return chapters;
+            return numbered(chapters);
         }
+    }
+
+    private static final Pattern CHAPTER_NUMBER = Pattern.compile(
+            "(?:(?:cap[ií]tulo|chapter|cap\\.)\\s*)?(\\d+(?:\\.\\d+)*|[IVXLC]+)[.:]?",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** What comes before and after the chapters of a book, and is not counted among them. */
+    private static final Pattern UNNUMBERED = Pattern.compile(
+            "(?:pref[aá]cio|pr[oó]logo|ep[ií]logo|posf[aá]cio|introdu|apresenta|agradec|sum[aá]rio|[ií]ndice|gloss|refer[eê]nc"
+                    + "|bibliog|notas|sobre |cr[eé]ditos|capa|folha de rosto|dedicat|ap[eê]ndice|anexo|preface|prologue|epilogue"
+                    + "|foreword|introduction|acknowledg|contents|index|notes|about |copyright|cover|dedication|appendix).*",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** The number a label carries, "3" of "Capítulo 3" or "3.4", or "". */
+    static String number(String label) {
+        Matcher number = CHAPTER_NUMBER.matcher(label.strip());
+        return number.matches() ? number.group(1) : "";
+    }
+
+    /** Gives each chapter its number: the book's own or, in a book with none, its place among the chapters. */
+    private static List<Chapter> numbered(List<Chapter> chapters) {
+        List<Chapter> result = new ArrayList<>();
+        for (Chapter chapter : chapters) {
+            List<Block> blocks = chapter.blocks();
+            String number = "";
+            for (int i = 0; i < blocks.size(); i++) {
+                if (blocks.get(i).role() == Role.CHAPTER) {
+                    number = number(blocks.get(i).label());
+                    if (number.isEmpty() && i > 0 && blocks.get(i - 1).role() == Role.KICKER) {
+                        number = number(blocks.get(i - 1).text());
+                    }
+                    if (number.isEmpty()) {
+                        number = number(blocks.get(i).title());
+                    }
+                    break;
+                }
+            }
+            result.add(new Chapter(chapter.title(), blocks, number));
+        }
+        if (result.stream().anyMatch(c -> !c.number().isEmpty())) {
+            return result;
+        }
+        int count = 0;
+        for (int i = 0; i < result.size(); i++) {
+            Chapter chapter = result.get(i);
+            Block title = chapter.blocks().stream().filter(b -> b.role() == Role.CHAPTER).findFirst().orElse(null);
+            if (title != null && !UNNUMBERED.matcher(title.text()).matches()
+                    && chapter.blocks().stream().anyMatch(b -> b.role() == Role.BODY && b.text().length() > 150)) {
+                result.set(i, new Chapter(chapter.title(), chapter.blocks(), String.valueOf(++count)));
+            }
+        }
+        return result;
     }
 
     /** Elements that end the paragraph being gathered: what comes after them starts a new one. */
@@ -91,31 +183,58 @@ public final class EpubBook {
             "main", "figure", "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "hr", "body", "center");
 
     /** The headings and paragraphs of a page of XHTML, for tests. */
-    static List<Block> blocks(String xhtml) throws IOException {
-        try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(true);
-            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-            factory.setExpandEntityReferences(false);
-            Document page = factory.newDocumentBuilder().parse(
-                    new java.io.ByteArrayInputStream(xhtml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-            List<Block> blocks = new ArrayList<>();
-            NodeList bodies = page.getElementsByTagNameNS("*", "body");
-            if (bodies.getLength() > 0) {
-                collect(bodies.item(0), blocks);
+    static List<Block> blocks(String xhtml, EpubStructure.Label... labels) throws IOException {
+        Document page = xml(new ByteArrayInputStream(xhtml.getBytes(StandardCharsets.UTF_8)));
+        return blocks(page, styles(null, "", page, new HashMap<>()), List.of(labels));
+    }
+
+    private static List<Block> blocks(Document page, EpubStyles styles, List<EpubStructure.Label> labels) {
+        List<EpubStructure.Raw> raws = new ArrayList<>();
+        NodeList bodies = page.getElementsByTagNameNS("*", "body");
+        if (bodies.getLength() > 0) {
+            collect(bodies.item(0), raws);
+        }
+        return EpubStructure.name(raws, styles, labels);
+    }
+
+    /** The style sheets of a page: the ones it links to, read once for the whole book, and its own. */
+    private static EpubStyles styles(ZipFile zip, String path, Document page, Map<String, String> sheets) {
+        EpubStyles styles = new EpubStyles();
+        NodeList links = page.getElementsByTagNameNS("*", "link");
+        for (int i = 0; zip != null && i < links.getLength(); i++) {
+            Element link = (Element) links.item(i);
+            if (link.getAttribute("rel").contains("stylesheet")) {
+                styles.add(sheets.computeIfAbsent(resolve(path, link.getAttribute("href")), name -> text(zip, name)));
             }
-            return blocks;
-        } catch (javax.xml.parsers.ParserConfigurationException | org.xml.sax.SAXException e) {
-            throw new IOException(e);
+        }
+        NodeList own = page.getElementsByTagNameNS("*", "style");
+        for (int i = 0; i < own.getLength(); i++) {
+            styles.add(own.item(i).getTextContent());
+        }
+        return styles;
+    }
+
+    private static String text(ZipFile zip, String name) {
+        ZipEntry entry = zip.getEntry(name);
+        if (entry == null) {
+            return "";
+        }
+        try (InputStream in = zip.getInputStream(entry)) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException unreadable) {
+            return "";
         }
     }
+
+    /** Where a title may go on after its number or its first line; never part of the text. */
+    private static final char BREAK = '';
 
     /**
      * The headings and paragraphs, in order. Text and inline elements (a link, an italic, a span)
      * are gathered into one paragraph, which only ends where a block starts (a paragraph, a div,
      * a heading, a list item) or at two line breaks in a row. A block with blocks inside is split into them.
      */
-    private static void collect(Node node, List<Block> into) {
+    private static void collect(Node node, List<EpubStructure.Raw> into) {
         StringBuilder paragraph = new StringBuilder();
         boolean afterBreak = false;
         for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
@@ -136,41 +255,75 @@ public final class EpubBook {
             }
             if (name.equals("br")) {
                 if (afterBreak) {
-                    flush(paragraph, into);
+                    flush(node, 0, paragraph, into);
                     afterBreak = false;
                 } else {
-                    paragraph.append(' ');
+                    paragraph.append(' ').append(BREAK);
                     afterBreak = true;
                 }
                 continue;
             }
             afterBreak = false;
             if (HEADINGS.contains(name)) {
-                flush(paragraph, into);
-                String text = clean(child.getTextContent());
-                if (!text.isEmpty()) {
-                    into.add(new Block(name.charAt(1) - '0', text));
-                }
+                flush(node, 0, paragraph, into);
+                inline(child, paragraph);
+                flush(child, name.charAt(1) - '0', paragraph, into);
             } else if (PARAGRAPHS.contains(name) || BLOCKS.contains(name) || hasBlocks(child)) {
-                flush(paragraph, into);
+                flush(node, 0, paragraph, into);
                 collect(child, into);
             } else {
                 // An inline element: its text joins the paragraph, with the spaces around it as written.
-                paragraph.append(child.getTextContent());
+                boolean first = paragraph.toString().isBlank();
+                inline(child, paragraph);
+                if (first && isNumber(child)) {
+                    paragraph.append(BREAK);
+                }
             }
         }
-        flush(paragraph, into);
+        flush(node, 0, paragraph, into);
     }
 
-    private static void flush(StringBuilder paragraph, List<Block> into) {
-        String text = clean(paragraph.toString());
-        if (!text.isEmpty()) {
-            into.add(new Block(0, text));
+    /** The text of an element, with the line breaks and the number it starts with marked. */
+    private static void inline(Node node, StringBuilder into) {
+        boolean first = true;
+        for (Node child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE) {
+                into.append(child.getTextContent());
+            } else if (child.getNodeType() == Node.ELEMENT_NODE && nameOf(child).equals("br")) {
+                into.append(BREAK);
+            } else if (child.getNodeType() == Node.ELEMENT_NODE) {
+                inline(child, into);
+                if (first && isNumber(child)) {
+                    into.append(BREAK);
+                }
+            } else {
+                continue;
+            }
+            first &= child.getTextContent().isBlank();
         }
-        paragraph.setLength(0);
     }
 
-    private static String nameOf(Node node) {
+    private static boolean isNumber(Node node) {
+        return node.getTextContent().strip().matches("\\d+(\\.\\d+)*");
+    }
+
+    private static void flush(Node node, int level, StringBuilder paragraph, List<EpubStructure.Raw> into) {
+        String raw = paragraph.toString();
+        paragraph.setLength(0);
+        String text = clean(raw.replace(String.valueOf(BREAK), ""));
+        if (text.isEmpty()) {
+            return;
+        }
+        String heading = clean(raw.replace(BREAK, ' '));
+        int split = 0;
+        for (int at = raw.indexOf(BREAK); at >= 0 && split == 0; at = raw.indexOf(BREAK, at + 1)) {
+            int before = clean(raw.substring(0, at).replace(BREAK, ' ')).length();
+            split = before > 0 && before < heading.length() ? before + 1 : 0;
+        }
+        into.add(new EpubStructure.Raw((Element) node, text, heading, split, level));
+    }
+
+    static String nameOf(Node node) {
         return (node.getLocalName() == null ? node.getNodeName() : node.getLocalName()).toLowerCase(java.util.Locale.ROOT);
     }
 
@@ -186,42 +339,40 @@ public final class EpubBook {
         return false;
     }
 
-    /** The titles of the table of contents, by the file they point at (EPUB 3 nav, or EPUB 2 NCX). */
-    private static Map<String, String> navTitles(ZipFile zip, Document opf, String opfPath, Map<String, String> manifest) {
-        Map<String, String> titles = new HashMap<>();
+    /** The entries of the table of contents, by the file they point at (EPUB 3 nav, or EPUB 2 NCX). */
+    private static Map<String, List<EpubStructure.Label>> contents(ZipFile zip, Document opf, String opfPath) {
+        Map<String, List<EpubStructure.Label>> labels = new HashMap<>();
         NodeList items = opf.getElementsByTagNameNS("*", "item");
         for (int i = 0; i < items.getLength(); i++) {
             Element item = (Element) items.item(i);
-            boolean nav = item.getAttribute("properties").contains("nav");
             boolean ncx = "application/x-dtbncx+xml".equals(item.getAttribute("media-type"));
-            if (!nav && !ncx) {
+            if (!ncx && !item.getAttribute("properties").contains("nav")) {
                 continue;
             }
             String path = resolve(opfPath, item.getAttribute("href"));
             try {
-                Document toc = xml(zip, path);
-                if (ncx) {
-                    NodeList points = toc.getElementsByTagNameNS("*", "navPoint");
-                    for (int p = 0; p < points.getLength(); p++) {
-                        Element point = (Element) points.item(p);
-                        Element label = (Element) point.getElementsByTagNameNS("*", "text").item(0);
-                        Element content = (Element) point.getElementsByTagNameNS("*", "content").item(0);
-                        if (label != null && content != null) {
-                            titles.putIfAbsent(withoutAnchor(resolve(path, content.getAttribute("src"))), clean(label.getTextContent()));
+                NodeList points = xml(zip, path).getElementsByTagNameNS("*", ncx ? "navPoint" : "a");
+                for (int p = 0; p < points.getLength(); p++) {
+                    Element point = (Element) points.item(p);
+                    Element label = ncx ? (Element) point.getElementsByTagNameNS("*", "text").item(0) : point;
+                    Element target = ncx ? (Element) point.getElementsByTagNameNS("*", "content").item(0) : point;
+                    if (label == null || target == null) {
+                        continue;
+                    }
+                    int depth = ncx ? 1 : 0;
+                    for (Node up = point.getParentNode(); up != null; up = up.getParentNode()) {
+                        if (up.getNodeType() == Node.ELEMENT_NODE && nameOf(up).equals(ncx ? "navpoint" : "ol")) {
+                            depth++;
                         }
                     }
-                } else {
-                    NodeList links = toc.getElementsByTagNameNS("*", "a");
-                    for (int p = 0; p < links.getLength(); p++) {
-                        Element link = (Element) links.item(p);
-                        titles.putIfAbsent(withoutAnchor(resolve(path, link.getAttribute("href"))), clean(link.getTextContent()));
-                    }
+                    labels.computeIfAbsent(withoutAnchor(resolve(path, target.getAttribute(ncx ? "src" : "href"))),
+                            f -> new ArrayList<>()).add(new EpubStructure.Label(clean(label.getTextContent()), depth));
                 }
             } catch (IOException | RuntimeException ignored) {
                 // a book without a usable table of contents takes the titles from its headings
             }
         }
-        return titles;
+        return labels;
     }
 
     private static String withoutAnchor(String path) {
@@ -233,7 +384,7 @@ public final class EpubBook {
     static String resolve(String from, String href) {
         int slash = from.lastIndexOf('/');
         String base = slash < 0 ? "" : from.substring(0, slash + 1);
-        String target = java.net.URLDecoder.decode(href.replace("+", "%2B"), java.nio.charset.StandardCharsets.UTF_8);
+        String target = java.net.URLDecoder.decode(href.replace("+", "%2B"), StandardCharsets.UTF_8);
         java.util.Deque<String> parts = new java.util.ArrayDeque<>();
         for (String part : (base + target).split("/")) {
             if (part.equals("..")) {
@@ -255,6 +406,12 @@ public final class EpubBook {
             throw new IOException("Missing entry in EPUB: " + name);
         }
         try (InputStream in = zip.getInputStream(entry)) {
+            return xml(in);
+        }
+    }
+
+    private static Document xml(InputStream in) throws IOException {
+        try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
             factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
