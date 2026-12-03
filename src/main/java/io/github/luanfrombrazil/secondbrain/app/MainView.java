@@ -3181,6 +3181,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             vault.fillIfEmpty(editor.track(), card);
             noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
+            noteEditor.setCitations(() -> citations(card));
             // As in the screens: while writing, the graph gives way to the editor and the preview.
             // The note gives way first: the explorer and the card editor keep their width.
             noteEditor.setMinWidth(0);
@@ -3351,6 +3352,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /** The other cards of the open level, named by file name, or by path when the name repeats. */
+    /** What Inserir citação lists: the works of the Biblioteca, by the key the Estante gives them. */
+    private List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> citations(Card card) {
+        List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> found = new ArrayList<>();
+        for (var item : libraryItems) {
+            String detail = java.util.stream.Stream.of(item.author(), item.year()).filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.joining(", "));
+            found.add(new io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation(
+                    ShelfBridge.citeKey(item), item.title(), detail.isEmpty() ? null : detail));
+        }
+        return found;
+    }
+
     private List<NoteLinks.Target> linkTargets(Card current) {
         Map<String, Long> repeated = new HashMap<>();
         editor.level().forEach(c -> repeated.merge(fileName(c), 1L, Long::sum));

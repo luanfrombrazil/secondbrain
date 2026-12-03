@@ -169,11 +169,16 @@ final class ShelfBridge {
         }
     }
 
-    /** A plain @article entry from what the file says about itself. */
-    static String bibtex(LibraryItem item) {
+    /** The BibTeX key of a work: the first word of the author and the year, as in stewart2013. */
+    static String citeKey(LibraryItem item) {
         String first = item.author() == null ? "anon" : item.author().split("[ ,]+")[0];
         String key = (first + (item.year() == null ? "" : item.year())).toLowerCase().replaceAll("[^a-z0-9]", "");
-        StringBuilder entry = new StringBuilder("@article{").append(key.isEmpty() ? "item" : key).append(",\n");
+        return key.isEmpty() ? "item" : key;
+    }
+
+    /** A plain @article entry from what the file says about itself. */
+    static String bibtex(LibraryItem item) {
+        StringBuilder entry = new StringBuilder("@article{").append(citeKey(item)).append(",\n");
         entry.append("  title = {").append(item.title()).append("},\n");
         if (item.author() != null) {
             entry.append("  author = {").append(item.author()).append("},\n");

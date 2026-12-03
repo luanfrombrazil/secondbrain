@@ -185,10 +185,17 @@ public final class NoteEditorPane extends BorderPane {
         bold.setOnAction(e -> wrapSelection("\\textbf{", "}"));
         Button italic = toolButton(glyph("I", "tool-italic"), "Itálico");
         italic.setOnAction(e -> wrapSelection("\\textit{", "}"));
-        Button section = toolButton(glyph("§", "tool-glyph"), "Seção");
-        section.setOnAction(e -> wrapSelection("\\section{", "}"));
-        Button equation = toolButton(glyph("∑", "tool-glyph"), "Equação");
-        equation.setOnAction(e -> wrapSelection("\\begin{equation}\n  ", "\n\\end{equation}"));
+        Button headings = toolButton(glyph("H", "tool-bold"), "Títulos");
+        headings.getStyleClass().add("headings-button");
+        headings.setOnAction(e -> showHeadings(headings));
+        Button inlineMath = toolButton(glyph("$", "tool-glyph"), "Matemática no texto");
+        inlineMath.setOnAction(e -> wrapSelection("$", "$"));
+        Button displayMath = toolButton(glyph("∑", "tool-glyph"), "Matemática em destaque");
+        displayMath.setOnAction(e -> wrapSelection("\\[\n  ", "\n\\]"));
+        Button figure = toolButton(Icons.icon("image", 16), "Inserir figura");
+        figure.setOnAction(e -> insertFigure());
+        Button cite = toolButton(Icons.icon("quote", 16), "Inserir citação");
+        cite.setOnAction(e -> showCitations(cite));
         Button link = toolButton(Icons.icon("link", 16), "Ligar a outra nota");
         link.setOnAction(e -> {
             code.insertText(code.getCaretPosition(), LINK_START);
@@ -198,8 +205,8 @@ public final class NoteEditorPane extends BorderPane {
         list.setOnAction(e -> list());
         Pane toolSpace = new Pane();
         HBox.setHgrow(toolSpace, Priority.ALWAYS);
-        HBox tools = new HBox(2, undo, redo, divider(), bold, italic, divider(), section, equation, list, link,
-                toolSpace, reading, compileButton);
+        HBox tools = new HBox(2, undo, redo, divider(), headings, bold, italic, divider(), inlineMath, displayMath,
+                divider(), list, link, figure, cite, toolSpace, reading, compileButton);
         tools.setAlignment(Pos.CENTER_LEFT);
         tools.getStyleClass().add("note-toolbar");
 
@@ -392,12 +399,120 @@ public final class NoteEditorPane extends BorderPane {
 
     private void wrapSelection(String before, String after) {
         var selection = code.getSelection();
-        String selected = code.getSelectedText();
-        code.replaceText(selection, before + selected + after);
-        if (selected.isEmpty()) {
-            code.moveTo(selection.getStart() + before.length());
-        }
+        apply(TexEdits.wrap(code.getText(), selection.getStart(), selection.getEnd(), before, after));
+    }
+
+    private void apply(TexEdits.Edit edit) {
+        code.replaceText(edit.start(), edit.end(), edit.text());
+        code.selectRange(edit.selectStart(), edit.selectEnd());
+        code.requestFollowCaret();
         code.requestFocus();
+    }
+
+    /** A work the note can cite: its BibTeX key, and the title shown in the list. */
+    public record Citation(String key, String title, String detail) {
+    }
+
+    private Supplier<Path> imagePicker = this::chooseImage;
+    private Supplier<List<Citation>> citations = List::of;
+
+    /** Where the pictures of Inserir figura come from; by default, a file dialog. */
+    public void setImagePicker(Supplier<Path> picker) {
+        imagePicker = picker;
+    }
+
+    /** The works Inserir citação lists: the card's bibliography first, then the Biblioteca. */
+    public void setCitations(Supplier<List<Citation>> source) {
+        citations = source;
+    }
+
+    private Path chooseImage() {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Imagens",
+                "*.png", "*.jpg", "*.jpeg", "*.pdf", "*.eps", "*.svg"));
+        java.io.File file = chooser.showOpenDialog(getScene() == null ? null : getScene().getWindow());
+        return file == null ? null : file.toPath();
+    }
+
+    /** The headings, each written at its own size. */
+    private void showHeadings(javafx.scene.Node under) {
+        ContextMenu menu = new ContextMenu();
+        double[] sizes = {13, 19, 17, 15, 13, 12};
+        for (TexEdits.Heading heading : TexEdits.Heading.values()) {
+            Label label = new Label(heading.label());
+            label.setStyle("-fx-font-size: " + sizes[heading.ordinal()] + "px;"
+                    + (heading == TexEdits.Heading.TEXT ? "" : " -fx-font-weight: bold;"));
+            MenuItem item = new MenuItem(null, label);
+            item.getStyleClass().add("heading-item");
+            item.setOnAction(e -> {
+                var selection = code.getSelection();
+                apply(TexEdits.heading(code.getText(), selection.getStart(), selection.getEnd(), heading));
+            });
+            menu.getItems().add(item);
+        }
+        menu.show(under, javafx.geometry.Side.BOTTOM, 0, 2);
+    }
+
+    /**
+     * Inserir figura: the picture is copied into the card's folder (named like the note, made if
+     * missing) and a figure goes in at the cursor, with the cursor in its caption.
+     */
+    void insertFigure() {
+        Path picture = imagePicker.get();
+        if (picture == null) {
+            return;
+        }
+        try {
+            Path tex = texFile.get();
+            String name = tex.getFileName().toString();
+            Path folder = tex.resolveSibling(name.endsWith(".tex") ? name.substring(0, name.length() - 4) : name);
+            Files.createDirectories(folder);
+            java.util.Set<String> taken = new java.util.HashSet<>();
+            try (var files = Files.list(folder)) {
+                files.forEach(f -> taken.add(f.getFileName().toString()));
+            }
+            String copied = TexEdits.imageName(picture.getFileName().toString(), taken);
+            Files.copy(picture, folder.resolve(copied));
+            String label = copied.substring(0, copied.lastIndexOf('.'));
+            apply(TexEdits.figure(code.getText(), code.getCaretPosition(), copied, label));
+        } catch (IOException e) {
+            status.setText("Não foi possível copiar a imagem: " + e.getMessage());
+        }
+    }
+
+    /** Inserir citação: the works linked to the card and those of the Biblioteca, by their key. */
+    private void showCitations(javafx.scene.Node under) {
+        ContextMenu menu = new ContextMenu();
+        for (Citation citation : citations.get()) {
+            Label title = new Label(citation.title());
+            Label detail = new Label(citation.key() + (citation.detail() == null ? "" : "  ·  " + citation.detail()));
+            detail.getStyleClass().add("label-text");
+            MenuItem item = new MenuItem(null, new VBox(1, title, detail));
+            item.setOnAction(e -> {
+                var selection = code.getSelection();
+                apply(TexEdits.cite(code.getText(), selection.getStart(), selection.getEnd(), citation.key()));
+            });
+            menu.getItems().add(item);
+        }
+        if (menu.getItems().isEmpty()) {
+            MenuItem none = new MenuItem("Nenhuma obra");
+            none.setDisable(true);
+            menu.getItems().add(none);
+        }
+        menu.show(under, javafx.geometry.Side.BOTTOM, 0, 2);
+    }
+
+    /** For tests: the text being edited, and where the cursor is. */
+    String text() {
+        return code.getText();
+    }
+
+    int caret() {
+        return code.getCaretPosition();
+    }
+
+    void select(int start, int end) {
+        code.selectRange(start, end);
     }
 
     /** Right after "\\nota{", offers the notes of the track and writes the chosen one. */

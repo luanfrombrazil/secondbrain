@@ -92,9 +92,16 @@ public final class TectonicCompiler {
         String fileName = texFile.getFileName().toString();
         Path copy = outputFolder.resolve(fileName);
         Files.writeString(copy, content, StandardCharsets.UTF_8);
-        Process process = new ProcessBuilder(executable.toString(), "-X", "compile", fileName,
-                "--synctex", "--outdir", ".",
-                "-Z", "search-path=" + texFile.toAbsolutePath().getParent())
+        List<String> command = new java.util.ArrayList<>(List.of(executable.toString(), "-X", "compile", fileName,
+                "--synctex", "--outdir", ".", "-Z", "search-path=" + texFile.toAbsolutePath().getParent()));
+        // The pictures of the note live in the card's folder, named like the note.
+        String stem = fileName.endsWith(".tex") ? fileName.substring(0, fileName.length() - 4) : fileName;
+        Path folder = texFile.toAbsolutePath().getParent().resolve(stem);
+        if (Files.isDirectory(folder)) {
+            command.add("-Z");
+            command.add("search-path=" + folder);
+        }
+        Process process = new ProcessBuilder(command)
                 .directory(outputFolder.toAbsolutePath().toFile())
                 .redirectErrorStream(true)
                 .start();

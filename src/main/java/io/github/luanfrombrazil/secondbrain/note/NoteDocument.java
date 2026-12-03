@@ -44,6 +44,10 @@ public final class NoteDocument {
 
     private static String header(String preamble, String title, String source) {
         String start = preamble.endsWith("\n") ? preamble : preamble + "\n";
+        // A figure needs graphicx: added here when neither the preamble nor the note loads it.
+        if (source.contains("\\includegraphics") && !TexEdits.loadsGraphicx(preamble) && !TexEdits.loadsGraphicx(source)) {
+            start += "\\usepackage{graphicx}\n";
+        }
         return start + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + title + "}\n\\author{}\n"
                 + overrides(source) + "\n" + SOURCE_MARK;
     }

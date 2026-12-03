@@ -53,4 +53,13 @@ class NoteDocumentTest {
     void aTextWithoutDocumentMarkersIsWrapped() {
         assertEquals("\\begin{document}\nsó texto\n\\end{document}", NoteDocument.source("só texto\n"));
     }
+
+    @Test
+    void aFigureBringsGraphicxWhenNothingLoadsIt() {
+        String figure = "\\begin{document}\n\\includegraphics{a.png}\n\\end{document}";
+        assertTrue(NoteDocument.compose("\\documentclass{article}", "T", figure).contains("\\usepackage{graphicx}"));
+        String loaded = NoteDocument.compose("\\documentclass{article}\n\\usepackage{graphicx}", "T", figure);
+        assertEquals(loaded.indexOf("graphicx"), loaded.lastIndexOf("graphicx"));
+        assertTrue(!NoteDocument.compose("\\documentclass{article}", "T", SOURCE).contains("graphicx"));
+    }
 }
