@@ -291,7 +291,7 @@ public final class GraphView extends Region {
                 });
     }
 
-    /** The menu of a card: Abrir, Renomear and Excluir. */
+    /** The menu of a card: Abrir, Renomear, the inner graph (Criar or Abrir) and Excluir. */
     private void showCardMenu(String id, double screenX, double screenY) {
         if (spaceMenu != null) {
             spaceMenu.hide();
@@ -305,13 +305,23 @@ public final class GraphView extends Region {
         });
         javafx.scene.control.MenuItem rename = new javafx.scene.control.MenuItem("Renomear");
         rename.setOnAction(a -> startRename(id));
+        CardData card = cards.get(id);
+        javafx.scene.control.MenuItem inner = new javafx.scene.control.MenuItem(
+                card != null && card.hasInnerGraph() ? "Abrir grafo interno" : "Criar grafo interno");
+        inner.setOnAction(a -> {
+            if (editor != null) {
+                editor.openInnerGraph(id);
+            }
+        });
+        inner.setVisible(card == null || !card.isFile());
         javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Excluir");
         delete.setOnAction(a -> {
             if (editor != null) {
                 editor.deleteCard(id);
             }
         });
-        spaceMenu = new javafx.scene.control.ContextMenu(open, rename, new javafx.scene.control.SeparatorMenuItem(), delete);
+        spaceMenu = new javafx.scene.control.ContextMenu(open, rename, inner,
+                new javafx.scene.control.SeparatorMenuItem(), delete);
         spaceMenu.show(this, screenX, screenY);
     }
 
@@ -1024,11 +1034,6 @@ public final class GraphView extends Region {
         String id = control.cardId();
         switch (control.kind()) {
             case EXPAND -> setExpanded(id, !expanded.contains(id));
-            case MAXIMIZE -> {
-                if (editor != null) {
-                    editor.openInnerGraph(id);
-                }
-            }
             case TASK -> {
                 if (editor != null) {
                     editor.taskToggled(id, control.index());

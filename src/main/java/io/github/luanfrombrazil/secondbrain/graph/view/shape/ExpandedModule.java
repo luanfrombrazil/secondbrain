@@ -14,7 +14,7 @@ import java.util.List;
 
 /**
  * The Módulo expanded (D-95, D-98), as in the screens: it grows in place to the right and down,
- * with the header on top (cap, title, date, progress, collapse and maximize), the content of the
+ * with the header on top (cap, title, date, progress and collapse), the content of the
  * Módulo and of every inner card in a column on the left, and the inner graph on the right.
  */
 public final class ExpandedModule {
@@ -113,12 +113,8 @@ public final class ExpandedModule {
             pen.mono(look.done() + "/" + look.total(), after + 140 * e, headerY, 50 * e, 11 * e, Pen.TEXT_DIM,
                     TextAlignment.LEFT);
         }
-        // Collapse (the arrow up) and open the inner graph, at the right of the header.
-        double buttonY = headerY;
-        double maxX = x + w - margin - 8 * e;
-        drawMaximize(pen, f, maxX, buttonY);
-        double collapseX = maxX - 26 * e;
-        drawCollapse(pen, f, collapseX, buttonY);
+        // Collapse (the arrow up), at the right of the header; the inner graph opens from the card menu.
+        drawCollapse(pen, f, x + w - margin - 8 * e, headerY);
 
         double top = y + HEADER * e;
         g.setStroke(Pen.BORDER);
@@ -311,25 +307,6 @@ public final class ExpandedModule {
         g.setStroke(Pen.TEXT_DIM);
         g.setLineWidth(Math.max(1, 1.5 * e));
         g.strokePolyline(new double[]{cx - arm, cx, cx + arm}, new double[]{cy + arm / 2, cy - arm / 2, cy + arm / 2}, 3);
-    }
-
-    private static void drawMaximize(Pen pen, Frame f, double cx, double cy) {
-        double e = f.e();
-        double size = 18 * e;
-        double target = Math.max(16, size);
-        GraphicsContext g = pen.g();
-        if (f.control(Control.Kind.MAXIMIZE, -1, cx - target / 2, cy - target / 2, target, target)) {
-            g.setFill(Color.web("#ffffff", 0.08));
-            g.fillRoundRect(cx - size / 2, cy - size / 2, size, size, size / 3, size / 3);
-        }
-        double half = 5 * e;
-        double tick = 2.8 * e;
-        g.setStroke(Pen.TEXT_DIM);
-        g.setLineWidth(Math.max(1, 1.4 * e));
-        g.strokePolyline(new double[]{cx - half, cx - half, cx - half + tick},
-                new double[]{cy - half + tick, cy - half, cy - half}, 3);
-        g.strokePolyline(new double[]{cx + half - tick, cx + half, cx + half},
-                new double[]{cy + half, cy + half, cy + half - tick}, 3);
     }
 
     private static void icon(GraphicsContext g, String path, double x, double y, double size, Color color) {

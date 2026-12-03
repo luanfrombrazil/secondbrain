@@ -66,7 +66,7 @@ public interface GraphEditor {
     default void selectionChanged(java.util.Set<String> ids) {
     }
 
-    /** A click on the card's maximize button: shows its inner graph. */
+    /** Criar or Abrir grafo interno in the card menu: shows its inner graph, empty when it had none. */
     default void openInnerGraph(String cardId) {
     }
 

@@ -53,7 +53,7 @@ Baralho, Flashcard e Arquivo são formas do próprio app. As outras quatro o usu
 Inspirada nas caixas de um diagrama de classes, com compartimentos separados por linhas:
 
 1. **Faixa de estado** no topo (azul, amarelo, vermelho ou verde).
-2. **Cabeçalho:** o título, mais os botões **maximizar** (abre o grafo interno) e **expandir** (mostra todas as propriedades).
+2. **Cabeçalho:** o título e o botão **expandir** (mostra todas as propriedades). O grafo interno abre pelo menu do card (clique direito): **Criar grafo interno**, ou **Abrir grafo interno** quando ele já existe.
 3. **Tarefas:** o checklist, se o card tiver essa propriedade. As concluídas ficam marcadas e riscadas.
 4. **Rodapé:** a barra de progresso com a contagem (5/9), se o card tiver essa propriedade, e o ícone do tipo.
 
@@ -65,15 +65,14 @@ Inspirada nas caixas de um diagrama de classes, com compartimentos separados por
 - **Vídeos:** links do YouTube, com miniatura 16:9, título e duração.
 - **Relacionados:** o que está ligado ao card mas não faz parte dele, como livros avulsos e repositórios git.
 
-**Card de forma Módulo expandido:** as mesmas propriedades ficam numa coluna à esquerda (tarefas, bibliografia, vídeos, relacionados), e à direita aparece o grafo interno, com as mesmas formas dos cards de fora. O card cresce no lugar, os vizinhos abrem espaço e as setas continuam presas na borda dele. No cabeçalho ficam recolher (˄) e maximizar (⤢), que troca a tela inteira pelo grafo interno.
+**Card de forma Módulo expandido:** as mesmas propriedades ficam numa coluna à esquerda (tarefas, bibliografia, vídeos, relacionados), e à direita aparece o grafo interno, com as mesmas formas dos cards de fora. O card cresce no lugar, os vizinhos abrem espaço e as setas continuam presas na borda dele. No cabeçalho fica recolher (˄); o grafo interno abre com duplo clique na prévia ou pelo menu do card.
 
 **Visual:** cards opacos, uma sombra branca bem leve para contrastar com o fundo quadriculado, e a borda quando o card está selecionado.
 
-## Grafo interno (card maximizado)
+## Grafo interno
 
-- O botão maximizar **troca a tela inteira** pelo grafo interno, com o caminho no topo. Não é um modal.
+- **Abrir grafo interno**, no menu do card, **troca a tela inteira** pelo grafo interno, com o caminho no topo. Não é um modal. **Criar grafo interno** abre o nível vazio, pronto para receber cards.
 - **Os cards internos são exatamente iguais aos de fora.** É um grafo dentro do card. Em Cálculo II: Funções de várias variáveis → Limites → Derivadas parciais → (Gradiente, Máximos e mínimos → Lagrange, Integrais duplas → Integrais triplas e Coordenadas polares).
-- Os cards internos que não têm grafo próprio não mostram o botão maximizar.
 - O espaço interno também aceita **notas** e **arquivos**, ligados aos cards por links.
 - Um menu **Exibição** no topo tem interruptores para links, conexões, notas, arquivos, concluídos e bloqueados, e os concluídos normais, apagados ou ocultos. A posição dos cards vem sempre da disposição.
 

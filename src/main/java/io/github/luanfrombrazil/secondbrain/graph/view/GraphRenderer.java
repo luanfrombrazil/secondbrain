@@ -159,9 +159,9 @@ public final class GraphRenderer {
         return drawn;
     }
 
-    /** A clickable part of a card, as drawn on screen: the expand and maximize buttons, and each checkbox. */
+    /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL, MINIGRAPH, TITLE }
+        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -955,8 +955,7 @@ public final class GraphRenderer {
     }
 
     /**
-     * The expand arrow at the right end of the header and, for a card with an inner graph, the
-     * maximize button before it.
+     * The expand arrow at the right end of the header; the inner graph opens from the card menu.
      *
      * @return the width they take, which the title leaves free
      */
@@ -971,21 +970,7 @@ public final class GraphRenderer {
         g.setLineWidth(Math.max(1, 1.4 * e));
         g.strokePolyline(new double[]{expandX - arm, expandX, expandX + arm},
                 new double[]{centerY - lift, centerY + lift, centerY - lift}, 3);
-        if (card.isFile()) {
-            return size + 4 * e;
-        }
-        double maximizeX = expandX - size - 2 * e;
-        drawButton(t, g, card.id(), Control.Kind.MAXIMIZE, maximizeX, centerY, size, interactive);
-        // Two corners pointing outwards: the card opens to fill the screen.
-        double half = 5 * e;
-        double tick = 2.8 * e;
-        g.strokePolyline(new double[]{maximizeX - half, maximizeX - half, maximizeX - half + tick},
-                new double[]{centerY - half + tick, centerY - half, centerY - half}, 3);
-        g.strokePolyline(new double[]{maximizeX + half - tick, maximizeX + half, maximizeX + half},
-                new double[]{centerY + half, centerY + half, centerY + half - tick}, 3);
-        g.strokeLine(maximizeX - half, centerY - half, maximizeX - 1 * e, centerY - 1 * e);
-        g.strokeLine(maximizeX + half, centerY + half, maximizeX + 1 * e, centerY + 1 * e);
-        return 2 * size + 6 * e;
+        return size + 4 * e;
     }
 
     /** Registers a square button around the centre and lights it under the mouse. */

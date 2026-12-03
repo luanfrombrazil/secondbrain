@@ -78,9 +78,8 @@ final class ContainerPainter implements ShapePainter {
         // As in the screens: the cap and the title, the chip of the next date, then the inner graph
         // in miniature on a dark plate, and the progress at the foot.
         double room = w - 2 * margin;
-        // Open the inner graph, and expand the card where it is, at the right of the title.
+        // Expand the card where it is, at the right of the title.
         room -= drawExpand(pen, f, x + w - margin - 9 * e, y + 22 * e);
-        room -= drawMaximize(pen, f, x + w - margin - 9 * e - 22 * e, y + 22 * e);
         double iconSize = 14 * e;
         icon(pen, COURSE, x + margin, y + 22 * e - iconSize / 2, iconSize, Pen.TEXT_DIM);
         pen.text(card.title(), x + margin + iconSize + 7 * e, y + 22 * e, room - iconSize - 7 * e, 14 * e, true, Pen.TEXT);
@@ -204,26 +203,5 @@ final class ContainerPainter implements ShapePainter {
         g.setLineWidth(Math.max(1, 1.4 * e));
         g.strokePolyline(new double[]{cx - arm, cx, cx + arm}, new double[]{cy - arm / 2, cy + arm / 2, cy - arm / 2}, 3);
         return size + 4 * e;
-    }
-
-    /** The button that opens the inner graph: two corners pointing outwards. Returns the width it takes. */
-    private static double drawMaximize(Pen pen, Frame f, double cx, double cy) {
-        double e = f.e();
-        double size = 18 * e;
-        double target = Math.max(14, size);
-        GraphicsContext g = pen.g();
-        if (f.control(Control.Kind.MAXIMIZE, -1, cx - target / 2, cy - target / 2, target, target)) {
-            g.setFill(Color.web("#ffffff", 0.08));
-            g.fillRoundRect(cx - size / 2, cy - size / 2, size, size, size / 3, size / 3);
-        }
-        double half = 5 * e;
-        double tick = 2.8 * e;
-        g.setStroke(Pen.TEXT_DIM);
-        g.setLineWidth(Math.max(1, 1.4 * e));
-        g.strokePolyline(new double[]{cx - half, cx - half, cx - half + tick},
-                new double[]{cy - half + tick, cy - half, cy - half}, 3);
-        g.strokePolyline(new double[]{cx + half - tick, cx + half, cx + half},
-                new double[]{cy + half, cy + half, cy + half - tick}, 3);
-        return size + 6 * e;
     }
 }
