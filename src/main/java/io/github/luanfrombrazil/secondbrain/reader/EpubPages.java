@@ -50,6 +50,8 @@ final class EpubPages implements Pages {
         this.chapters = chapters.isEmpty() ? List.of(new EpubBook.Chapter("Vazio",
                 List.of(new EpubBook.Block(0, "Sem texto.")))) : chapters;
         spread.setAlignment(Pos.CENTER);
+        spread.setMinWidth(0);
+        root.setMinWidth(0);
         spread.getChildren().setAll(left);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -133,7 +135,8 @@ final class EpubPages implements Pages {
         boolean twoPages = settings.mode() == ReaderSettings.Mode.DOUBLE;
         double room = root.getWidth() > 0 ? root.getWidth() : 1000;
         double page = twoPages ? (room - 120) / 2 : room - 64;
-        return Math.max(280, settings.margins().columnFor(page));
+        // Never wider than the room, so the pages side by side always fit in the reader.
+        return Math.max(1, Math.min(page, Math.max(280, settings.margins().columnFor(page))));
     }
 
     /** One chapter set in the page style: headings, numbered in the LaTeX style, and paragraphs. */

@@ -2410,7 +2410,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /** Collapsed, only the module bar is left on the side; only the room on screen changes. */
-    private void setExplorerCollapsed(boolean collapsed) {
+    void setExplorerCollapsed(boolean collapsed) {
         sideCollapsed = collapsed;
         arrangeSides();
         refreshBarMark();

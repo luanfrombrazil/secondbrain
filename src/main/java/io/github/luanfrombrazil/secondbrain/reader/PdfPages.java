@@ -147,6 +147,8 @@ final class PdfPages implements Pages {
         PDPage first = document.getPage(0);
         slides = ratio(first) < 1 / 1.15;
         spread.setAlignment(Pos.CENTER);
+        spread.setMinWidth(0);
+        root.setMinWidth(0);
         column.setAlignment(Pos.TOP_CENTER);
         column.setPadding(new Insets(32, 0, 120, 0));
         scroll.setFitToWidth(true);

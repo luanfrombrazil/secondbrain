@@ -102,6 +102,16 @@ public final class ReaderView extends StackPane {
         this.settings = settings;
         this.host = host;
         getStyleClass().add("reader");
+        // The reader takes only the room it is given: nothing it holds may widen it past the panel
+        // beside it, and nothing is drawn outside it.
+        setMinWidth(0);
+        Rectangle bounds = new Rectangle();
+        bounds.widthProperty().bind(widthProperty());
+        bounds.heightProperty().bind(heightProperty());
+        setClip(bounds);
+        if (pages.node() instanceof Region region) {
+            region.setMinWidth(0);
+        }
         setFocusTraversable(true);
         paper.setMouseTransparent(true);
 
@@ -236,10 +246,21 @@ public final class ReaderView extends StackPane {
         if (centered && getScene() != null) {
             double middle = localToScene(getWidth() / 2, 0).getX();
             shift = getScene().getWidth() / 2 - middle;
-            // Never so far that the page leaves the reader.
-            shift = Math.max(-getWidth() / 4, Math.min(getWidth() / 4, shift));
+            // Never so far that the pages leave the reader: at most the room left beside them.
+            double room = Math.max(0, (getWidth() - contentWidth()) / 2 - 40);
+            shift = Math.max(-room, Math.min(room, shift));
         }
         pages.node().setTranslateX(shift);
+    }
+
+    /** The width the pages themselves take, side by side, without the room around them. */
+    private double contentWidth() {
+        if (pages.node() instanceof javafx.scene.Parent parent && !parent.getChildrenUnmodifiable().isEmpty()
+                && parent.getChildrenUnmodifiable().getFirst() instanceof Region content
+                && !(content instanceof javafx.scene.control.ScrollPane)) {
+            return Math.min(getWidth(), content.prefWidth(-1));
+        }
+        return getWidth();
     }
 
     /** The colors of the notes (D-82), for the underline of a mark. */
@@ -334,6 +355,11 @@ public final class ReaderView extends StackPane {
     /** Applies the choices of the Aa panel from outside, as the panel itself does (for tests). */
     public void use(ReaderSettings value) {
         change(value);
+        // Set from outside, not by clicks: the pages follow at once.
+        if (settingsWait.getStatus() == javafx.animation.Animation.Status.RUNNING) {
+            settingsWait.stop();
+            applyPages();
+        }
     }
 
     public void next() {

@@ -124,6 +124,37 @@ class ShelfScreenshotTest {
                             throw new AssertionError("The arrow did not turn the page: " + first);
                         }
                         write(scene.snapshot(null), folder.resolve("reader.png"));
+                        // Two pages side by side, with the explorer beside the reader: both stay inside it.
+                        reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT
+                                .with(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Mode.DOUBLE));
+                        view.applyCss();
+                        view.layout();
+                        view.layout();
+                        view.applyCss();
+                        view.layout();
+                        javafx.geometry.Bounds area = reader.localToScene(reader.getBoundsInLocal());
+                        for (javafx.scene.Node column : reader.lookupAll(".reader-column")) {
+                            javafx.geometry.Bounds box = column.localToScene(column.getBoundsInLocal());
+                            if (box.getWidth() > 0 && (box.getMinX() < area.getMinX() - 1 || box.getMaxX() > area.getMaxX() + 1)) {
+                                throw new AssertionError("A page leaves the reader: " + box + " outside " + area);
+                            }
+                        }
+                        write(scene.snapshot(null), folder.resolve("reader-double.png"));
+                        // Without the explorer, and outside theater mode: the pages still fit.
+                        view.setExplorerCollapsed(true);
+                        view.applyCss();
+                        view.layout();
+                        view.layout();
+                        assertPagesInside(reader);
+                        write(scene.snapshot(null), folder.resolve("reader-double-noexplorer.png"));
+                        view.setExplorerCollapsed(false);
+                        pressTheater(reader);
+                        view.applyCss();
+                        view.layout();
+                        view.layout();
+                        assertPagesInside(reader);
+                        write(scene.snapshot(null), folder.resolve("reader-double-window.png"));
+                        pressTheater(reader);
                         // Each page style of the screens, on the same page.
                         for (var style : io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style.values()) {
                             reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT
@@ -294,5 +325,23 @@ class ShelfScreenshotTest {
             }
         }
         ImageIO.write(output, "png", file.toFile());
+    }
+
+    private static void assertPagesInside(javafx.scene.Node reader) {
+        javafx.geometry.Bounds area = reader.localToScene(reader.getBoundsInLocal());
+        for (javafx.scene.Node column : reader.lookupAll(".reader-column")) {
+            javafx.geometry.Bounds box = column.localToScene(column.getBoundsInLocal());
+            if (box.getWidth() > 0 && (box.getMinX() < area.getMinX() - 1 || box.getMaxX() > area.getMaxX() + 1)) {
+                throw new AssertionError("A page leaves the reader: " + box + " outside " + area);
+            }
+        }
+    }
+
+    private static void pressTheater(javafx.scene.Node reader) {
+        for (javafx.scene.Node button : reader.lookupAll(".reader-icon")) {
+            if ("Modo teatro".equals(button.getAccessibleText())) {
+                ((javafx.scene.control.Button) button).fire();
+            }
+        }
     }
 }
