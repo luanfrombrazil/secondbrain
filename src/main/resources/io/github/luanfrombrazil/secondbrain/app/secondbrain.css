@@ -292,11 +292,11 @@
     -fx-background-radius: 6;
 }
 
-.tree-cell:hover {
+.tree-cell:filled:hover {
     -fx-background-color: -sb-panel;
 }
 
-.tree-cell:selected {
+.tree-cell:filled:selected {
     -fx-background-color: -sb-selected;
 }
 
@@ -862,9 +862,7 @@
 }
 
 /* The tree fills its space with empty rows: they must not light up under the mouse. */
-.tree-cell:empty,
-.tree-cell:empty:hover,
-.tree-cell:empty:selected {
+.tree-cell:empty {
     -fx-background-color: transparent;
 }
 
@@ -1053,11 +1051,11 @@
 }
 
 /* The explorer sits on the panel color, as in the screens: hover a step lighter. */
-.explorer .tree-cell:hover {
+.explorer .tree-cell:filled:hover {
     -fx-background-color: -sb-hover;
 }
 
-.explorer .tree-cell:selected {
+.explorer .tree-cell:filled:selected {
     -fx-background-color: -sb-selected;
 }
 
@@ -1960,11 +1958,11 @@
     -fx-border-color: transparent;
 }
 
-.card-list-table .table-row-cell:hover {
+.card-list-table .table-row-cell:filled:hover {
     -fx-background-color: -sb-hover;
 }
 
-.card-list-table .table-row-cell:selected {
+.card-list-table .table-row-cell:filled:selected {
     -fx-background-color: -sb-selected;
 }
 
