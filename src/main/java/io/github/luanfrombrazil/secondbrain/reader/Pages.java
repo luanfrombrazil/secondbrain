@@ -74,6 +74,15 @@ public interface Pages {
     default void setMarks(List<Mark> marks) {
     }
 
+    /** Where a mark is, to go to it. */
+    Position positionOf(Mark mark);
+
+    /** The page a mark is on, as "p. 182"; how far into the book when the text has no pages. */
+    String pageOf(Mark mark);
+
+    /** The title of the chapter a mark is in, or "". */
+    String chapterOf(Mark mark);
+
     /** Text selected with the mouse; a document without selectable text never calls it. */
     default void onSelect(Consumer<SelectionLayer.Selected> listener) {
     }

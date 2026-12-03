@@ -128,6 +128,12 @@ final class SelectionLayer extends Pane {
         }
     }
 
+    /** Where the first line of a mark is, down the column; 0 when it is not here. */
+    double topOf(Pages.Mark mark) {
+        List<double[]> lines = lines(mark.chapter(), mark.block(), mark.start(), mark.end());
+        return lines.isEmpty() ? 0 : (lines.getFirst()[1] + lines.getFirst()[3]) / 2;
+    }
+
     private void select(TextFlow focus, int focusIndex) {
         int a = flows.indexOf(anchorFlow);
         int b = flows.indexOf(focus);

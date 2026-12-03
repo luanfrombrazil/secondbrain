@@ -1614,6 +1614,7 @@
 }
 
 .reader-list,
+.reader-list > .viewport,
 .reader-list .list-cell {
     -fx-background-color: transparent;
 }
@@ -1728,6 +1729,44 @@
 
 .reader-place:hover {
     -fx-background-color: -sb-hover;
+}
+
+.reader-mark-chapter {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+    -fx-padding: 10 6 2 6;
+}
+
+.reader-mark-bar {
+    -fx-min-width: 3;
+    -fx-max-width: 3;
+    -fx-background-radius: 1.5;
+}
+
+.reader-mark-text {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+    -fx-font-style: italic;
+    -fx-max-height: 48;
+}
+
+.reader-mark-note {
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 12px;
+    -fx-max-height: 48;
+}
+
+.reader-mark-color {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+
+.reader-mark-color:on {
+    -fx-border-color: -sb-text;
 }
 
 .paper-edge {

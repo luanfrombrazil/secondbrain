@@ -92,6 +92,9 @@ public final class ReaderView extends StackPane {
     private final ToggleButton aaButton = new ToggleButton("Aa");
     private final Button contentsButton = iconButton("list", "Sumário");
     private final Button findButton = iconButton("search", "Buscar no livro");
+    private final Button marksButton = iconButton("tag", "Marcações");
+    /** The drawer of the marks, once it was opened. */
+    private MarksDrawer marksDrawer;
     private final Button previousButton = new Button();
     private final Button nextButton = new Button();
     private boolean theater = true;
@@ -288,7 +291,7 @@ public final class ReaderView extends StackPane {
     }
 
     /** The colors of the notes (D-82), for the underline of a mark. */
-    private static final List<String[]> MARK_COLORS = List.of(new String[]{"Amarelo", "#F2D16B"},
+    static final List<String[]> MARK_COLORS = List.of(new String[]{"Amarelo", "#F2D16B"},
             new String[]{"Rosa", "#F29BB5"}, new String[]{"Verde", "#7FC890"}, new String[]{"Azul", "#8EC5F2"},
             new String[]{"Lilás", "#C3A6F2"});
     private final List<Pages.Mark> marks = new java.util.ArrayList<>();
@@ -337,18 +340,8 @@ public final class ReaderView extends StackPane {
         }
         menu.getItems().add(mark);
         javafx.scene.control.MenuItem note = new javafx.scene.control.MenuItem("Nota…");
-        note.setOnAction(e -> {
-            javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
-            dialog.setTitle("Nota");
-            dialog.setHeaderText(null);
-            dialog.setContentText("Nota:");
-            if (getScene() != null) {
-                dialog.initOwner(getScene().getWindow());
-                dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-            }
-            dialog.showAndWait().map(String::strip).filter(t -> !t.isEmpty())
-                    .ifPresent(text -> addMarks(selection, MARK_COLORS.getFirst()[1], text));
-        });
+        note.setOnAction(e -> askNote("").filter(t -> !t.isEmpty())
+                .ifPresent(text -> addMarks(selection, MARK_COLORS.getFirst()[1], text)));
         menu.getItems().add(note);
         List<Pages.Mark> touched = marks.stream().filter(m -> selection.ranges().stream().anyMatch(r ->
                 r.chapter() == m.chapter() && r.block() == m.block() && r.start() < m.end() && m.start() < r.end())).toList();
@@ -363,6 +356,18 @@ public final class ReaderView extends StackPane {
         menu.show(this, selection.screenX(), selection.screenY() + 6);
     }
 
+    private java.util.Optional<String> askNote(String now) {
+        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(now);
+        dialog.setTitle("Nota");
+        dialog.setHeaderText(null);
+        dialog.setContentText("Nota:");
+        if (getScene() != null) {
+            dialog.initOwner(getScene().getWindow());
+            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+        }
+        return dialog.showAndWait().map(String::strip);
+    }
+
     private void addMarks(SelectionLayer.Selected selection, String color, String note) {
         for (SelectionLayer.Range range : selection.ranges()) {
             marks.add(new Pages.Mark(range.chapter(), range.block(), range.start(), range.end(), color, note,
@@ -373,6 +378,9 @@ public final class ReaderView extends StackPane {
 
     private void marksChanged() {
         pages.setMarks(marks);
+        if (marksDrawer != null && marksButton.getPseudoClassStates().contains(ON)) {
+            marksDrawer.fill(marks);
+        }
         host.marksChanged(List.copyOf(marks));
     }
 
@@ -433,6 +441,7 @@ public final class ReaderView extends StackPane {
         HBox.setHgrow(space, Priority.ALWAYS);
         contentsButton.setOnAction(e -> toggleDrawer(contentsButton, this::contentsDrawer));
         findButton.setOnAction(e -> toggleDrawer(findButton, this::findDrawer));
+        marksButton.setOnAction(e -> toggleDrawer(marksButton, this::marksDrawer));
         aaButton.getStyleClass().add("reader-aa-button");
         aaButton.setTooltip(new Tooltip("Aparência"));
         aaButton.setOnAction(e -> {
@@ -453,7 +462,7 @@ public final class ReaderView extends StackPane {
         theaterButton.pseudoClassStateChanged(ON, true);
         Button fullButton = iconButton("maximize", "Tela cheia");
         fullButton.setOnAction(e -> host.fullScreen());
-        HBox bar = new HBox(6, back, names, space, contentsButton, findButton, aaButton, theaterButton, fullButton);
+        HBox bar = new HBox(6, back, names, space, contentsButton, findButton, marksButton, aaButton, theaterButton, fullButton);
         if (pages.canPresent()) {
             // Slides: the slide big, the next one small in the corner and its notes under it.
             Button presenter = iconButton("panel", "Modo apresentador");
@@ -574,6 +583,7 @@ public final class ReaderView extends StackPane {
     private void closePanels() {
         contentsButton.pseudoClassStateChanged(ON, false);
         findButton.pseudoClassStateChanged(ON, false);
+        marksButton.pseudoClassStateChanged(ON, false);
         drawer.setVisible(false);
         aaPanel.setVisible(false);
         aaButton.setSelected(false);
@@ -589,6 +599,30 @@ public final class ReaderView extends StackPane {
         VBox.setVgrow(list, Priority.ALWAYS);
         box.setPadding(new Insets(16));
         return box;
+    }
+
+    private Node marksDrawer() {
+        marksDrawer = new MarksDrawer(pages, placeScroll(new VBox()), new MarksDrawer.Host() {
+            @Override
+            public void open(Pages.Mark mark) {
+                pages.go(pages.positionOf(mark));
+                requestFocus();
+            }
+
+            @Override
+            public void change(List<Pages.Mark> changed, java.util.function.UnaryOperator<Pages.Mark> change) {
+                marks.replaceAll(m -> changed.contains(m) ? change.apply(m) : m);
+                marks.removeIf(java.util.Objects::isNull);
+                marksChanged();
+            }
+
+            @Override
+            public String askNote(String now) {
+                return ReaderView.this.askNote(now).orElse(null);
+            }
+        });
+        marksDrawer.fill(marks);
+        return marksDrawer;
     }
 
     private Node findDrawer() {

@@ -87,6 +87,9 @@ public final class Icons {
             Map.entry("handle", List.of("M9 6H9.01M9 12H9.01M9 18H9.01M15 6H15.01M15 12H15.01M15 18H15.01")),
             Map.entry("latex", List.of("M4 17L10 11L4 5M12 19H20")),
             Map.entry("maximize", List.of("M21 9V3H15M21 3L14 10M3 15V21H9M3 21L10 14")),
+            Map.entry("tag", List.of(
+                    "M12.586 2.586A2 2 0 0 0 11.172 2H4A2 2 0 0 0 2 4V11.172A2 2 0 0 0 2.586 12.586L11.29 21.29A2.426 2.426 0 0 0 14.71 21.29L21.29 14.71A2.426 2.426 0 0 0 21.29 11.29Z",
+                    "M7.5 7.5H7.51")),
             Map.entry("more", List.of("M5 12H5.01M12 12H12.01M19 12H19.01")),
             Map.entry("eye", List.of(
                     "M2 12C2 12 5 5 12 5C19 5 22 12 22 12C22 12 19 19 12 19C5 19 2 12 2 12Z",

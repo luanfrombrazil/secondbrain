@@ -551,6 +551,10 @@ final class PdfPages implements Pages {
     }
 
     private int outlineIndex() {
+        return outlineIndex(page);
+    }
+
+    private int outlineIndex(int page) {
         int found = -1;
         for (int i = 0; i < outline.size(); i++) {
             if (outline.get(i).position().fraction() <= page) {
@@ -597,6 +601,22 @@ final class PdfPages implements Pages {
     @Override
     public String chapterTitle() {
         return outline.isEmpty() ? "" : outline.get(outlineIndex()).title().strip();
+    }
+
+    /** The marks of a PDF keep the page, from 0, as their chapter. */
+    @Override
+    public Position positionOf(Mark mark) {
+        return new Position(outlineIndex(mark.chapter()), mark.chapter());
+    }
+
+    @Override
+    public String pageOf(Mark mark) {
+        return "p. " + (mark.chapter() + 1);
+    }
+
+    @Override
+    public String chapterOf(Mark mark) {
+        return outline.isEmpty() ? "" : outline.get(outlineIndex(mark.chapter())).title().strip();
     }
 
     @Override

@@ -593,6 +593,70 @@ final class EpubPages implements Pages {
         scrollLayer.onSelect(listener);
     }
 
+    private record Placed(Position position, String page) {
+    }
+
+    /** Where the marks are with the settings and the size the pages have now. */
+    private final java.util.Map<Mark, Placed> placed = new java.util.HashMap<>();
+    private List<Object> placedWith = List.of();
+
+    @Override
+    public Position positionOf(Mark mark) {
+        return place(mark).position();
+    }
+
+    @Override
+    public String pageOf(Mark mark) {
+        return place(mark).page();
+    }
+
+    @Override
+    public String chapterOf(Mark mark) {
+        return mark.chapter() < chapters.size() ? chapters.get(mark.chapter()).title() : "";
+    }
+
+    private Placed place(Mark mark) {
+        List<Object> with = List.of(settings, columnWidth(), root.getHeight());
+        if (!with.equals(placedWith)) {
+            placed.clear();
+            placedWith = with;
+        }
+        if (!placed.containsKey(mark)) {
+            boolean open = settings.mode() != ReaderSettings.Mode.SCROLL && mark.chapter() == builtChapter
+                    && settings == builtSettings && pending < 0 && !left.isEmpty();
+            PageWindow window = open ? left : measured(Math.min(chapters.size() - 1, mark.chapter()));
+            // The chapter is set once for all its marks.
+            java.util.stream.Stream.concat(java.util.stream.Stream.of(mark), marks.stream())
+                    .filter(m -> m.chapter() == mark.chapter()).forEach(m -> placed.put(m, place(m, window)));
+        }
+        return placed.get(mark);
+    }
+
+    private Placed place(Mark mark, PageWindow window) {
+        double top = window.layer.topOf(mark);
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            double fraction = Math.max(0, top - settings.size() * 2) / Math.max(1, window.column.getHeight());
+            return new Placed(new Position(mark.chapter(), fraction),
+                    Math.round((mark.chapter() + fraction) / chapters.size() * 100) + "%");
+        }
+        int at = window.pageAt(top);
+        return new Placed(new Position(mark.chapter(), (at + 0.5) / window.pageCount()), "p. " + window.number(at));
+    }
+
+    /** A chapter set and cut as the pages are, without being shown. */
+    private PageWindow measured(int index) {
+        PageWindow window = new PageWindow();
+        window.setManaged(false);
+        window.setOpensOnRight(opensOnRight());
+        window.setColumn(column(index));
+        root.getChildren().add(window);
+        window.applyCss();
+        window.resize(columnWidth(), left.getHeight() > 0 ? left.getHeight() : Math.max(200, root.getHeight()));
+        window.layout();
+        root.getChildren().remove(window);
+        return window;
+    }
+
     /** The underlines of the marks: of the open chapter in pages, of every chapter in the scroll. */
     private void drawMarks() {
         if (settings.mode() == ReaderSettings.Mode.SCROLL) {
@@ -717,6 +781,24 @@ final class EpubPages implements Pages {
             return Math.max(1, breaks.size() - 1);
         }
 
+        /** The place of the page with that point of the column. */
+        int pageAt(double y) {
+            int at = 0;
+            while (at + 2 < breaks.size() && breaks.get(at + 1) <= y) {
+                at++;
+            }
+            return at;
+        }
+
+        /** The number written on a page: the ones left blank do not count. */
+        int number(int place) {
+            int number = 1;
+            for (int i = 0; i < place; i++) {
+                number += breaks.get(i + 1) > breaks.get(i) ? 1 : 0;
+            }
+            return number;
+        }
+
         void cutLike(PageWindow other) {
             breaks.clear();
             breaks.addAll(other.breaks);
@@ -750,10 +832,7 @@ final class EpubPages implements Pages {
             if (!shown || texts == null) {
                 return;
             }
-            int number = 1;
-            for (int i = 0; i < this.shown; i++) {
-                number += breaks.get(i + 1) > breaks.get(i) ? 1 : 0;
-            }
+            int number = number(this.shown);
             if (repeats.get(this.shown) instanceof EpubTableRows.Repeat repeat) {
                 Region header = repeat.header().get();
                 header.resizeRelocate(0, HEAD, getWidth(), repeat.height());
