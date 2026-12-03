@@ -84,7 +84,7 @@ final class ShelfBridge {
                     // keeps the guess
                 }
             }
-            List<Linked> linked = linkedCards(item.file(), tracks, elements, location);
+            List<Linked> linked = linkedCards(item.file(), key, tracks, elements, location);
             Track track = linked.isEmpty() ? null : linked.getFirst().track();
             int pages = item.pages() > 0 ? item.pages() : read.pages();
             double progress = read.done() ? 1 : read.progress() > 0 ? read.progress()
@@ -135,29 +135,31 @@ final class ShelfBridge {
         };
     }
 
-    /** The cards whose links point at the file (D-85: the notes only keep a link to it). */
-    private static List<Linked> linkedCards(Path file, List<Track> tracks, Map<String, FileElement> elements,
+    /**
+     * The cards whose links point at the file (D-85: the notes only keep a link to it), and those
+     * whose Bibliografia has the work.
+     */
+    private static List<Linked> linkedCards(Path file, String key, List<Track> tracks, Map<String, FileElement> elements,
                                             Function<FileElement, Path> location) {
         List<String> ids = elements.values().stream()
                 .filter(element -> samePath(location.apply(element), file))
                 .map(FileElement::id)
                 .toList();
         List<Linked> found = new ArrayList<>();
-        if (ids.isEmpty()) {
-            return found;
-        }
         for (Track track : tracks) {
-            collect(track, track.cards(), ids, found);
+            collect(track, track.cards(), ids, key, found);
         }
         return found;
     }
 
-    private static void collect(Track track, List<Card> cards, List<String> ids, List<Linked> into) {
+    private static void collect(Track track, List<Card> cards, List<String> ids, String key, List<Linked> into) {
         for (Card card : cards) {
-            if (card.links().stream().anyMatch(ids::contains)) {
+            if (card.links().stream().anyMatch(ids::contains) || card.property(
+                    io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                    .map(b -> b.has(key)).orElse(false)) {
                 into.add(new Linked(track, card));
             }
-            collect(track, card.innerCards(), ids, into);
+            collect(track, card.innerCards(), ids, key, into);
         }
     }
 
@@ -169,11 +171,25 @@ final class ShelfBridge {
         }
     }
 
-    /** The BibTeX key of a work: the first word of the author and the year, as in stewart2013. */
+    /**
+     * The BibTeX key of a work: the surname of its first author and the year, as in stewart2013.
+     * "James Stewart", "Stewart, James" and "Vaswani et al." give stewart, stewart and vaswani.
+     */
     static String citeKey(LibraryItem item) {
-        String first = item.author() == null ? "anon" : item.author().split("[ ,]+")[0];
-        String key = (first + (item.year() == null ? "" : item.year())).toLowerCase().replaceAll("[^a-z0-9]", "");
+        String surname = item.author() == null ? "anon" : surname(item.author());
+        String plain = java.text.Normalizer.normalize(surname, java.text.Normalizer.Form.NFD);
+        String key = (plain + (item.year() == null ? "" : item.year())).toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9]", "");
         return key.isEmpty() ? "item" : key;
+    }
+
+    private static String surname(String authors) {
+        String first = authors.split("(?i)\\s+and\\s+|;|&")[0].replaceAll("(?i)\\bet\\s+al\\.?", "").strip();
+        if (first.contains(",")) {
+            return first.substring(0, first.indexOf(',')).strip();
+        }
+        String[] words = first.split("\\s+");
+        return words[words.length - 1];
     }
 
     /** A plain @article entry from what the file says about itself. */

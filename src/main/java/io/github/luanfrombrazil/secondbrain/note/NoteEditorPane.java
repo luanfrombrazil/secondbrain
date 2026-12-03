@@ -409,8 +409,16 @@ public final class NoteEditorPane extends BorderPane {
         code.requestFocus();
     }
 
-    /** A work the note can cite: its BibTeX key, and the title shown in the list. */
-    public record Citation(String key, String title, String detail) {
+    /**
+     * A work the note can cite: its BibTeX key, and the title shown in the list.
+     *
+     * @param linked whether it is in the card's bibliography, listed first
+     */
+    public record Citation(String key, String title, String detail, boolean linked) {
+
+        public Citation(String key, String title, String detail) {
+            this(key, title, detail, false);
+        }
     }
 
     private Supplier<Path> imagePicker = this::chooseImage;
@@ -483,7 +491,15 @@ public final class NoteEditorPane extends BorderPane {
     /** Inserir citação: the works linked to the card and those of the Biblioteca, by their key. */
     private void showCitations(javafx.scene.Node under) {
         ContextMenu menu = new ContextMenu();
+        boolean afterLinked = false;
         for (Citation citation : citations.get()) {
+            if (citation.linked()) {
+                afterLinked = true;
+            } else if (afterLinked) {
+                // The card's own works above, the rest of the Biblioteca below.
+                menu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+                afterLinked = false;
+            }
             Label title = new Label(citation.title());
             Label detail = new Label(citation.key() + (citation.detail() == null ? "" : "  ·  " + citation.detail()));
             detail.getStyleClass().add("label-text");

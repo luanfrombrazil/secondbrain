@@ -3156,6 +3156,21 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public List<io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work> libraryWorks() {
+                    return MainView.this.libraryWorks();
+                }
+
+                @Override
+                public boolean workFound(String key) {
+                    return MainView.this.workFound(key);
+                }
+
+                @Override
+                public void openWork(String key) {
+                    MainView.this.openWork(key);
+                }
+
+                @Override
                 public void delete(Card card) {
                     if (!confirmInnerGraphs(List.of(card))) {
                         return;
@@ -3286,6 +3301,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         java.nio.file.Path thumbnails = vault.cacheFolder("videos");
         videoFetcher = new io.github.luanfrombrazil.secondbrain.video.VideoFetcher(videoSource, thumbnails);
         TrackGraphBridge.setThumbnails(thumbnails);
+        TrackGraphBridge.setWorkFound(this::workFound);
         videoRetry.setCycleCount(javafx.animation.Animation.INDEFINITE);
         videoRetry.play();
         fetchAllVideos();
@@ -3338,6 +3354,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public void openLink(String url) {
+        if (url.startsWith(TrackGraphBridge.WORK_LINK)) {
+            openWork(url.substring(TrackGraphBridge.WORK_LINK.length()));
+            return;
+        }
         Thread.ofVirtual().start(() -> {
             try {
                 java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
@@ -3444,19 +3464,69 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
-    /** The other cards of the open level, named by file name, or by path when the name repeats. */
-    /** What Inserir citação lists: the works of the Biblioteca, by the key the Estante gives them. */
-    private List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> citations(Card card) {
-        List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> found = new ArrayList<>();
+    /**
+     * What Inserir citação lists, by the key the Estante gives each work: the card's bibliography
+     * first, then the rest of the Biblioteca.
+     */
+    List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> citations(Card card) {
+        java.util.Set<String> ofCard = card.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                .map(b -> b.works().stream().map(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work::key)
+                        .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)))
+                .orElse(new java.util.LinkedHashSet<>());
+        List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> linked = new ArrayList<>();
+        List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> others = new ArrayList<>();
+        Map<String, io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> byKey = new HashMap<>();
         for (var item : libraryItems) {
             String detail = java.util.stream.Stream.of(item.author(), item.year()).filter(java.util.Objects::nonNull)
                     .collect(java.util.stream.Collectors.joining(", "));
-            found.add(new io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation(
-                    ShelfBridge.citeKey(item), item.title(), detail.isEmpty() ? null : detail));
+            boolean mine = ofCard.contains(item.key(libraryFolder));
+            var citation = new io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation(
+                    ShelfBridge.citeKey(item), item.title(), detail.isEmpty() ? null : detail, mine);
+            if (mine) {
+                byKey.put(item.key(libraryFolder), citation);
+            } else {
+                others.add(citation);
+            }
         }
-        return found;
+        // The card's works in the order of its bibliography.
+        for (String key : ofCard) {
+            if (byKey.containsKey(key)) {
+                linked.add(byKey.get(key));
+            }
+        }
+        linked.addAll(others);
+        return linked;
     }
 
+    /** The works of the Biblioteca, as a card's bibliography keeps them. */
+    List<io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work> libraryWorks() {
+        if (libraryFolder == null) {
+            return List.of();
+        }
+        return libraryItems.stream()
+                .map(item -> new io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work(
+                        item.key(libraryFolder), item.title(), item.author(), false))
+                .sorted(java.util.Comparator.comparing(
+                        io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work::title,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /** A work of a card's bibliography, in the reader; one not read by the scan yet opens by its file. */
+    void openWork(String key) {
+        if (libraryItem(key).isPresent()) {
+            openBook(key);
+        } else if (workFound(key)) {
+            openInReader(libraryFolder.resolve(key));
+        }
+    }
+
+    /** Whether a work's file is still in the Biblioteca (D-85: a missing one is a ghost). */
+    boolean workFound(String key) {
+        return libraryFolder != null && Files.exists(libraryFolder.resolve(key));
+    }
+
+    /** The other cards of the open level, named by file name, or by path when the name repeats. */
     private List<NoteLinks.Target> linkTargets(Card current) {
         Map<String, Long> repeated = new HashMap<>();
         editor.level().forEach(c -> repeated.merge(fileName(c), 1L, Long::sum));

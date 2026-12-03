@@ -194,6 +194,9 @@ final class TrackGraphBridge {
                 .map(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::cast)
                 .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(),
                         isPlainText(text) ? null : text.name(), false, "document")));
+        card.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class).ifPresent(works ->
+                works.works().forEach(work -> items.add(new Look.Item(card.id(), -1, work.title(), work.author(),
+                        false, "book"))));
         card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class).ifPresent(videos ->
                 videos.videos().forEach(video -> items.add(new Look.Item(card.id(), -1,
                         video.known() ? video.title() : video.url(), videoLine(video), false, "video"))));
@@ -269,11 +272,26 @@ final class TrackGraphBridge {
                 case io.github.luanfrombrazil.secondbrain.property.VideosProperty videos -> videos.videos().forEach(video ->
                         details.add(new CardData.Detail(video.known() ? video.title() : video.url(), videoLine(video),
                                 "Vídeos", "video", thumbnailUri(video), video.url())));
+                case io.github.luanfrombrazil.secondbrain.property.BibliographyProperty works -> works.works().forEach(work -> {
+                    boolean found = workFound.test(work.key());
+                    details.add(new CardData.Detail(work.title(), work.author(), "Bibliografia", "book", null,
+                            found ? WORK_LINK + work.key() : null, !found));
+                });
                 default -> {
                 }
             }
         }
         return details;
+    }
+
+    /** The link of a work of the bibliography: a click opens it in the reader, not in the browser. */
+    static final String WORK_LINK = "library:";
+
+    /** Whether a work's file is in the Biblioteca; a missing one is drawn as a ghost (D-85). */
+    private static java.util.function.Predicate<String> workFound = key -> true;
+
+    static void setWorkFound(java.util.function.Predicate<String> found) {
+        workFound = found;
     }
 
     /** Where the thumbnails of the videos are kept: the cache of the open vault. */

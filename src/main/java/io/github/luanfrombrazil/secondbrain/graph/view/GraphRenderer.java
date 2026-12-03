@@ -845,11 +845,21 @@ public final class GraphRenderer {
                 top += VIDEO_ITEM * e;
                 continue;
             }
+            if (detail.link() != null) {
+                controls.add(new Control(card.id(), Control.Kind.LINK, index, x + margin - 4 * e, top,
+                        w - 2 * margin + 8 * e, (ITEM - 2) * e));
+            }
+            if (detail.ghost()) {
+                g.setGlobalAlpha(0.45);
+            }
             detailIcon(g, detail.icon(), x + margin, top + 3 * e, 14 * e);
             text(g, detail.label(), x + margin + 22 * e, top + 9 * e, w - 2 * margin - 22 * e, 12.5 * e, false,
                     COLOR_TEXT, VPos.CENTER);
-            text(g, detail.value(), x + margin + 22 * e, top + 23 * e, w - 2 * margin - 22 * e, 10 * e, false,
-                    COLOR_TEXT_DIM, VPos.CENTER);
+            if (detail.value() != null) {
+                text(g, detail.value(), x + margin + 22 * e, top + 23 * e, w - 2 * margin - 22 * e, 10 * e, false,
+                        COLOR_TEXT_DIM, VPos.CENTER);
+            }
+            g.setGlobalAlpha(1);
             top += ITEM * e;
         }
         // The foot: a line across, then the progress with the count beside it.
@@ -888,7 +898,8 @@ public final class GraphRenderer {
     private static final java.util.Map<String, String> DETAIL_ICONS = java.util.Map.of(
             "calendar", "M19 4H5C3.9 4 3 4.9 3 6V20C3 21.1 3.9 22 5 22H19C20.1 22 21 21.1 21 20V6C21 4.9 20.1 4 19 4Z M16 2V6M8 2V6M3 10H21",
             "document", "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z M14 2V8H20M16 13H8M16 17H8",
-            "tag", "M20.59 13.41L13.42 20.58C13.03 20.97 12.4 20.97 12.01 20.58L2 10.58V2H10.59L20.59 12C20.98 12.39 20.98 13.02 20.59 13.41Z M7 7H7.01");
+            "tag", "M20.59 13.41L13.42 20.58C13.03 20.97 12.4 20.97 12.01 20.58L2 10.58V2H10.59L20.59 12C20.98 12.39 20.98 13.02 20.59 13.41Z M7 7H7.01",
+            "book", "M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20");
 
     private static void detailIcon(GraphicsContext g, String name, double x, double y, double size) {
         String path = name == null ? null : DETAIL_ICONS.get(name);

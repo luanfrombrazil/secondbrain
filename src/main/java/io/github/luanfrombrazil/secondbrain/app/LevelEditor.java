@@ -637,6 +637,40 @@ public final class LevelEditor {
         return changed;
     }
 
+    /** A work of the Biblioteca: the card gains Bibliografia with its first one. */
+    public void addWork(Card card, io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work work)
+            throws IOException {
+        editCard(card, c -> {
+            var bibliography = c.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                    .orElseGet(() -> {
+                        var created = new io.github.luanfrombrazil.secondbrain.property.BibliographyProperty();
+                        c.properties().add(created);
+                        return created;
+                    });
+            if (!bibliography.has(work.key())) {
+                bibliography.works().add(work);
+            }
+        }, false);
+    }
+
+    /** Takes a work away; with the last one the card loses Bibliografia. */
+    public void removeWork(Card card, int index) throws IOException {
+        editCard(card, c -> c.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                .ifPresent(bibliography -> {
+                    bibliography.works().remove(index);
+                    if (bibliography.works().isEmpty()) {
+                        c.properties().remove(bibliography);
+                    }
+                }), false);
+    }
+
+    /** The ★: a main work of the card, or a complementary one. */
+    public void setWorkMain(Card card, int index, boolean main) throws IOException {
+        editCard(card, c -> c.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                .ifPresent(bibliography -> bibliography.works().set(index,
+                        bibliography.works().get(index).withMain(main))), false);
+    }
+
     public void addText(Card card, String name, String value) throws IOException {
         editCard(card, c -> c.properties().add(new TextProperty(name, value)), false);
     }

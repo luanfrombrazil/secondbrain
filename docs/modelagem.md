@@ -243,7 +243,9 @@ classDiagram
     }
     class Progresso
     class Texto
-    class Bibliografia
+    class Bibliografia {
+        obras: chave na Biblioteca, título, autor, principal
+    }
     class Videos {
         url
         titulo
@@ -1172,7 +1174,7 @@ Regras que valem para todas as linhas:
 | **Cor da nota** (só em card com forma de nota) | Uma paleta com as cinco cores e **sem cor**. | A cor fica no card e também colore as marcações ligadas a ele no leitor (D-86). A fita foi sorteada ao criar e não muda. |
 | **Tarefas** | Alça reordena, a caixa marca, o texto edita no lugar, × remove, **+ Adicionar tarefa**. | Marcar ou desmarcar recalcula o progresso, que pode mudar o estado (seção 3). A ordem das tarefas é do card. |
 | **Datas** | Cada data tem nome, dia e hora opcional; **Adicionar data**. | Seção 2.3. |
-| **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na Biblioteca (2.6) e depois no card. |
+| **Bibliografia** | ★ marca principal ou complementar. O campo "Adicionar da Biblioteca" busca por título ou autor, e o que já está no card não aparece na busca. Clicar na obra abre o leitor; × remove. | A obra é guardada pela chave da Estante (o caminho dentro da Biblioteca), com o título e o autor, para continuar visível como fantasma se o arquivo sumir (D-85). O card só ganha Bibliografia com a primeira obra e perde com a última. A busca online por ISBN ou DOI fica para depois; quando vier, um livro novo entra na Biblioteca (2.6) e depois no card. |
 | **Vídeos** | Colar o link do YouTube traz a miniatura, o título, o canal e a data de publicação. Clicar no vídeo abre o navegador; × remove. | O título e o canal vêm do oEmbed do YouTube, e a data, da página do vídeo. Sem internet, o link fica no card e a busca tenta de novo a cada cinco minutos. As miniaturas ficam em `.secondbrain/cache/videos/`. O card só ganha Vídeos com o primeiro link e perde com o último. |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **Campos do editor** | Todos os campos aparecem, vazios ou não: os chips de tipo e seleções ("Sem tipo", "Semestre: —"; o estado muda só no kanban, D-103), Tarefas, Datas e, no fim, um campo **Texto** livre. O card só ganha a propriedade quando o campo é preenchido: a primeira tarefa traz as tarefas e a barra de progresso, e tirar a última tira as duas; apagar o texto tira a propriedade. | Substitui o **+** de Propriedades (decidido em 19/11/2026). Um card novo nasce só com o estado (D-101). |
@@ -1190,6 +1192,7 @@ Regras que valem para todas as linhas:
 | **Clique duplo no papel do `.md`** | Abre o editor do `.md` no bloco (parágrafo, título, item) que gerou aquele ponto. | Cada bloco do HTML guarda a linha do `.md` de onde veio. Funciona no papel do WebView. No PDF exportado, não (proposta). |
 | **Gerar o PDF de um `.md`** | O PDF sai do mesmo HTML do papel, com o mesmo visual. | Só quando precisa de um arquivo: exportar, imprimir ou entrar num documento composto. Na tela o `.md` sempre mostra o HTML. |
 | **Erro de compilação** | Marca a linha no editor, mostra o log resumido embaixo e mantém o PDF anterior. | Nada trava a edição. Um erro dentro do preâmbulo da trilha aparece como erro do preâmbulo, com o botão para abri-lo. |
+| **Inserir citação** | Lista as obras da Bibliografia do card primeiro e, depois de uma linha, o resto da Biblioteca. Escolher uma insere `\cite{chave}` no cursor. | A chave é o sobrenome do primeiro autor com o ano (`stewart2013`), a mesma do BibTeX que a Estante copia. |
 | **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
 | **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
 | **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |

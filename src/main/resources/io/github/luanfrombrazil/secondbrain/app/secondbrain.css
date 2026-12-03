@@ -653,6 +653,23 @@
     -fx-font-size: 12px;
 }
 
+.work-row {
+    -fx-cursor: hand;
+}
+
+.work-ghost {
+    -fx-cursor: default;
+    -fx-opacity: 0.45;
+}
+
+.work-ghost .video-title .text {
+    -fx-strikethrough: true;
+}
+
+.work-star {
+    -fx-padding: 2;
+}
+
 .task-done {
     -fx-text-fill: -sb-text-3;
 }

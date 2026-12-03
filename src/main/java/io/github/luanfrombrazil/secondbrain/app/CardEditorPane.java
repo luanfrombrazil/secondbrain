@@ -21,6 +21,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -85,6 +87,20 @@ final class CardEditorPane extends BorderPane {
 
         /** A video was pasted: its title, channel, date and thumbnail are fetched. */
         default void fetchVideos(Card card) {
+        }
+
+        /** The works of the Biblioteca that a card may cite. */
+        default List<io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work> libraryWorks() {
+            return List.of();
+        }
+
+        /** Whether the work's file is still in the Biblioteca; a missing one shows as a ghost. */
+        default boolean workFound(String key) {
+            return true;
+        }
+
+        /** A work of the bibliography: it opens in the reader. */
+        default void openWork(String key) {
         }
     }
 
@@ -179,6 +195,7 @@ final class CardEditorPane extends BorderPane {
         box.getChildren().add(header(track));
         box.getChildren().add(collapsible(tasksSection(), "tasks"));
         box.getChildren().add(collapsible(datesSection(), "dates"));
+        box.getChildren().add(collapsible(bibliographySection(), "bibliography"));
         box.getChildren().add(collapsible(videosSection(), "videos"));
         box.getChildren().add(collapsible(propertiesSection(track), "text"));
     }
@@ -668,6 +685,113 @@ final class CardEditorPane extends BorderPane {
             }
         }));
         return section;
+    }
+
+    /**
+     * The bibliography: works of the Biblioteca, each opening in the reader, the ★ marking the main
+     * ones. A work whose file went away stays as a ghost. The field searches the Biblioteca.
+     */
+    private Node bibliographySection() {
+        List<io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work> works = card
+                .property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                .map(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty::works).orElse(List.of());
+        VBox section = section("Bibliografia", works.isEmpty() ? "" : String.valueOf(works.size()));
+        for (int i = 0; i < works.size(); i++) {
+            int index = i;
+            var work = works.get(i);
+            boolean found = host.workFound(work.key());
+            Label title = new Label(work.title());
+            title.getStyleClass().add("video-title");
+            title.setWrapText(true);
+            Label detail = new Label(work.author() == null ? "" : work.author());
+            detail.getStyleClass().add("row-detail");
+            detail.setWrapText(true);
+            VBox text = new VBox(2, title);
+            if (work.author() != null) {
+                text.getChildren().add(detail);
+            }
+            text.setMinWidth(0);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            Button star = new Button();
+            star.setGraphic(Icons.icon("star", 14, work.main() ? Color.web("#f2c94c") : Color.web("#5c6068")));
+            star.getStyleClass().addAll("icon-button", "work-star");
+            star.setTooltip(new Tooltip(work.main() ? "Principal" : "Complementar"));
+            star.setAccessibleText(work.main() ? "Principal" : "Complementar");
+            star.setOnAction(e -> {
+                apply(() -> editor.setWorkMain(card, index, !work.main()));
+                e.consume();
+            });
+            HBox row = new HBox(10, Icons.icon("book", 16), text, star,
+                    removeButton(() -> apply(() -> editor.removeWork(card, index))));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().addAll("editor-row", "work-row");
+            if (found) {
+                row.setOnMouseClicked(e -> {
+                    if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                        host.openWork(work.key());
+                    }
+                });
+            } else {
+                row.getStyleClass().add("work-ghost");
+            }
+            section.getChildren().add(row);
+        }
+        section.getChildren().add(workField());
+        return section;
+    }
+
+    /** The field that searches the Biblioteca by title or author; a pick joins the bibliography. */
+    private Node workField() {
+        Node box = addField("Adicionar da Biblioteca", text -> {
+        });
+        TextField field = (TextField) ((StackPane) box).getChildren().getFirst();
+        ContextMenu matches = new ContextMenu();
+        matches.getStyleClass().add("work-matches");
+        Runnable show = () -> {
+            var bibliography = card.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class);
+            String typed = field.getText().strip().toLowerCase(java.util.Locale.ROOT);
+            matches.getItems().clear();
+            for (var work : host.libraryWorks()) {
+                if (bibliography.map(b -> b.has(work.key())).orElse(false)) {
+                    continue;
+                }
+                String about = (work.title() + " " + Objects.requireNonNullElse(work.author(), ""))
+                        .toLowerCase(java.util.Locale.ROOT);
+                if (!typed.isEmpty() && !about.contains(typed)) {
+                    continue;
+                }
+                Label name = new Label(work.title());
+                VBox lines = new VBox(1, name);
+                if (work.author() != null) {
+                    Label author = new Label(work.author());
+                    author.getStyleClass().add("label-text");
+                    lines.getChildren().add(author);
+                }
+                CustomMenuItem item = new CustomMenuItem(lines, true);
+                item.setOnAction(e -> apply(() -> editor.addWork(card, work)));
+                matches.getItems().add(item);
+                if (matches.getItems().size() == 8) {
+                    break;
+                }
+            }
+            if (matches.getItems().isEmpty()) {
+                matches.hide();
+            } else if (!matches.isShowing() && field.getScene() != null) {
+                matches.show(field, javafx.geometry.Side.BOTTOM, 0, 2);
+            }
+        };
+        field.textProperty().addListener((o, was, now) -> show.run());
+        field.focusedProperty().addListener((o, was, focused) -> {
+            if (focused) {
+                show.run();
+            }
+        });
+        field.setOnAction(e -> {
+            if (!matches.getItems().isEmpty()) {
+                matches.getItems().getFirst().fire();
+            }
+        });
+        return box;
     }
 
     /** The 16:9 thumbnail from the cache, or a dark frame with the play mark until it comes. */

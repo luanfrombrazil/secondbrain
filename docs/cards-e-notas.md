@@ -106,7 +106,7 @@ A solução para editar as informações da nota que não são texto.
   - as propriedades do card e um único **+** ao lado de "Propriedades", que escolhe o que adicionar: tipo, estado, tarefas, data, seleção, texto ou barra de progresso. Um card novo nasce só com o estado: tipo, tarefas e datas vêm quando o usuário quiser (decidido em 19/11/2026). O **título do card** pode ser curto (Cálculo II), e o nome completo, se houver, fica numa propriedade de texto;
   - **datas**, cada uma com nome, dia e hora opcional, e "+ Adicionar data";
   - **tarefas**, com alça para reordenar, caixa para marcar, edição no lugar, remover e "+ Adicionar tarefa";
-  - **bibliografia**, com a ★ para principal ou complementar, busca por título, autor, ISBN ou DOI, e resultados que mostram o que já está na lista;
+  - **bibliografia**, com a ★ para principal ou complementar e a busca por título ou autor na Biblioteca (a busca online por ISBN ou DOI fica para depois);
   - **vídeos:** colar o link do YouTube no campo; o app busca o título, o canal, a data e a miniatura. Sem internet, o link fica guardado e a busca tenta de novo depois;
   - **relacionados** (vincular nota, livro ou repositório);
   - rodapé com **Excluir card** (ou Descartar, no card novo) e **Pronto**.
@@ -118,3 +118,7 @@ A solução para editar as informações da nota que não são texto.
 ## Bibliografia
 
 Há uma **Biblioteca** só, a pasta `.secondbrain/library/` do acervo, ignorada pelo git (D-85, D-96), ou uma pasta externa escolhida nas configurações: um livro usado em vários cards existe uma vez só, e as notas guardam só o link para ele. Cada card escolhe da biblioteca os seus livros, marcando-os como principais ou complementares.
+
+No editor do card, a seção **Bibliografia** lista as obras do card: livros, slides e artigos da Biblioteca. O campo "Adicionar da Biblioteca" busca por título ou autor, e Enter adiciona a primeira obra encontrada. A ★ marca as principais. Um clique abre a obra no leitor. Se o arquivo sumiu da Biblioteca, a obra continua na lista como fantasma, apagada e riscada, até o arquivo voltar ou ela ser removida. O card expandido no grafo mostra as mesmas obras. Na Estante, o livro mostra os cards que o citam.
+
+No editor LaTeX, **Inserir citação** lista primeiro as obras do card e, depois de uma linha, o resto da Biblioteca. A chave é o sobrenome do primeiro autor com o ano, como `stewart2013`. A busca online por ISBN ou DOI ainda não existe.
