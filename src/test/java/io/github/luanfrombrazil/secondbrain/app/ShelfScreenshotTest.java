@@ -127,6 +127,8 @@ class ShelfScreenshotTest {
                         // Two pages side by side, with the explorer beside the reader: both stay inside it.
                         reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT
                                 .with(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Mode.DOUBLE));
+                        // The right page comes a moment after the left one.
+                        waitFor(() -> reader.lookupAll(".reader-column").size() >= 2, () -> {
                         view.applyCss();
                         view.layout();
                         view.layout();
@@ -192,6 +194,7 @@ class ShelfScreenshotTest {
                                 waitFor(() -> view.shelfView().shownIds().size() == 8 && !view.libraryBusy(),
                                         () -> done.complete(null), done);
                             }, done);
+                        }, done);
                         }, done);
                     }, done);
                 } catch (Throwable e) {

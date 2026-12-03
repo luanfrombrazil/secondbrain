@@ -41,6 +41,12 @@ final class EpubPages implements Pages {
     private int page;
     /** Where to land once the chapter has been cut into pages, as a fraction of it. */
     private double pending = -1;
+    /**
+     * The exact place the reader was sent to, kept while the page stays the one it landed on: going
+     * from one page to two and back, or to the scroll, does not round the place to a page start.
+     */
+    private Position anchor;
+    private int anchorPage = -1;
     private final List<Region> chapterStarts = new ArrayList<>();
     /** The chapter set in the page windows, and with which settings; -1 when they must be set again. */
     private int builtChapter = -1;
@@ -57,9 +63,10 @@ final class EpubPages implements Pages {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("reader-scroll");
         scroll.vvalueProperty().addListener((o, a, b) -> {
-            if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            if (settings.mode() == ReaderSettings.Mode.SCROLL && !adjusting && scrollWanted == null) {
                 chapter = chapterAtScroll();
                 fire();
+                queueExtend();
             }
         });
         left.onCut(this::afterCut);
@@ -88,32 +95,20 @@ final class EpubPages implements Pages {
         // New settings or a new width: the chapter is set and cut again.
         builtChapter = -1;
         if (value.mode() == ReaderSettings.Mode.SCROLL) {
-            VBox all = new VBox();
-            all.setAlignment(Pos.TOP_CENTER);
-            chapterStarts.clear();
-            for (int i = 0; i < chapters.size(); i++) {
-                Region start = new Region();
-                chapterStarts.add(start);
-                VBox column = column(i);
-                column.setPadding(new Insets(0, 0, 80, 0));
-                all.getChildren().addAll(start, column);
+            // Only the chapter being read is set now; its neighbors come in as the scroll nears them.
+            if (scroll.getContent() == null) {
+                scrollBox.setAlignment(Pos.TOP_CENTER);
+                scrollBox.setPadding(new Insets(20, 0, 120, 0));
+                StackPane center = new StackPane(scrollBox, scrollLayer);
+                StackPane.setAlignment(scrollBox, Pos.TOP_CENTER);
+                StackPane.setAlignment(scrollLayer, Pos.TOP_LEFT);
+                scroll.setContent(center);
             }
-            all.setPadding(new Insets(20, 0, 120, 0));
-            StackPane center = new StackPane(all, scrollLayer);
-            StackPane.setAlignment(scrollLayer, Pos.TOP_LEFT);
-            List<TextFlow> flows = new ArrayList<>();
-            all.getChildren().forEach(node -> {
-                if (node instanceof VBox column) {
-                    flows.addAll(paragraphs(column));
-                }
-            });
-            scrollLayer.setFlows(flows);
             if (!scrollAttached) {
                 scrollLayer.attach(scroll);
                 scrollAttached = true;
             }
-            javafx.application.Platform.runLater(this::drawMarks);
-            scroll.setContent(center);
+            loadScroll(Math.max(0, Math.min(chapters.size() - 1, before.chapter())));
             root.getChildren().setAll(scroll);
             root.setPadding(Insets.EMPTY);
         } else {
@@ -340,43 +335,197 @@ final class EpubPages implements Pages {
             if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
                 page -= page % 2;
             }
+            anchor = new Position(target, fraction);
+            anchorPage = page;
             show();
             return;
         }
         chapter = target;
         if (settings.mode() == ReaderSettings.Mode.SCROLL) {
-            scroll.applyCss();
-            scroll.layout();
-            javafx.application.Platform.runLater(() -> scrollTo(chapter, fraction));
+            if (target < loadedFrom || target >= loadedFrom + chapterStarts.size()) {
+                loadScroll(target);
+            }
+            scrollWanted = new Position(target, fraction);
+            settleScroll();
+            if (scrollWanted != null) {
+                // Not on screen yet: the scroll lands once it has its size.
+                javafx.application.Platform.runLater(this::settleScroll);
+            }
             fire();
             return;
         }
         build(fraction);
     }
 
-    private void scrollTo(int index, double fraction) {
-        if (chapterStarts.isEmpty()) {
-            return;
-        }
+    /** The chapters in the scroll: from {@link #loadedFrom}, one start mark and one column each. */
+    private final VBox scrollBox = new VBox();
+    private int loadedFrom;
+    /** Where the scroll must land once it is laid out; null when it already shows it. */
+    private Position scrollWanted;
+    private boolean adjusting;
+    private boolean extendQueued;
+    /** How many chapters the scroll keeps set at most; the farthest leave as the reading moves on. */
+    private static final int SCROLL_KEEP = 4;
+
+    /** Sets only that chapter in the scroll; the ones around it come in as the scroll gets near. */
+    private void loadScroll(int index) {
+        adjusting = true;
+        scrollBox.getChildren().clear();
+        chapterStarts.clear();
+        loadedFrom = index;
+        scrollBox.getChildren().addAll(scrollChapter(index));
+        scrollFlowsChanged();
+        adjusting = false;
+    }
+
+    private List<Node> scrollChapter(int index) {
+        Region start = new Region();
+        chapterStarts.add(index - loadedFrom, start);
+        VBox column = column(index);
+        column.setPadding(new Insets(0, 0, 80, 0));
+        return List.of(start, column);
+    }
+
+    private void scrollFlowsChanged() {
+        List<TextFlow> flows = new ArrayList<>();
+        scrollBox.getChildren().forEach(node -> {
+            if (node instanceof VBox column) {
+                flows.addAll(paragraphs(column));
+            }
+        });
+        scrollLayer.setFlows(flows);
+        javafx.application.Platform.runLater(this::drawMarks);
+    }
+
+    private void layOutScroll() {
+        scroll.applyCss();
+        scroll.layout();
+    }
+
+    private double scrollY() {
+        double content = scroll.getContent() == null ? 0 : scroll.getContent().getLayoutBounds().getHeight();
+        return scroll.getVvalue() * Math.max(0, content - scroll.getViewportBounds().getHeight());
+    }
+
+    private void setScrollY(double y) {
         double content = scroll.getContent().getLayoutBounds().getHeight();
         double view = scroll.getViewportBounds().getHeight();
-        double start = chapterStarts.get(index).getBoundsInParent().getMinY();
-        double end = index + 1 < chapterStarts.size() ? chapterStarts.get(index + 1).getBoundsInParent().getMinY() : content;
-        double y = start + (end - start) * fraction;
         scroll.setVvalue(content > view ? Math.max(0, Math.min(1, y / (content - view))) : 0);
     }
 
-    private int chapterAtScroll() {
-        double content = scroll.getContent() == null ? 0 : scroll.getContent().getLayoutBounds().getHeight();
+    /** Lands on the place asked for, once the scroll has a size, and brings the neighbors in. */
+    private void settleScroll() {
+        if (scrollWanted == null || settings.mode() != ReaderSettings.Mode.SCROLL) {
+            return;
+        }
+        layOutScroll();
+        if (scroll.getViewportBounds().getHeight() <= 0) {
+            return;
+        }
+        Position wanted = scrollWanted;
+        scrollWanted = null;
+        adjusting = true;
+        setScrollY(yOf(wanted.chapter(), wanted.fraction()));
+        adjusting = false;
+        queueExtend();
+    }
+
+    private double yOf(int index, double fraction) {
+        int at = Math.max(0, Math.min(chapterStarts.size() - 1, index - loadedFrom));
+        double start = chapterStarts.get(at).getBoundsInParent().getMinY();
+        return start + (chapterEnd(at) - start) * fraction;
+    }
+
+    /** Where the loaded chapter at that place in the list ends, in the scroll's content. */
+    private double chapterEnd(int at) {
+        return at + 1 < chapterStarts.size() ? chapterStarts.get(at + 1).getBoundsInParent().getMinY()
+                : scrollBox.getHeight() - scrollBox.getPadding().getBottom();
+    }
+
+    private void queueExtend() {
+        if (!extendQueued) {
+            extendQueued = true;
+            javafx.application.Platform.runLater(() -> {
+                extendQueued = false;
+                extendScroll();
+            });
+        }
+    }
+
+    /**
+     * Near the end of what is set, the next chapter comes in; near the top, the one before, with
+     * the scroll moved by its height so the text on screen stays still. One chapter per pass, so
+     * the window never stops for long.
+     */
+    private void extendScroll() {
+        if (settings.mode() != ReaderSettings.Mode.SCROLL || chapterStarts.isEmpty() || scrollWanted != null) {
+            return;
+        }
         double view = scroll.getViewportBounds().getHeight();
-        double y = scroll.getVvalue() * Math.max(0, content - view) + 1;
+        if (view <= 0) {
+            return;
+        }
+        double y = scrollY();
+        double content = scroll.getContent().getLayoutBounds().getHeight();
+        int loadedTo = loadedFrom + chapterStarts.size() - 1;
+        adjusting = true;
+        try {
+            if (content - (y + view) < view * 2 && loadedTo + 1 < chapters.size()) {
+                scrollBox.getChildren().addAll(scrollChapter(loadedTo + 1));
+                scrollFlowsChanged();
+                layOutScroll();
+                setScrollY(y);
+                trimScroll(true);
+                queueExtend();
+            } else if (y < view * 2 && loadedFrom > 0) {
+                double before = chapterStarts.getFirst().getBoundsInParent().getMinY();
+                loadedFrom--;
+                scrollBox.getChildren().addAll(0, scrollChapter(loadedFrom));
+                scrollFlowsChanged();
+                layOutScroll();
+                double added = chapterStarts.get(1).getBoundsInParent().getMinY() - before;
+                setScrollY(y + added);
+                trimScroll(false);
+                queueExtend();
+            }
+        } finally {
+            adjusting = false;
+        }
+    }
+
+    /** Drops the chapter farthest from the one read when more than {@link #SCROLL_KEEP} are set. */
+    private void trimScroll(boolean grewBelow) {
+        if (chapterStarts.size() <= SCROLL_KEEP) {
+            return;
+        }
+        if (grewBelow) {
+            double y = scrollY();
+            double height = chapterStarts.get(1).getBoundsInParent().getMinY()
+                    - chapterStarts.getFirst().getBoundsInParent().getMinY();
+            scrollBox.getChildren().remove(0, 2);
+            chapterStarts.removeFirst();
+            loadedFrom++;
+            scrollFlowsChanged();
+            layOutScroll();
+            setScrollY(y - height);
+        } else {
+            int size = scrollBox.getChildren().size();
+            scrollBox.getChildren().remove(size - 2, size);
+            chapterStarts.removeLast();
+            scrollFlowsChanged();
+            layOutScroll();
+        }
+    }
+
+    private int chapterAtScroll() {
+        double y = scrollY() + 1;
         int found = 0;
         for (int i = 0; i < chapterStarts.size(); i++) {
             if (chapterStarts.get(i).getBoundsInParent().getMinY() <= y) {
                 found = i;
             }
         }
-        return found;
+        return loadedFrom + found;
     }
 
     /** Sets the chapter in the page windows; the page is chosen once the chapter is cut. */
@@ -385,11 +534,23 @@ final class EpubPages implements Pages {
         builtChapter = chapter;
         builtSettings = settings;
         left.setColumn(column(chapter));
+        right.clear();
         if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
-            right.setColumn(column(chapter));
+            // The page on the right comes a moment later: the left one, where the reading goes on, first.
+            int built = ++builds;
+            javafx.application.Platform.runLater(() -> {
+                if (built == builds && settings.mode() == ReaderSettings.Mode.DOUBLE) {
+                    right.setColumn(column(chapter));
+                    right.cutLike(left);
+                    right.showPage(page + 1);
+                    drawMarks();
+                }
+            });
         }
         left.requestLayout();
     }
+
+    private int builds;
 
     private void afterCut() {
         if (pending >= 0) {
@@ -401,6 +562,8 @@ final class EpubPages implements Pages {
             if (settings.mode() == ReaderSettings.Mode.DOUBLE) {
                 page -= page % 2;
             }
+            anchor = new Position(chapter, pending);
+            anchorPage = page;
             pending = -1;
         }
         page = Math.max(0, Math.min(page, left.pageCount() - 1));
@@ -419,21 +582,26 @@ final class EpubPages implements Pages {
     @Override
     public Position position() {
         if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            if (scrollWanted != null) {
+                return scrollWanted;
+            }
             return new Position(chapter, scrollFraction());
         }
         int count = Math.max(1, left.pageCount());
+        if (anchor != null && anchor.chapter() == chapter && anchorPage == page) {
+            return anchor;
+        }
         return new Position(chapter, (double) page / count);
     }
 
     private double scrollFraction() {
-        if (chapterStarts.isEmpty() || scroll.getContent() == null) {
+        int at = chapter - loadedFrom;
+        if (at < 0 || at >= chapterStarts.size() || scroll.getContent() == null) {
             return 0;
         }
-        double content = scroll.getContent().getLayoutBounds().getHeight();
-        double view = scroll.getViewportBounds().getHeight();
-        double y = scroll.getVvalue() * Math.max(0, content - view);
-        double start = chapterStarts.get(chapter).getBoundsInParent().getMinY();
-        double end = chapter + 1 < chapterStarts.size() ? chapterStarts.get(chapter + 1).getBoundsInParent().getMinY() : content;
+        double y = scrollY();
+        double start = chapterStarts.get(at).getBoundsInParent().getMinY();
+        double end = chapterEnd(at);
         return end <= start ? 0 : Math.max(0, Math.min(1, (y - start) / (end - start)));
     }
 
@@ -613,6 +781,12 @@ final class EpubPages implements Pages {
             setMaxWidth(width);
         }
 
+        void clear() {
+            column = null;
+            breaks.clear();
+            getChildren().clear();
+        }
+
         void setColumn(VBox value) {
             column = value;
             getChildren().setAll(column, layer);
@@ -667,6 +841,7 @@ final class EpubPages implements Pages {
                 laidOutWidth = width;
                 laidOutHeight = height;
                 cut(height);
+                showPage(shown);
                 onCut.run();
             }
         }
@@ -697,13 +872,16 @@ final class EpubPages implements Pages {
             breaks.add(0.0);
             double page = Math.max(120, height);
             double top = 0;
+            // The lines come in order down the column: each page only looks past the last one.
+            int next = 0;
             while (top < end - 1) {
                 double limit = top + page;
                 double best = -1;
-                for (double line : lines) {
-                    if (line > top + 1 && line <= limit + 0.5) {
-                        best = line;
-                    }
+                while (next < lines.size() && lines.get(next) <= top + 1) {
+                    next++;
+                }
+                for (int k = next; k < lines.size() && lines.get(k) <= limit + 0.5; k++) {
+                    best = lines.get(k);
                 }
                 if (best < 0) {
                     best = Math.min(end, limit);
