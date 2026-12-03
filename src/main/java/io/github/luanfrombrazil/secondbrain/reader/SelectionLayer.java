@@ -233,6 +233,8 @@ final class SelectionLayer extends Pane {
             }
             double distance = sceneY < bounds.getMinY() ? bounds.getMinY() - sceneY
                     : sceneY > bounds.getMaxY() ? sceneY - bounds.getMaxY() : 0;
+            // Of two cells side by side, the one closer to the mouse.
+            distance += 0.001 * Math.max(0, Math.max(bounds.getMinX() - sceneX, sceneX - bounds.getMaxX()));
             if (distance < best && Math.abs(sceneX - bounds.getCenterX()) < bounds.getWidth()) {
                 best = distance;
                 nearest = flow;

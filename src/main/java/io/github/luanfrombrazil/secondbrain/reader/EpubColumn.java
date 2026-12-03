@@ -137,6 +137,16 @@ final class EpubColumn {
                     Role next = i + 1 < blocks.size() ? blocks.get(i + 1).role() : Role.BODY;
                     quiet(block, i, next == block.role());
                 }
+                case CAPTION -> caption(block, i);
+                case TABLE -> {
+                    int at = i;
+                    EpubTable table = chapters.get(index).tables().stream().filter(t -> t.first() == at).findFirst().orElse(null);
+                    if (table != null) {
+                        table(table, blocks);
+                        i = table.last() - 1;
+                    }
+                }
+                case NOTE -> note(block, i);
                 default -> {
                     if (!initial || !dropCap(block, i)) {
                         paragraph(block, i, first);
@@ -148,7 +158,7 @@ final class EpubColumn {
                 column.getChildren().get(from).getStyleClass().add(PAGE_START);
             }
             label = "";
-            first = block.role() != Role.BODY;
+            first = block.role().ordinal() < Role.CAPTION.ordinal();
             written |= block.role() == Role.BODY || block.role() == Role.PART;
         }
         return column;
@@ -349,6 +359,36 @@ final class EpubColumn {
         column.getChildren().add(flow);
     }
 
+    private void caption(Block block, int at) {
+        boolean small = style == Style.CLASSIC;
+        TextFlow flow = line(size * 1.3, size * 0.55, TextAlignment.CENTER, small ? text(upper(block.text()), font(0.78, false), ink)
+                : text(block.text(), font(0.84, true), ink));
+        selectable(flow, at, block, 0, block.text().length(), 0);
+    }
+
+    private void table(EpubTable table, List<Block> blocks) {
+        boolean titled = table.first() > 0 && blocks.get(table.first() - 1).role() == Role.CAPTION;
+        if (!table.caption().isEmpty()) {
+            EpubTable.Piece from = table.caption().getFirst();
+            caption(blocks.get(from.block()), from.block());
+            titled = true;
+        }
+        List<Region> rows = new EpubTableRows(table, blocks, index, settings, width).rows();
+        boolean noted = table.last() < blocks.size() && blocks.get(table.last()).role() == Role.NOTE;
+        VBox.setMargin(rows.getFirst(), new Insets(titled ? 0 : size * 1.2, 0, 0, 0));
+        VBox.setMargin(rows.getLast(), new Insets(0, 0, noted ? size * 0.5 : size * 1.4, 0));
+        column.getChildren().addAll(rows);
+    }
+
+    /** A note under a table, in small text. */
+    private void note(Block block, int at) {
+        TextFlow flow = new TextFlow(text(block.text(), Font.font(style.body(), size * 0.78), ink.deriveColor(0, 1, 1, 0.82)));
+        finish(flow, size * 0.6);
+        flow.setLineSpacing(lineGap * 0.5);
+        selectable(flow, at, block, 0, block.text().length(), 0);
+        column.getChildren().add(flow);
+    }
+
     private void finish(TextFlow flow, double bottom) {
         flow.setLineSpacing(lineGap);
         flow.setTextAlignment(settings.justified() ? TextAlignment.JUSTIFY : TextAlignment.LEFT);
@@ -415,10 +455,14 @@ final class EpubColumn {
 
     /** The place in the book of the text a flow shows, for selecting and marking. */
     private void selectable(TextFlow flow, int at, Block block, int from, int to, int offset) {
+        selectable(flow, index, at, block.text(), from, to, offset);
+    }
+
+    static void selectable(TextFlow flow, int index, int at, String text, int from, int to, int offset) {
         flow.getProperties().put(SelectionLayer.CHAPTER, index);
         flow.getProperties().put(SelectionLayer.BLOCK, at);
         flow.getProperties().put(SelectionLayer.OFFSET, offset);
-        flow.getProperties().put(SelectionLayer.TEXT, block.text());
+        flow.getProperties().put(SelectionLayer.TEXT, text);
         flow.getProperties().put(SelectionLayer.FROM, from);
         flow.getProperties().put(SelectionLayer.TO, to);
     }

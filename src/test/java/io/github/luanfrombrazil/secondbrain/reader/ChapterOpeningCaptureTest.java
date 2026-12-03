@@ -63,6 +63,25 @@ class ChapterOpeningCaptureTest {
                         }
                     }
                 }
+                // Every page with a piece of the first table of a chapter.
+                int withTable = Integer.getInteger("table", -1);
+                for (ReaderSettings.Style style : withTable < 0 ? List.<ReaderSettings.Style>of() : List.of(ReaderSettings.Style.values())) {
+                    pages.apply(ReaderSettings.DEFAULT.with(ReaderSettings.Theme.SEPIA).with(style).with(ReaderSettings.Mode.DOUBLE));
+                    EpubBook.Chapter chapter = chapters.get(withTable);
+                    EpubTable table = chapter.tables().getFirst();
+                    pages.go(new Pages.Position(withTable, 0));
+                    pages.setRightNow();
+                    scene.getRoot().applyCss();
+                    scene.getRoot().layout();
+                    int shown = 0;
+                    for (int turn = 0; turn < 200 && shown < Integer.getInteger("tablePages", 3); turn++) {
+                        if (pages.showsBlock(table.first()) || shown > 0) {
+                            capture(scene, pages, folder.resolve("table-" + style.name().toLowerCase() + "-" + ++shown + ".png"));
+                        }
+                        pages.next();
+                        scene.getRoot().layout();
+                    }
+                }
                 stage.close();
                 done.complete(null);
             } catch (Throwable e) {

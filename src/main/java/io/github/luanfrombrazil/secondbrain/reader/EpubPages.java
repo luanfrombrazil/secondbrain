@@ -604,14 +604,21 @@ final class EpubPages implements Pages {
         }
     }
 
+    /** For tests: whether a block of the open chapter is on the pages shown. */
+    boolean showsBlock(int block) {
+        return left.shows(block) || settings.mode() == ReaderSettings.Mode.DOUBLE && right.shows(block);
+    }
+
     /** The paragraphs of a column that can be selected, in order. */
-    private static List<TextFlow> paragraphs(VBox column) {
+    private static List<TextFlow> paragraphs(Pane column) {
         List<TextFlow> flows = new ArrayList<>();
         for (Node node : column.getChildren()) {
-            for (Node part : node instanceof Pane pane && !(node instanceof TextFlow) ? pane.getChildren() : List.of(node)) {
-                if (part instanceof TextFlow flow && flow.getProperties().containsKey(SelectionLayer.BLOCK)) {
+            if (node instanceof TextFlow flow) {
+                if (flow.getProperties().containsKey(SelectionLayer.BLOCK)) {
                     flows.add(flow);
                 }
+            } else if (node instanceof Pane pane) {
+                flows.addAll(paragraphs(pane));
             }
         }
         return flows;
@@ -630,6 +637,8 @@ final class EpubPages implements Pages {
 
         private VBox column;
         private final List<Double> breaks = new ArrayList<>();
+        /** The header of a table that goes on in a page, by the page's place. */
+        private final java.util.Map<Integer, EpubTableRows.Repeat> repeats = new java.util.HashMap<>();
         private int shown;
         private double laidOutWidth = -1;
         private double laidOutHeight = -1;
@@ -676,6 +685,15 @@ final class EpubPages implements Pages {
             setMaxWidth(width);
         }
 
+        boolean shows(int block) {
+            if (column == null || !column.isVisible()) {
+                return false;
+            }
+            var page = body.localToScene(clip.getBoundsInParent());
+            return paragraphs(column).stream().filter(f -> Integer.valueOf(block).equals(f.getProperties().get(SelectionLayer.BLOCK)))
+                    .anyMatch(f -> f.localToScene(f.getLayoutBounds()).intersects(page));
+        }
+
         boolean isEmpty() {
             return column == null;
         }
@@ -702,6 +720,8 @@ final class EpubPages implements Pages {
         void cutLike(PageWindow other) {
             breaks.clear();
             breaks.addAll(other.breaks);
+            repeats.clear();
+            repeats.putAll(other.repeats);
         }
 
         void showPage(int index) {
@@ -714,8 +734,11 @@ final class EpubPages implements Pages {
             layer.setVisible(exists);
             if (exists) {
                 double top = breaks.get(index);
-                column.setTranslateY(-top);
-                layer.setTranslateY(-top);
+                EpubTableRows.Repeat repeat = repeats.get(index);
+                double above = repeat == null ? 0 : repeat.height();
+                column.setTranslateY(above - top);
+                layer.setTranslateY(above - top);
+                clip.setY(above);
                 layer.clearSelection();
                 clip.setHeight(breaks.get(index + 1) - top);
             }
@@ -731,10 +754,21 @@ final class EpubPages implements Pages {
             for (int i = 0; i < this.shown; i++) {
                 number += breaks.get(i + 1) > breaks.get(i) ? 1 : 0;
             }
+            if (repeats.get(this.shown) instanceof EpubTableRows.Repeat repeat) {
+                Region header = repeat.header().get();
+                header.resizeRelocate(0, HEAD, getWidth(), repeat.height());
+                running.getChildren().add(header);
+            }
             EpubColumn.Running[] around = texts.of(this.shown, number, sectionAt(breaks.get(this.shown + 1)));
             for (int i = 0; i < 2; i++) {
                 double y = i == 0 ? 14 : getHeight() - 6;
                 for (Text text : around[i].texts()) {
+                    double others = around[i].texts().stream().filter(t -> t != text)
+                            .mapToDouble(t -> t.getLayoutBounds().getWidth() + 16).sum();
+                    String words = text.getText();
+                    for (int end = words.length() - 1; end > 0 && text.getLayoutBounds().getWidth() > getWidth() - others; end--) {
+                        text.setText(words.substring(0, end).stripTrailing() + "…");
+                    }
                     double room = getWidth() - text.getLayoutBounds().getWidth();
                     text.setX(Math.round(text == around[i].left() ? 0 : text == around[i].right() ? room : room / 2));
                     text.setY(y);
@@ -783,11 +817,16 @@ final class EpubPages implements Pages {
         /** Each page ends at the last line that fits whole. */
         private void cut(double height) {
             breaks.clear();
+            repeats.clear();
+            java.util.NavigableMap<Double, EpubTableRows.Repeat> rows = new java.util.TreeMap<>();
             List<Double> lines = new ArrayList<>();
             List<Double> forced = new ArrayList<>();
             List<Double> starts = new ArrayList<>();
             for (Node child : column.getChildren()) {
-                double top = child.getBoundsInParent().getMinY();
+                double top = child instanceof TextFlow ? child.getBoundsInParent().getMinY() : child.getLayoutY();
+                if (child.getProperties().get(EpubTableRows.REPEAT) instanceof EpubTableRows.Repeat repeat) {
+                    rows.put(top, repeat);
+                }
                 // The room over an opening belongs to its page.
                 double above = VBox.getMargin(child) == null ? 0 : VBox.getMargin(child).getTop();
                 if (child.getStyleClass().contains(EpubColumn.PAGE_START) && top - above > 1) {
@@ -810,7 +849,8 @@ final class EpubPages implements Pages {
                         lines.add(top + flow.getPadding().getTop() + step * i);
                     }
                 } else {
-                    lines.add(child.getBoundsInParent().getMaxY());
+                    // Its own height: a cell over many rows goes past its row.
+                    lines.add(child.getLayoutY() + child.getLayoutBounds().getMaxY());
                 }
             }
             double end = column.getHeight();
@@ -825,7 +865,15 @@ final class EpubPages implements Pages {
             while (top < end - 1) {
                 double from = top;
                 double stop = forced.stream().filter(f -> f > from + 1).findFirst().orElse(end);
-                double limit = Math.min(top + page, stop);
+                var row = rows.ceilingEntry(top - 1);
+                // In the middle of a table, its header comes again on top.
+                EpubTableRows.Repeat repeat = row != null && row.getKey() < top + 1 ? row.getValue() : null;
+                if (repeat != null && repeat.height() < page / 2) {
+                    repeats.put(breaks.size() - 1, repeat);
+                } else {
+                    repeat = null;
+                }
+                double limit = Math.min(top + page - (repeat == null ? 0 : repeat.height()), stop);
                 double best = -1;
                 while (next < lines.size() && lines.get(next) <= top + 1) {
                     next++;

@@ -88,4 +88,61 @@ class EpubBookTest {
         assertEquals(List.of("BODY |" + LONG, "BODY |Como?", "BODY |— Não sei.", "BODY |Três itens", "BODY |1984 foi um bom ano."),
                 outline(blocks("<p>" + LONG + "</p><p>Como?</p><p>— Não sei.</p><ul><li>Três itens</li></ul><p>1984 foi um bom ano.</p>")));
     }
+
+    /** The text of each row, its cells apart, with the columns a cell takes when more than one. */
+    private static List<String> rows(EpubBook.Page page) {
+        EpubTable table = page.tables().getFirst();
+        List<String> rows = new java.util.ArrayList<>();
+        for (int row = 0; row < table.rows(); row++) {
+            int at = row;
+            rows.add(table.cells().stream().filter(c -> c.row() == at).map(c -> {
+                StringBuilder text = new StringBuilder();
+                c.pieces().forEach(p -> text.append(page.blocks().get(p.block()).text(), p.from(), p.to()));
+                return text + (c.columns() > 1 ? "×" + c.columns() : "");
+            }).collect(java.util.stream.Collectors.joining(" | ")));
+        }
+        return rows;
+    }
+
+    private static EpubBook.Page page(String head, String body) throws IOException {
+        return EpubBook.page("<html xmlns=\"http://www.w3.org/1999/xhtml\"><head>" + head + "</head><body>" + body + "</body></html>");
+    }
+
+    @Test
+    void aTableKeepsItsRowsItsTitleAndItsNotes() throws IOException {
+        EpubBook.Page page = page("", "<p>" + LONG + "</p><div>TABELA 1 • A TRÍADE</div><table><tbody>"
+                + "<tr><td/><td>FRÁGIL</td><td>ANTIFRÁGIL</td></tr>"
+                + "<tr><td><i>Mitologia</i></td><td>espada de <b>Dâmocles</b></td><td>Hidra*</td></tr>"
+                + "<tr><td>Empresas</td><td/><td>Vale do Silício</td></tr></tbody></table><p>* A serpente.</p><p>" + LONG + "</p>");
+        assertEquals(List.of(" | FRÁGIL | ANTIFRÁGIL", "Mitologia | espada de Dâmocles | Hidra*", "Empresas |  | Vale do Silício"), rows(page));
+        EpubTable table = page.tables().getFirst();
+        assertEquals(1, table.headerRows());
+        assertEquals(List.of(false, true), table.cells().get(4).pieces().stream().map(EpubTable.Piece::bold).toList());
+        assertEquals(true, table.cells().get(3).pieces().getFirst().italic());
+        assertEquals(EpubBook.Role.CAPTION, page.blocks().get(table.first() - 1).role());
+        assertEquals(EpubBook.Role.NOTE, page.blocks().get(table.last()).role());
+        assertEquals(EpubBook.Role.BODY, page.blocks().getLast().role());
+    }
+
+    @Test
+    void boxesShownAsATableAreATable() throws IOException {
+        EpubBook.Page page = page("<style>.t { display: table } .r { display: table-row } .c { display: table-cell }</style>",
+                "<div class=\"t\"><div class=\"r\"><div class=\"c\"><b>Nome</b></div><div class=\"c\"><b>Valor</b></div></div>"
+                        + "<div class=\"r\"><div class=\"c\">massa</div><div class=\"c\">2 kg</div></div></div><p>" + LONG + "</p>");
+        assertEquals(List.of("Nome | Valor", "massa | 2 kg"), rows(page));
+        assertEquals(1, page.tables().getFirst().headerRows());
+    }
+
+    @Test
+    void cellsOverManyColumnsAndRowsKeepTheOthersInPlace() throws IOException {
+        EpubBook.Page page = page("", "<table><caption>Notas</caption><thead><tr><th rowspan=\"2\">Aluno</th><th colspan=\"2\">Provas</th></tr>"
+                + "<tr><th>P1</th><th>P2</th></tr></thead><tbody><tr><td colspan=\"3\">Turma A</td></tr>"
+                + "<tr><td>Ana</td><td>7</td><td>9</td></tr></tbody></table>");
+        assertEquals(List.of("Aluno | Provas×2", "P1 | P2", "Turma A×3", "Ana | 7 | 9"), rows(page));
+        EpubTable table = page.tables().getFirst();
+        assertEquals(2, table.headerRows());
+        assertEquals(1, table.cells().get(2).column());
+        assertEquals(true, table.isSection(2));
+        assertEquals(1, table.caption().size());
+    }
 }

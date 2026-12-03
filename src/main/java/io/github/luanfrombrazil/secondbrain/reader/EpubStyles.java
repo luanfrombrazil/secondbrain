@@ -116,6 +116,25 @@ final class EpubStyles {
         return inherited(element, "text-transform").equals("uppercase");
     }
 
+    /** How the style sheet shows the element: "table", "table-row"; "" when it does not say. */
+    String display(Element element) {
+        String value = own(element, "display");
+        return value == null ? "" : value;
+    }
+
+    boolean bold(Element element) {
+        for (Node node = element; node instanceof Element e; node = node.getParentNode()) {
+            String weight = own(e, "font-weight");
+            if (weight != null && !weight.equals("inherit")) {
+                return weight.startsWith("bold") || weight.matches("[6-9]00");
+            }
+            if (EpubBook.nameOf(e).matches("b|strong|th")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     boolean italic(Element element) {
         for (Node node = element; node instanceof Element e; node = node.getParentNode()) {
             String style = own(e, "font-style");

@@ -36,6 +36,8 @@ public final class EpubBook {
         EPIGRAPH,
         /** The topics or the summary at the start of a chapter. */
         SUMMARY,
+        /** The title of a table, the text in its cells and the notes under it. */
+        CAPTION, TABLE, NOTE,
         BODY;
 
         public boolean heading() {
@@ -69,12 +71,23 @@ public final class EpubBook {
         }
     }
 
-    /** @param number the number of the chapter, the book's own or counted, or "" */
-    public record Chapter(String title, List<Block> blocks, String number) {
+    /**
+     * @param tables the tables among the blocks
+     * @param number the number of the chapter, the book's own or counted, or ""
+     */
+    public record Chapter(String title, List<Block> blocks, List<EpubTable> tables, String number) {
 
         public Chapter(String title, List<Block> blocks) {
-            this(title, blocks, "");
+            this(title, blocks, List.of(), "");
         }
+
+        Chapter numbered(String value) {
+            return new Chapter(title, blocks, tables, value);
+        }
+    }
+
+    /** What is read in one file of the book. */
+    record Page(List<Block> blocks, List<EpubTable> tables) {
     }
 
     private static final Set<String> HEADINGS = Set.of("h1", "h2", "h3", "h4", "h5", "h6");
@@ -106,13 +119,14 @@ public final class EpubBook {
                 }
                 String path = resolve(opfPath, href);
                 List<EpubStructure.Label> labels = contents.getOrDefault(path, List.of());
-                List<Block> blocks;
+                Page read;
                 try {
                     Document page = xml(zip, path);
-                    blocks = blocks(page, styles(zip, path, page, sheets), labels);
+                    read = page(page, styles(zip, path, page, sheets), labels);
                 } catch (IOException broken) {
                     continue;
                 }
+                List<Block> blocks = read.blocks();
                 if (blocks.isEmpty()) {
                     continue;
                 }
@@ -121,7 +135,7 @@ public final class EpubBook {
                     title = blocks.stream().filter(Block::heading).map(Block::text).findFirst()
                             .orElse("Capítulo " + (chapters.size() + 1));
                 }
-                chapters.add(new Chapter(title, blocks));
+                chapters.add(new Chapter(title, blocks, read.tables(), ""));
             }
             return numbered(chapters);
         }
@@ -161,7 +175,7 @@ public final class EpubBook {
                     break;
                 }
             }
-            result.add(new Chapter(chapter.title(), blocks, number));
+            result.add(chapter.numbered(number));
         }
         if (result.stream().anyMatch(c -> !c.number().isEmpty())) {
             return result;
@@ -172,7 +186,7 @@ public final class EpubBook {
             Block title = chapter.blocks().stream().filter(b -> b.role() == Role.CHAPTER).findFirst().orElse(null);
             if (title != null && !UNNUMBERED.matcher(title.text()).matches()
                     && chapter.blocks().stream().anyMatch(b -> b.role() == Role.BODY && b.text().length() > 150)) {
-                result.set(i, new Chapter(chapter.title(), chapter.blocks(), String.valueOf(++count)));
+                result.set(i, chapter.numbered(String.valueOf(++count)));
             }
         }
         return result;
@@ -184,17 +198,22 @@ public final class EpubBook {
 
     /** The headings and paragraphs of a page of XHTML, for tests. */
     static List<Block> blocks(String xhtml, EpubStructure.Label... labels) throws IOException {
-        Document page = xml(new ByteArrayInputStream(xhtml.getBytes(StandardCharsets.UTF_8)));
-        return blocks(page, styles(null, "", page, new HashMap<>()), List.of(labels));
+        return page(xhtml, labels).blocks();
     }
 
-    private static List<Block> blocks(Document page, EpubStyles styles, List<EpubStructure.Label> labels) {
+    static Page page(String xhtml, EpubStructure.Label... labels) throws IOException {
+        Document page = xml(new ByteArrayInputStream(xhtml.getBytes(StandardCharsets.UTF_8)));
+        return page(page, styles(null, "", page, new HashMap<>()), List.of(labels));
+    }
+
+    private static Page page(Document page, EpubStyles styles, List<EpubStructure.Label> labels) {
         List<EpubStructure.Raw> raws = new ArrayList<>();
         NodeList bodies = page.getElementsByTagNameNS("*", "body");
         if (bodies.getLength() > 0) {
             collect(bodies.item(0), raws);
         }
-        return EpubStructure.name(raws, styles, labels);
+        List<EpubTable> tables = EpubTable.find(raws, styles);
+        return new Page(EpubStructure.name(raws, styles, labels, EpubTable.roles(tables, raws)), tables);
     }
 
     /** The style sheets of a page: the ones it links to, read once for the whole book, and its own. */

@@ -65,15 +65,18 @@ final class EpubStructure {
     private final List<Raw> raws;
     private final EpubStyles styles;
     private final List<Label> labels;
+    /** The blocks already known: the cells of the tables, their titles and their notes. */
+    private final Role[] known;
 
-    private EpubStructure(List<Raw> raws, EpubStyles styles, List<Label> labels) {
+    private EpubStructure(List<Raw> raws, EpubStyles styles, List<Label> labels, Role[] known) {
+        this.known = known;
         this.raws = raws;
         this.styles = styles;
         this.labels = labels;
     }
 
-    static List<Block> name(List<Raw> raws, EpubStyles styles, List<Label> labels) {
-        return new EpubStructure(raws, styles, labels).blocks();
+    static List<Block> name(List<Raw> raws, EpubStyles styles, List<Label> labels, Role[] known) {
+        return new EpubStructure(raws, styles, labels, known).blocks();
     }
 
     /** Whether the text is only a number such as "Capítulo 3", with no title of its own. */
@@ -114,6 +117,11 @@ final class EpubStructure {
         String chapterClass = null;
         for (int i = 0; i < roles.length; i++) {
             Raw raw = raws.get(i);
+            if (known[i] != null) {
+                roles[i] = known[i];
+                started = true;
+                continue;
+            }
             Element element = raw.element();
             Role role;
             if (raw.level() > 0) {
@@ -305,7 +313,7 @@ final class EpubStructure {
     }
 
     /** "chapterTitle_2" as "chapter title", with no accents. */
-    private static String words(String name) {
+    static String words(String name) {
         return Normalizer.normalize(name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2"), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").strip();
     }
