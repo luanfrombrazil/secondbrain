@@ -198,8 +198,8 @@ final class PdfPages implements Pages {
                     index = destination.retrievePageNumber();
                 }
                 if (index >= 0) {
-                    outline.add(new Place("  ".repeat(depth) + item.getTitle(), String.valueOf(index + 1),
-                            new Position(outline.size(), index)));
+                    outline.add(new Place(String.valueOf(item.getTitle()).strip(), depth, String.valueOf(index + 1),
+                            Mark.at(index, 0, 0)));
                 }
             } catch (IOException ignored) {
                 // an outline entry without a page is left out
@@ -557,7 +557,7 @@ final class PdfPages implements Pages {
     private int outlineIndex(int page) {
         int found = -1;
         for (int i = 0; i < outline.size(); i++) {
-            if (outline.get(i).position().fraction() <= page) {
+            if (outline.get(i).at().chapter() <= page) {
                 found = i;
             }
         }
@@ -588,7 +588,7 @@ final class PdfPages implements Pages {
         }
         int end = count;
         for (int i = index + 1; i < outline.size(); i++) {
-            int start = (int) outline.get(i).position().fraction();
+            int start = outline.get(i).at().chapter();
             if (start > page) {
                 end = start;
                 break;
@@ -601,6 +601,17 @@ final class PdfPages implements Pages {
     @Override
     public String chapterTitle() {
         return outline.isEmpty() ? "" : outline.get(outlineIndex()).title().strip();
+    }
+
+    @Override
+    public Mark here() {
+        return Mark.at(page, 0, 0);
+    }
+
+    @Override
+    public boolean shows(Mark mark) {
+        boolean two = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE;
+        return mark.chapter() == page || two && mark.chapter() == page + 1;
     }
 
     /** The marks of a PDF keep the page, from 0, as their chapter. */
@@ -621,8 +632,8 @@ final class PdfPages implements Pages {
 
     @Override
     public List<Double> chapterMarks() {
-        return outline.stream().filter(p -> !p.title().startsWith(" "))
-                .map(p -> p.position().fraction() / Math.max(1, count - 1)).toList();
+        return outline.stream().filter(p -> p.depth() == 0)
+                .map(p -> (double) p.at().chapter() / Math.max(1, count - 1)).toList();
     }
 
     @Override
@@ -651,8 +662,7 @@ final class PdfPages implements Pages {
                         if (at >= 0) {
                             int from = Math.max(0, at - 40);
                             int to = Math.min(body.length(), at + wanted.length() + 60);
-                            places.add(new Place((from > 0 ? "…" : "") + body.substring(from, to) + "…", "p. " + (i + 1),
-                                    new Position(0, i)));
+                            places.add(new Place((from > 0 ? "…" : "") + body.substring(from, to) + "…", 0, "", Mark.at(i, 0, 0)));
                         }
                     }
                 } catch (IOException | RuntimeException ignored) {

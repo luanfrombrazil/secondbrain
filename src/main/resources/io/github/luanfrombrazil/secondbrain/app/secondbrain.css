@@ -1595,7 +1595,98 @@
     -fx-text-fill: -sb-text;
 }
 
-.reader-drawer,
+.reader-drawer {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 1 0 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 24, 0.1, 4, 0);
+}
+
+.reader-tabs {
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 8 16 0 16;
+}
+
+.reader-tab {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-background-radius: 0;
+    -fx-padding: 8 0 8 0;
+    -fx-text-fill: -sb-text-3;
+    -fx-cursor: hand;
+}
+
+.reader-tab:hover {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text-2;
+}
+
+.reader-tab:on {
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: -sb-text;
+}
+
+.reader-contents-row {
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+}
+
+.reader-contents-title {
+    -fx-text-fill: -sb-text;
+}
+
+.reader-contents-section {
+    -fx-text-fill: -sb-text-2;
+}
+
+.reader-place:on,
+.reader-place:on:hover {
+    -fx-background-color: -sb-selected;
+}
+
+.reader-place:on .reader-contents-section {
+    -fx-text-fill: -sb-text;
+}
+
+.reader-find {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 24, 0.1, 0, 8);
+}
+
+.reader-find-field {
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-padding: 2 10 2 10;
+}
+
+.reader-find-field:on {
+    -fx-border-color: -sb-accent;
+}
+
+.reader-find-text,
+.reader-find-text:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 5 0 5 0;
+}
+
+.reader-found-text {
+    -fx-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.reader-found-words {
+    -fx-fill: -sb-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
 .reader-aa {
     -fx-background-color: -sb-panel;
     -fx-border-color: -sb-border;
@@ -1606,11 +1697,6 @@
 
 .reader-aa {
     -fx-padding: 16;
-}
-
-.reader-drawer-title {
-    -fx-font-family: "Roboto Medium";
-    -fx-text-fill: -sb-text;
 }
 
 .reader-list,

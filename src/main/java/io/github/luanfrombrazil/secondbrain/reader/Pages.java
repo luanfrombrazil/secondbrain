@@ -8,8 +8,13 @@ import java.util.function.Consumer;
 /** What the reader needs from a document, whatever its format: pages to turn and places to go. */
 public interface Pages {
 
-    /** An entry of the table of contents, or a result of the search. */
-    record Place(String title, String detail, Position position) {
+    /**
+     * An entry of the table of contents, or a result of the search.
+     *
+     * @param depth  how deep in the table of contents, from 0
+     * @param detail the page it starts on, or how far into the book when there are no pages
+     */
+    record Place(String title, int depth, String detail, Mark at) {
     }
 
     /**
@@ -68,11 +73,22 @@ public interface Pages {
      * @param text  the words marked, to list the marks
      */
     record Mark(int chapter, int block, int start, int end, String color, String note, String text) {
+
+        /** Only a place in the text, with nothing marked: a bookmark, an entry of the contents. */
+        static Mark at(int chapter, int block, int start) {
+            return new Mark(chapter, block, start, start + 1, "", null, "");
+        }
     }
 
     /** The marks of the document, drawn where they are; a document that cannot hold them ignores them. */
     default void setMarks(List<Mark> marks) {
     }
+
+    /** The place at the start of what is shown. */
+    Mark here();
+
+    /** Whether a place is on the pages shown. */
+    boolean shows(Mark mark);
 
     /** Where a mark is, to go to it. */
     Position positionOf(Mark mark);

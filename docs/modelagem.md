@@ -866,7 +866,7 @@ Cuidados:
 
 **Leitor de livros (D-86).** Substitui o Kindle e o Google Play Books no computador. Abre como uma aba de documento.
 - **Modo teatro:** só o texto, numa coluna como um ebook; a interface em volta (barra de módulos, abas, explorador) fica quase preta. Os controles só aparecem ao clicar no meio da página: barra de cima (voltar, sumário, buscar, notas, marcador, Aa, modo teatro), barra de progresso com os capítulos e as setas de página.
-- **Gavetas:** sumário, marcações e notas, e busca no livro.
+- **Gavetas:** uma gaveta à esquerda com as abas **Sumário**, **Marcações** e **Marcadores**; a busca abre num painel à direita.
 - **Painel Aa:** tema (claro, sépia, escuro), estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura.
 - **Modos:** página única, página dupla (como folhas de papel com sombra e número, ou só o texto) e rolagem infinita, um texto contínuo em que os capítulos seguem um após o outro.
 - **Estilos da página:**
@@ -1252,7 +1252,8 @@ Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.
 | **Clicar no meio da página** | Mostra ou esconde os controles. | Modo teatro (D-86). |
 | **Setas, ← → ou roda do mouse** | Passa a página (ou rola, na rolagem infinita). | A posição de leitura é guardada sozinha. |
 | **Barra de progresso** | Mostra a página, o capítulo e quanto falta para o fim dele; arrastar pula. | |
-| **Sumário, Buscar, Marcações** | Abrem as gavetas. | |
+| **Sumário, Buscar, Marcações** | Abrem a gaveta na aba certa, ou a busca; clicar de novo fecha. | |
+| **Marcador** (estrela) | Marca ou desmarca a página atual. | A aba Marcadores lista todos. |
 | **Selecionar um trecho** | Marca com a cor da nota e permite escrever um comentário. | A marcação é uma nota com fita (D-82). |
 | **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O padrão é LaTeX livro nos livros e LaTeX artigo nos artigos; cada um guarda a sua escolha de estilo. |
 

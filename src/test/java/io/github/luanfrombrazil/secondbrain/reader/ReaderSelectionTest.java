@@ -189,23 +189,23 @@ class ReaderSelectionTest {
                 steps.pause(40);
                 click(steps, robot, reader, "Marcações");
                 steps.pause(20);
-                steps.then(() -> expectRows(reader, 3));
+                steps.then(() -> expect(reader, ".reader-mark", 3));
                 steps.then(() -> capture(scene, "marks-drawer.png"));
                 click(steps, robot, reader, "Só com nota");
-                steps.then(() -> expectRows(reader, 1));
+                steps.then(() -> expect(reader, ".reader-mark", 1));
                 click(steps, robot, reader, "Verde");
-                steps.then(() -> expectRows(reader, 1));
+                steps.then(() -> expect(reader, ".reader-mark", 1));
                 click(steps, robot, reader, "Todas");
-                steps.then(() -> expectRows(reader, 3));
+                steps.then(() -> expect(reader, ".reader-mark", 3));
                 // The rows come in the order of the book: the last one is in the last chapter.
-                clickOn(steps, robot, () -> rows(reader).get(2), MouseButton.PRIMARY);
+                clickOn(steps, robot, () -> nodes(reader, ".reader-mark").get(2), MouseButton.PRIMARY);
                 steps.pause(20);
                 steps.then(() -> {
                     EpubPages pages = (EpubPages) reader.pagesForTest();
                     if (pages.position().chapter() != 2 || !pages.showsBlock(30)) {
                         throw new AssertionError("the marked paragraph is not on the page: " + pages.where());
                     }
-                    String shown = ((javafx.scene.control.Label) rows(reader).get(2).lookup(".reader-meta")).getText();
+                    String shown = ((javafx.scene.control.Label) nodes(reader, ".reader-mark").get(2).lookup(".reader-meta")).getText();
                     if (!shown.equals("p. " + pages.where().replaceAll(".*p\\. (\\d+) .*", "$1"))
                             && !shown.equals("p. " + (Integer.parseInt(pages.where().replaceAll(".*p\\. (\\d+) .*", "$1")) + 1))) {
                         throw new AssertionError("the drawer says " + shown + ", the reader " + pages.where());
@@ -217,7 +217,7 @@ class ReaderSelectionTest {
                     reader.pagesForTest().go(new Pages.Position(0, 0));
                 });
                 steps.pause(30);
-                clickOn(steps, robot, () -> rows(reader).get(2), MouseButton.PRIMARY);
+                clickOn(steps, robot, () -> nodes(reader, ".reader-mark").get(2), MouseButton.PRIMARY);
                 steps.pause(40);
                 steps.then(() -> {
                     Bounds view = reader.localToScreen(reader.getLayoutBounds());
@@ -228,7 +228,7 @@ class ReaderSelectionTest {
                     }
                 });
                 // The menu: a new note in the dialog, another color, and away.
-                clickOn(steps, robot, () -> rows(reader).get(0), MouseButton.SECONDARY);
+                clickOn(steps, robot, () -> nodes(reader, ".reader-mark").get(0), MouseButton.SECONDARY);
                 clickOn(steps, robot, () -> item("Editar nota…").getStyleableNode(), MouseButton.PRIMARY);
                 steps.pause(20);
                 steps.then(() -> {
@@ -239,7 +239,7 @@ class ReaderSelectionTest {
                     ((javafx.scene.control.Button) dialog.lookupButton(javafx.scene.control.ButtonType.OK)).fire();
                 });
                 steps.pause(20);
-                clickOn(steps, robot, () -> rows(reader).get(0), MouseButton.SECONDARY);
+                clickOn(steps, robot, () -> nodes(reader, ".reader-mark").get(0), MouseButton.SECONDARY);
                 steps.then(() -> {
                     ((javafx.scene.control.Menu) item("Mudar cor")).getItems().get(3).fire();
                     Pages.Mark mark = reader.marks().getFirst();
@@ -247,10 +247,10 @@ class ReaderSelectionTest {
                         throw new AssertionError("not changed: " + mark);
                     }
                 });
-                clickOn(steps, robot, () -> rows(reader).get(0), MouseButton.SECONDARY);
+                clickOn(steps, robot, () -> nodes(reader, ".reader-mark").get(0), MouseButton.SECONDARY);
                 clickOn(steps, robot, () -> item("Remover").getStyleableNode(), MouseButton.PRIMARY);
                 steps.then(() -> {
-                    expectRows(reader, 2);
+                    expect(reader, ".reader-mark", 2);
                     if (reader.marks().size() != 2) {
                         throw new AssertionError("not removed: " + reader.marks());
                     }
@@ -268,7 +268,7 @@ class ReaderSelectionTest {
                 });
                 steps.pause(60);
                 clickOn(steps, robot, () -> button(steps.holder[0], "Marcações"), MouseButton.PRIMARY);
-                clickOn(steps, robot, () -> rows(steps.holder[0]).getFirst(), MouseButton.PRIMARY);
+                clickOn(steps, robot, () -> nodes(steps.holder[0], ".reader-mark").getFirst(), MouseButton.PRIMARY);
                 steps.then(() -> {
                     Pages pages = steps.holder[0].pagesForTest();
                     if (pages.page() != 3 && pages.page() != 4) {
@@ -286,14 +286,162 @@ class ReaderSelectionTest {
         done.get(60, TimeUnit.SECONDS);
     }
 
-    private static List<Node> rows(ReaderView reader) {
-        return reader.lookupAll(".reader-mark").stream().sorted(java.util.Comparator.comparing((Node n) ->
+    @Test
+    void theContentsTheSearchAndTheBookmarksLeadToTheirPlaces() throws Exception {
+        Path book = epub(folder.resolve("sumario.epub"), "Funções", "Limites", "A regra da cadeia");
+        Path pdf = pdf(folder.resolve("marcadores.pdf"), 6);
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        try {
+            Platform.startup(() -> {
+            });
+        } catch (IllegalStateException alreadyStarted) {
+            // started by another test
+        }
+        Platform.setImplicitExit(false);
+        Platform.runLater(() -> {
+            try {
+                io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
+                ReaderView reader = ReaderView.open(book, "Cálculo, vol. 1", ReaderSettings.DEFAULT, 0, 0, host());
+                reader.setMarks(List.of(new Pages.Mark(1, 20, 14, 50, "#7FC890", null, "deriva-se a função de fora")));
+                Scene scene = new Scene(reader, 1300, 800);
+                scene.getStylesheets().add(getClass().getResource(
+                        "/io/github/luanfrombrazil/secondbrain/app/secondbrain.css").toExternalForm());
+                io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
+                Stage stage = new Stage();
+                stage.setScene(scene);
+                stage.setX(40);
+                stage.setY(40);
+                stage.show();
+                stage.toFront();
+                reader.setControlsShown(true);
+                Robot robot = new Robot();
+                Steps steps = new Steps(done);
+                EpubPages pages = (EpubPages) reader.pagesForTest();
+                steps.pause(40);
+                click(steps, robot, reader, "Sumário");
+                // The chapter read is open, with its section; the other ones are closed.
+                steps.then(() -> expect(reader, ".reader-contents-row", 4));
+                clickOn(steps, robot, () -> nodes(reader, ".reader-contents-row").get(3), MouseButton.PRIMARY);
+                steps.pause(20);
+                steps.then(() -> {
+                    expectAt(pages, 2, 0);
+                    expect(reader, ".reader-contents-row", 5);
+                });
+                clickOn(steps, robot, () -> nodes(reader, ".reader-contents-row").get(4), MouseButton.PRIMARY);
+                steps.pause(20);
+                steps.then(() -> {
+                    expectAt(pages, 2, 35);
+                    Node row = nodes(reader, ".reader-contents-row").get(4);
+                    if (row.getPseudoClassStates().stream().noneMatch(s -> s.getPseudoClassName().equals("on"))) {
+                        throw new AssertionError("the section clicked is not marked");
+                    }
+                });
+                steps.then(() -> capture(scene, "contents-drawer.png"));
+                // A bookmark here, another in the first chapter, and back by the list.
+                click(steps, robot, reader, "Marcador");
+                steps.then(() -> reader.pagesForTest().go(new Pages.Position(0, 0)));
+                steps.pause(20);
+                steps.then(() -> expectBookmark(reader, false));
+                click(steps, robot, reader, "Marcador");
+                steps.then(() -> expectBookmark(reader, true));
+                click(steps, robot, reader, "Marcadores");
+                steps.pause(20);
+                steps.then(() -> {
+                    expect(reader, ".reader-bookmark", 2);
+                    capture(scene, "bookmarks-drawer.png");
+                });
+                clickOn(steps, robot, () -> nodes(reader, ".reader-bookmark").get(1), MouseButton.PRIMARY);
+                steps.pause(20);
+                steps.then(() -> {
+                    expectAt(pages, 2, 35);
+                    expectBookmark(reader, true);
+                });
+                clickOn(steps, robot, () -> nodes(reader, ".reader-bookmark").get(1), MouseButton.SECONDARY);
+                clickOn(steps, robot, () -> item("Remover").getStyleableNode(), MouseButton.PRIMARY);
+                steps.then(() -> {
+                    expect(reader, ".reader-bookmark", 1);
+                    expectBookmark(reader, false);
+                });
+                // The star of a page in the scroll takes its own bookmark away.
+                steps.then(() -> reader.use(ReaderSettings.DEFAULT.with(ReaderSettings.Mode.SCROLL)));
+                steps.pause(30);
+                click(steps, robot, reader, "Marcador");
+                steps.then(() -> expectBookmark(reader, true));
+                click(steps, robot, reader, "Marcador");
+                steps.then(() -> expectBookmark(reader, false));
+                steps.then(() -> reader.use(ReaderSettings.DEFAULT));
+                steps.pause(20);
+                click(steps, robot, reader, "Buscar no livro");
+                steps.then(() -> {
+                    javafx.scene.control.TextField field = (javafx.scene.control.TextField) reader.lookup(".reader-find-text");
+                    if (!field.isFocused()) {
+                        throw new AssertionError("the search has no focus");
+                    }
+                    field.setText("parágrafo 2");
+                    robot.keyType(javafx.scene.input.KeyCode.ENTER);
+                });
+                steps.pause(40);
+                steps.then(() -> capture(scene, "find-panel.png"));
+                clickOn(steps, robot, () -> nodes(reader, ".reader-found").get(1), MouseButton.PRIMARY);
+                steps.pause(20);
+                steps.then(() -> {
+                    Pages.Mark found = Pages.Mark.at(0, 24, 0);
+                    if (!pages.shows(found)) {
+                        throw new AssertionError("the passage found is not on the page: " + pages.where());
+                    }
+                });
+                steps.then(() -> {
+                    try {
+                        ReaderView other = ReaderView.open(pdf, "Aula", ReaderSettings.DEFAULT, 0, 3, host());
+                        scene.setRoot(other);
+                        other.setControlsShown(true);
+                        steps.holder[0] = other;
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                steps.pause(60);
+                clickOn(steps, robot, () -> button(steps.holder[0], "Marcador"), MouseButton.PRIMARY);
+                steps.then(() -> steps.holder[0].pagesForTest().go(new Pages.Position(0, 0)));
+                clickOn(steps, robot, () -> button(steps.holder[0], "Marcações"), MouseButton.PRIMARY);
+                clickOn(steps, robot, () -> button(steps.holder[0], "Marcadores"), MouseButton.PRIMARY);
+                clickOn(steps, robot, () -> nodes(steps.holder[0], ".reader-bookmark").getFirst(), MouseButton.PRIMARY);
+                steps.then(() -> {
+                    if (!steps.holder[0].pagesForTest().shows(Pages.Mark.at(3, 0, 0))) {
+                        throw new AssertionError("the PDF is on page " + steps.holder[0].pagesForTest().page());
+                    }
+                    steps.holder[0].close();
+                    stage.close();
+                    done.complete(null);
+                });
+                steps.start();
+            } catch (Throwable e) {
+                done.completeExceptionally(e);
+            }
+        });
+        done.get(90, TimeUnit.SECONDS);
+    }
+
+    private static void expectAt(EpubPages pages, int chapter, int block) {
+        if (!pages.shows(Pages.Mark.at(chapter, block, 0))) {
+            throw new AssertionError("not at block " + block + " of chapter " + chapter + ": " + pages.where());
+        }
+    }
+
+    private static void expectBookmark(ReaderView reader, boolean on) {
+        if (on != button(reader, "Marcador").getPseudoClassStates().stream().anyMatch(s -> s.getPseudoClassName().equals("on"))) {
+            throw new AssertionError("the star should be " + (on ? "on" : "off") + ": " + reader.bookmarks());
+        }
+    }
+
+    private static List<Node> nodes(ReaderView reader, String selector) {
+        return reader.lookupAll(selector).stream().sorted(java.util.Comparator.comparing((Node n) ->
                 n.localToScene(0, 0).getY())).toList();
     }
 
-    private static void expectRows(ReaderView reader, int count) {
-        if (rows(reader).size() != count) {
-            throw new AssertionError("expected " + count + " marks, found " + rows(reader).size());
+    private static void expect(ReaderView reader, String selector, int count) {
+        if (nodes(reader, selector).size() != count) {
+            throw new AssertionError("expected " + count + " " + selector + ", found " + nodes(reader, selector).size());
         }
     }
 
@@ -320,8 +468,10 @@ class ReaderSelectionTest {
     }
 
     private static Node button(ReaderView reader, String name) {
-        return reader.lookupAll("*").stream().filter(n -> name.equals(n.getAccessibleText())
-                || n instanceof javafx.scene.control.ButtonBase toggle && name.equals(toggle.getText())).findFirst().orElseThrow();
+        // The icons of the bar first: the tabs of the drawer have the same names.
+        return reader.lookupAll("*").stream().filter(n -> name.equals(n.getAccessibleText())).findFirst()
+                .or(() -> reader.lookupAll("*").stream().filter(n -> n instanceof javafx.scene.control.ButtonBase b
+                        && name.equals(b.getText())).findFirst()).orElseThrow();
     }
 
     private static void click(Steps steps, Robot robot, ReaderView reader, String name) {
@@ -352,8 +502,9 @@ class ReaderSelectionTest {
         }
         boolean drawer = reader.lookup(".reader-drawer").isVisible();
         boolean aa = reader.lookup(".reader-aa").isVisible();
-        if (aa != "Aa".equals(open) || drawer != (open != null && !aa)) {
-            throw new AssertionError("open: " + open + ", drawer " + drawer + ", Aa " + aa);
+        boolean find = reader.lookup(".reader-find").isVisible();
+        if (aa != "Aa".equals(open) || find != "Buscar no livro".equals(open) || drawer != (open != null && !aa && !find)) {
+            throw new AssertionError("open: " + open + ", drawer " + drawer + ", search " + find + ", Aa " + aa);
         }
     }
 
@@ -553,6 +704,7 @@ class ReaderSelectionTest {
                             .append("a regra da cadeia resolve: deriva-se a função de fora, avaliada na de dentro, ")
                             .append("e multiplica-se pela derivada da função de dentro.</p>");
                 }
+                body.append("<h2>Exercícios</h2><p>Derive as funções da lista, uma por uma, e confira o resultado.</p>");
                 put(zip, "OEBPS/c" + (c + 1) + ".xhtml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                         + "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>1</title></head><body>"
                         + body + "</body></html>");

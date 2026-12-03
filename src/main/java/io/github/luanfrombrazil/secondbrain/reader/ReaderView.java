@@ -68,6 +68,10 @@ public final class ReaderView extends StackPane {
         default void marksChanged(List<Pages.Mark> marks) {
         }
 
+        /** A bookmark was put on a page or taken away. */
+        default void bookmarksChanged(List<Pages.Mark> bookmarks) {
+        }
+
         /** The corners of the top bar: the book alone on the whole screen, or back from it. */
         default void fullScreen() {
         }
@@ -87,14 +91,15 @@ public final class ReaderView extends StackPane {
     private final Label bubble = new Label();
     private final Slider progress = new Slider(0, 1, 0);
     private final Pane ticks = new Pane();
-    private final StackPane drawer = new StackPane();
     private final VBox aaPanel = new VBox(14);
     private final ToggleButton aaButton = new ToggleButton("Aa");
     private final Button contentsButton = iconButton("list", "Sumário");
     private final Button findButton = iconButton("search", "Buscar no livro");
     private final Button marksButton = iconButton("tag", "Marcações");
-    /** The drawer of the marks, once it was opened. */
-    private MarksDrawer marksDrawer;
+    private final Button bookmarkButton = iconButton("star", "Marcador");
+    private final List<Pages.Mark> bookmarks = new java.util.ArrayList<>();
+    private ReaderDrawer drawer;
+    private FindPanel findPanel;
     private final Button previousButton = new Button();
     private final Button nextButton = new Button();
     private boolean theater = true;
@@ -137,11 +142,13 @@ public final class ReaderView extends StackPane {
         controls.setPickOnBounds(false);
         controls.setVisible(false);
 
-        drawer.getStyleClass().add("reader-drawer");
-        drawer.setMaxWidth(340);
+        drawer = new ReaderDrawer(pages, drawerHost(), this::openDrawer);
         drawer.setVisible(false);
-        StackPane.setAlignment(drawer, Pos.CENTER_RIGHT);
-        StackPane.setMargin(drawer, new Insets(64, 16, 80, 0));
+        StackPane.setAlignment(drawer, Pos.TOP_LEFT);
+        findPanel = new FindPanel(pages, this::open);
+        findPanel.setVisible(false);
+        StackPane.setAlignment(findPanel, Pos.TOP_RIGHT);
+        StackPane.setMargin(findPanel, new Insets(56, 20, 0, 0));
 
         aaPanel.getStyleClass().add("reader-aa");
         aaPanel.setMaxSize(300, Region.USE_PREF_SIZE);
@@ -149,13 +156,13 @@ public final class ReaderView extends StackPane {
         StackPane.setAlignment(aaPanel, Pos.TOP_RIGHT);
         StackPane.setMargin(aaPanel, new Insets(56, 20, 0, 0));
 
-        getChildren().setAll(paper, pages.node(), controls, drawer, aaPanel);
+        getChildren().setAll(paper, pages.node(), controls, drawer, findPanel, aaPanel);
         pages.onMove(this::moved);
         pages.onSelect(this::selected);
         // A click in the middle of the page shows or hides the controls, as on a Kindle.
         pages.node().addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
             if (e.isStillSincePress() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
-                if (drawer.isVisible() || aaPanel.isVisible()) {
+                if (panelOpen()) {
                     closePanels();
                 } else {
                     setControlsShown(!controls.isVisible());
@@ -164,7 +171,8 @@ public final class ReaderView extends StackPane {
             }
         });
         addEventHandler(ScrollEvent.SCROLL, e -> {
-            if (settings.mode() == ReaderSettings.Mode.SCROLL || isInside(e.getTarget(), drawer) || isInside(e.getTarget(), aaPanel)) {
+            if (settings.mode() == ReaderSettings.Mode.SCROLL || isInside(e.getTarget(), drawer)
+                    || isInside(e.getTarget(), findPanel) || isInside(e.getTarget(), aaPanel)) {
                 return;
             }
             // In page mode the wheel turns the pages.
@@ -186,7 +194,7 @@ public final class ReaderView extends StackPane {
                 case RIGHT, PAGE_DOWN, SPACE -> pages.next();
                 case LEFT, PAGE_UP -> pages.previous();
                 case ESCAPE -> {
-                    if (drawer.isVisible() || aaPanel.isVisible()) {
+                    if (panelOpen()) {
                         closePanels();
                     } else {
                         setControlsShown(false);
@@ -255,7 +263,7 @@ public final class ReaderView extends StackPane {
         // As the stack does, but the pages are placed once, between the bands: sized to the whole
         // reader first, they would change size twice every pass and be built again and again.
         for (Node child : getManagedChildren()) {
-            if (child != pages.node()) {
+            if (child != pages.node() && child != drawer) {
                 Pos at = StackPane.getAlignment(child) == null ? getAlignment() : StackPane.getAlignment(child);
                 layoutInArea(child, 0, 0, getWidth(), getHeight(), 0, StackPane.getMargin(child),
                         at.getHpos(), at.getVpos());
@@ -267,6 +275,7 @@ public final class ReaderView extends StackPane {
         double foot = Math.ceil(bottomBar.prefHeight(getWidth()));
         // The arrows have their own strips on the sides too: the column never runs under them, and
         // it narrows to fit between them when the reader is narrow.
+        drawer.resizeRelocate(0, band, ReaderDrawer.WIDTH, Math.max(0, getHeight() - band - foot));
         double side = Math.min(Math.ceil(leftArrow.prefWidth(-1)), getWidth() / 6);
         pages.node().resizeRelocate(side, band, Math.max(0, getWidth() - 2 * side), Math.max(0, getHeight() - band - foot));
         double shift = 0;
@@ -276,6 +285,12 @@ public final class ReaderView extends StackPane {
             // Never so far that the pages leave the reader: at most the room left beside them.
             double room = Math.max(0, (getWidth() - 2 * side - contentWidth()) / 2 - 16);
             shift = Math.max(-room, Math.min(room, shift));
+        }
+        if (drawer.isVisible()) {
+            // The text comes out from under the drawer and its arrow, as far as there is room on the right.
+            double free = (getWidth() - contentWidth()) / 2;
+            double covered = ReaderDrawer.WIDTH + side - (free + shift);
+            shift += Math.max(0, Math.min(covered, free - side - shift));
         }
         pages.node().setTranslateX(shift);
     }
@@ -378,9 +393,7 @@ public final class ReaderView extends StackPane {
 
     private void marksChanged() {
         pages.setMarks(marks);
-        if (marksDrawer != null && marksButton.getPseudoClassStates().contains(ON)) {
-            marksDrawer.fill(marks);
-        }
+        refreshDrawer();
         host.marksChanged(List.copyOf(marks));
     }
 
@@ -418,7 +431,7 @@ public final class ReaderView extends StackPane {
 
     public void showContents() {
         setControlsShown(true);
-        openDrawer(contentsButton, contentsDrawer());
+        openDrawer(ReaderDrawer.Tab.CONTENTS);
     }
 
     public void showAa() {
@@ -439,9 +452,10 @@ public final class ReaderView extends StackPane {
         names.setAlignment(Pos.CENTER_LEFT);
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        contentsButton.setOnAction(e -> toggleDrawer(contentsButton, this::contentsDrawer));
-        findButton.setOnAction(e -> toggleDrawer(findButton, this::findDrawer));
-        marksButton.setOnAction(e -> toggleDrawer(marksButton, this::marksDrawer));
+        contentsButton.setOnAction(e -> toggleDrawer(ReaderDrawer.Tab.CONTENTS));
+        findButton.setOnAction(e -> toggleFind());
+        marksButton.setOnAction(e -> toggleDrawer(ReaderDrawer.Tab.MARKS));
+        bookmarkButton.setOnAction(e -> toggleBookmark());
         aaButton.getStyleClass().add("reader-aa-button");
         aaButton.setTooltip(new Tooltip("Aparência"));
         aaButton.setOnAction(e -> {
@@ -462,7 +476,7 @@ public final class ReaderView extends StackPane {
         theaterButton.pseudoClassStateChanged(ON, true);
         Button fullButton = iconButton("maximize", "Tela cheia");
         fullButton.setOnAction(e -> host.fullScreen());
-        HBox bar = new HBox(6, back, names, space, contentsButton, findButton, marksButton, aaButton, theaterButton, fullButton);
+        HBox bar = new HBox(6, back, names, space, contentsButton, findButton, marksButton, bookmarkButton, aaButton, theaterButton, fullButton);
         if (pages.canPresent()) {
             // Slides: the slide big, the next one small in the corner and its notes under it.
             Button presenter = iconButton("panel", "Modo apresentador");
@@ -562,22 +576,45 @@ public final class ReaderView extends StackPane {
         drawTicks();
         Pages.Position at = pages.position();
         host.moved(at.chapter(), at.fraction(), pages.page(), pages.pageCount(), pages.progress());
-    }
-
-    /** The button of the drawer that is open closes it; any other one changes to its own. */
-    private void toggleDrawer(Button opener, java.util.function.Supplier<Node> content) {
-        if (opener.getPseudoClassStates().contains(ON)) {
-            closePanels();
-        } else {
-            openDrawer(opener, content.get());
+        showBookmark();
+        if (drawer.isVisible()) {
+            drawer.moved();
         }
     }
 
-    private void openDrawer(Button opener, Node content) {
+    private boolean panelOpen() {
+        return drawer.isVisible() || findPanel.isVisible() || aaPanel.isVisible();
+    }
+
+    /** The button of the tab that is open closes the drawer; any other one changes to its own. */
+    private void toggleDrawer(ReaderDrawer.Tab tab) {
+        if (drawer.isVisible() && drawer.tab() == tab) {
+            closePanels();
+        } else {
+            openDrawer(tab);
+        }
+    }
+
+    private void openDrawer(ReaderDrawer.Tab tab) {
         closePanels();
-        opener.pseudoClassStateChanged(ON, true);
-        drawer.getChildren().setAll(content);
+        contentsButton.pseudoClassStateChanged(ON, tab == ReaderDrawer.Tab.CONTENTS);
+        marksButton.pseudoClassStateChanged(ON, tab == ReaderDrawer.Tab.MARKS);
         drawer.setVisible(true);
+        drawer.refresh(marks, bookmarks);
+        drawer.show(tab);
+        // The arrow comes out from under the drawer.
+        leftArrow.setTranslateX(ReaderDrawer.WIDTH);
+        requestLayout();
+    }
+
+    private void toggleFind() {
+        boolean open = findPanel.isVisible();
+        closePanels();
+        if (!open) {
+            findButton.pseudoClassStateChanged(ON, true);
+            findPanel.setVisible(true);
+            findPanel.focusField();
+        }
     }
 
     private void closePanels() {
@@ -585,28 +622,29 @@ public final class ReaderView extends StackPane {
         findButton.pseudoClassStateChanged(ON, false);
         marksButton.pseudoClassStateChanged(ON, false);
         drawer.setVisible(false);
+        findPanel.setVisible(false);
+        leftArrow.setTranslateX(0);
+        requestLayout();
         aaPanel.setVisible(false);
         aaButton.setSelected(false);
     }
 
-    private Node contentsDrawer() {
-        Label heading = new Label("Sumário");
-        heading.getStyleClass().add("reader-drawer-title");
-        VBox rows = new VBox(2);
-        fillPlaces(rows, pages.contents(), "Sem sumário.");
-        javafx.scene.control.ScrollPane list = placeScroll(rows);
-        VBox box = new VBox(10, heading, list);
-        VBox.setVgrow(list, Priority.ALWAYS);
-        box.setPadding(new Insets(16));
-        return box;
+    private void refreshDrawer() {
+        if (drawer.isVisible()) {
+            drawer.refresh(marks, bookmarks);
+        }
     }
 
-    private Node marksDrawer() {
-        marksDrawer = new MarksDrawer(pages, placeScroll(new VBox()), new MarksDrawer.Host() {
+    private void open(Pages.Mark place) {
+        pages.go(pages.positionOf(place));
+        requestFocus();
+    }
+
+    private ReaderDrawer.Host drawerHost() {
+        return new ReaderDrawer.Host() {
             @Override
             public void open(Pages.Mark mark) {
-                pages.go(pages.positionOf(mark));
-                requestFocus();
+                ReaderView.this.open(mark);
             }
 
             @Override
@@ -620,67 +658,44 @@ public final class ReaderView extends StackPane {
             public String askNote(String now) {
                 return ReaderView.this.askNote(now).orElse(null);
             }
-        });
-        marksDrawer.fill(marks);
-        return marksDrawer;
+
+            @Override
+            public void removeBookmark(Pages.Mark bookmark) {
+                bookmarks.remove(bookmark);
+                bookmarksChanged();
+            }
+        };
     }
 
-    private Node findDrawer() {
-        Label heading = new Label("Buscar no livro");
-        heading.getStyleClass().add("reader-drawer-title");
-        TextField field = new TextField();
-        field.setPromptText("Palavra ou trecho");
-        VBox rows = new VBox(2);
-        javafx.scene.control.ScrollPane list = placeScroll(rows);
-        field.setOnAction(e -> {
-            fillPlaces(rows, List.of(), "Buscando…");
-            pages.find(field.getText(), found -> fillPlaces(rows, found, "Nada encontrado."));
-        });
-        VBox box = new VBox(10, heading, field, list);
-        VBox.setVgrow(list, Priority.ALWAYS);
-        box.setPadding(new Insets(16));
-        javafx.application.Platform.runLater(field::requestFocus);
-        return box;
+    /** The bookmarks kept for this document. */
+    public void setBookmarks(List<Pages.Mark> value) {
+        bookmarks.clear();
+        bookmarks.addAll(value);
+        showBookmark();
     }
 
-    /**
-     * The places of the contents or of a search, as plain rows in a scroll pane: lines of any
-     * height, which a virtual list would redraw again and again at its end, flickering.
-     */
-    private javafx.scene.control.ScrollPane placeScroll(VBox rows) {
-        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(rows);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.getStyleClass().add("reader-list");
-        return scroll;
+    public List<Pages.Mark> bookmarks() {
+        return List.copyOf(bookmarks);
     }
 
-    private void fillPlaces(VBox rows, List<Pages.Place> places, String empty) {
-        rows.getChildren().clear();
-        if (places.isEmpty()) {
-            Label none = new Label(empty);
-            none.getStyleClass().add("reader-meta");
-            rows.getChildren().add(none);
-            return;
+    /** Puts a bookmark on the page shown, or takes away the ones it has. */
+    private void toggleBookmark() {
+        if (!bookmarks.removeIf(pages::shows)) {
+            bookmarks.add(pages.here());
+            bookmarks.sort(java.util.Comparator.comparing(Pages.Mark::chapter).thenComparing(Pages.Mark::block)
+                    .thenComparing(Pages.Mark::start));
         }
-        for (Pages.Place place : places) {
-            Label name = new Label(place.title());
-            name.setWrapText(true);
-            name.setMinWidth(0);
-            HBox.setHgrow(name, Priority.ALWAYS);
-            name.setMaxWidth(Double.MAX_VALUE);
-            Label detail = new Label(place.detail());
-            detail.getStyleClass().add("reader-meta");
-            detail.setMinWidth(Region.USE_PREF_SIZE);
-            HBox row = new HBox(8, name, detail);
-            row.setAlignment(Pos.TOP_LEFT);
-            row.getStyleClass().add("reader-place");
-            row.setOnMouseClicked(e -> {
-                pages.go(place.position());
-                requestFocus();
-            });
-            rows.getChildren().add(row);
-        }
+        bookmarksChanged();
+    }
+
+    private void bookmarksChanged() {
+        showBookmark();
+        refreshDrawer();
+        host.bookmarksChanged(List.copyOf(bookmarks));
+    }
+
+    private void showBookmark() {
+        bookmarkButton.pseudoClassStateChanged(ON, bookmarks.stream().anyMatch(pages::shows));
     }
 
     /** The Aa panel: theme, page style, size, spacing, margins, alignment and reading mode. */

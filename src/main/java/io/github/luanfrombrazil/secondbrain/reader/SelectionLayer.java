@@ -128,10 +128,23 @@ final class SelectionLayer extends Pane {
         }
     }
 
-    /** Where the first line of a mark is, down the column; 0 when it is not here. */
+    /** Where the first line of a mark is, down the column; -1 when it is not here. */
     double topOf(Pages.Mark mark) {
         List<double[]> lines = lines(mark.chapter(), mark.block(), mark.start(), mark.end());
-        return lines.isEmpty() ? 0 : (lines.getFirst()[1] + lines.getFirst()[3]) / 2;
+        return lines.isEmpty() ? -1 : (lines.getFirst()[1] + lines.getFirst()[3]) / 2;
+    }
+
+    /** The first character from that point of the column on, or null. */
+    Pages.Mark placeAt(double y) {
+        for (TextFlow flow : flows) {
+            var bounds = sceneToLocal(flow.localToScene(flow.getLayoutBounds()));
+            if (bounds.getMaxY() > y + 1 && to(flow) > from(flow)) {
+                Point2D local = flow.sceneToLocal(localToScene(bounds.getMinX(), Math.max(y, bounds.getMinY()) + 4));
+                int index = flow.hitTest(new Point2D(0, local.getY())).getCharIndex() - offset(flow);
+                return Pages.Mark.at(chapter(flow), block(flow), Math.max(from(flow), Math.min(to(flow) - 1, index)));
+            }
+        }
+        return null;
     }
 
     private void select(TextFlow focus, int focusIndex) {

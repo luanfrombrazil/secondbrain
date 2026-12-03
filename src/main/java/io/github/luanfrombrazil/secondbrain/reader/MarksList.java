@@ -1,7 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.reader;
 
 import io.github.luanfrombrazil.secondbrain.reader.Pages.Mark;
-import javafx.animation.PauseTransition;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -20,17 +19,16 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
-/** The drawer with the marks and notes of a document, by chapter. */
-final class MarksDrawer extends VBox {
+/** The marks and notes of a document, by chapter. */
+final class MarksList extends VBox {
 
-    /** What the drawer asks of the reader. */
+    /** What the list asks of the reader. */
     interface Host {
         void open(Mark mark);
 
@@ -53,15 +51,12 @@ final class MarksDrawer extends VBox {
     private List<Mark> marks = List.of();
     /** {@link #ALL}, {@link #NOTED} or a color. */
     private String filter = ALL;
-    private int fills;
 
-    MarksDrawer(Pages pages, ScrollPane scroll, Host host) {
+    MarksList(Pages pages, Host host) {
         super(10);
         this.pages = pages;
         this.host = host;
-        scroll.setContent(rows);
-        Label heading = new Label("Marcações");
-        heading.getStyleClass().add("reader-drawer-title");
+        ScrollPane scroll = ReaderDrawer.scroll(rows);
         HBox bar = new HBox(4, chip("Todas", ALL), chip("Só com nota", NOTED));
         bar.setAlignment(Pos.CENTER_LEFT);
         for (String[] color : ReaderView.MARK_COLORS) {
@@ -76,9 +71,9 @@ final class MarksDrawer extends VBox {
         count.getStyleClass().add("reader-meta");
         count.setMinWidth(Region.USE_PREF_SIZE);
         bar.getChildren().addAll(space, count);
-        getChildren().setAll(heading, bar, scroll);
+        getChildren().setAll(bar, scroll);
         VBox.setVgrow(scroll, Priority.ALWAYS);
-        setPadding(new Insets(16));
+        setPadding(new Insets(14, 12, 12, 12));
     }
 
     private Button chip(String text, String value) {
@@ -107,9 +102,7 @@ final class MarksDrawer extends VBox {
         count.setText(String.valueOf(shown.size()));
         rows.getChildren().clear();
         if (shown.isEmpty()) {
-            Label none = new Label("Nenhuma marcação.");
-            none.getStyleClass().add("reader-meta");
-            rows.getChildren().add(none);
+            rows.getChildren().add(ReaderDrawer.meta("Nenhuma marcação."));
         }
         String chapter = null;
         List<Label> numbers = new ArrayList<>();
@@ -121,34 +114,11 @@ final class MarksDrawer extends VBox {
                 rows.getChildren().add(name);
             }
             chapter = title;
-            Label number = new Label();
-            number.getStyleClass().add("reader-meta");
-            number.setMinWidth(Region.USE_PREF_SIZE);
-            number.setUserData(group.getFirst());
+            Label number = ReaderDrawer.number(group.getFirst());
             numbers.add(number);
             rows.getChildren().add(row(group, number));
         }
-        number(numbers, 0, ++fills);
-    }
-
-    /** Finding the page of a mark may set its whole chapter: one chapter at a time, to not hold the window. */
-    private void number(List<Label> numbers, int from, int fill) {
-        int at = from;
-        while (at < numbers.size() && ((Mark) numbers.get(at).getUserData()).chapter()
-                == ((Mark) numbers.get(from).getUserData()).chapter()) {
-            numbers.get(at).setText(pages.pageOf((Mark) numbers.get(at).getUserData()));
-            at++;
-        }
-        if (at < numbers.size()) {
-            int next = at;
-            PauseTransition pause = new PauseTransition(Duration.millis(16));
-            pause.setOnFinished(e -> {
-                if (fill == fills && getScene() != null) {
-                    number(numbers, next, fill);
-                }
-            });
-            pause.play();
-        }
+        ReaderDrawer.fillNumbers(pages, numbers);
     }
 
     private boolean matches(Mark mark) {

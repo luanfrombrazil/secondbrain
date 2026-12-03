@@ -962,7 +962,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 return;
             }
             readers.put(doc.book(), reader);
-            reader.setMarks(savedMarks(doc.book()));
+            reader.setMarks(savedMarks(doc.book(), "marks"));
+            reader.setBookmarks(savedMarks(doc.book(), "bookmarks"));
             reader.setCenteredOnWindow(true);
         }
         leaveNote();
@@ -1042,6 +1043,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     kept.add(data);
                 }
                 entry.put("marks", kept);
+                reading.put(id, entry);
+                saveReading();
+            }
+
+            @Override
+            public void bookmarksChanged(List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> bookmarks) {
+                Map<String, Object> entry = readingEntry(id);
+                List<Map<String, Object>> kept = new ArrayList<>();
+                for (var bookmark : bookmarks) {
+                    kept.add(new HashMap<>(Map.of("chapter", bookmark.chapter(), "block", bookmark.block(),
+                            "start", bookmark.start(), "end", bookmark.end())));
+                }
+                entry.put("bookmarks", kept);
                 reading.put(id, entry);
                 saveReading();
             }
@@ -1128,11 +1142,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return entry;
     }
 
-    /** The marks kept for a book in reading.yaml, as the reader takes them. */
-    private List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> savedMarks(String id) {
+    /** The marks or the bookmarks kept for a book in reading.yaml, as the reader takes them. */
+    private List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> savedMarks(String id, String list) {
         List<io.github.luanfrombrazil.secondbrain.reader.Pages.Mark> marks = new ArrayList<>();
-        if (readingEntry(id).get("marks") instanceof List<?> list) {
-            for (Object item : list) {
+        if (readingEntry(id).get(list) instanceof List<?> items) {
+            for (Object item : items) {
                 if (item instanceof Map<?, ?> m && m.get("chapter") instanceof Number chapter
                         && m.get("block") instanceof Number block && m.get("start") instanceof Number start
                         && m.get("end") instanceof Number end) {

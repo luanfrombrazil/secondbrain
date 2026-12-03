@@ -528,9 +528,23 @@ final class EpubPages implements Pages {
     public List<Place> contents() {
         List<Place> places = new ArrayList<>();
         for (int i = 0; i < chapters.size(); i++) {
-            places.add(new Place(chapters.get(i).title(), String.valueOf(i + 1), new Position(i, 0)));
+            EpubBook.Chapter chapter = chapters.get(i);
+            places.add(new Place(chapter.title(), 0, share(i, 0), Mark.at(i, 0, 0)));
+            List<EpubBook.Block> blocks = chapter.blocks();
+            for (int b = 1; b < blocks.size(); b++) {
+                EpubBook.Block block = blocks.get(b);
+                if (block.role() == EpubBook.Role.SECTION) {
+                    places.add(new Place(block.label().isEmpty() ? block.title() : block.label() + "  " + block.title(), 1,
+                            share(i, (double) b / blocks.size()), Mark.at(i, b, 0)));
+                }
+            }
         }
         return places;
+    }
+
+    /** How far into the book, as its pages change with the settings. */
+    private String share(int chapter, double fraction) {
+        return Math.round((chapter + fraction) / chapters.size() * 100) + "%";
     }
 
     @Override
@@ -550,7 +564,7 @@ final class EpubPages implements Pages {
                     int from = Math.max(0, at - 40);
                     int to = Math.min(body.length(), at + wanted.length() + 60);
                     String passage = (from > 0 ? "…" : "") + body.substring(from, to) + (to < body.length() ? "…" : "");
-                    places.add(new Place(passage, chapters.get(i).title(), new Position(i, (double) b / blocks.size())));
+                    places.add(new Place(passage, 0, "", Mark.at(i, b, at)));
                 }
             }
         }
@@ -599,9 +613,40 @@ final class EpubPages implements Pages {
     /** Where the marks are with the settings and the size the pages have now. */
     private final java.util.Map<Mark, Placed> placed = new java.util.HashMap<>();
     private List<Object> placedWith = List.of();
+    /** The last chapter set only to find places in it. */
+    private PageWindow measured;
+    private int measuredChapter = -1;
+
+    @Override
+    public Mark here() {
+        Mark found = null;
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            // The first line may be cut by the top: the one after it.
+            found = scrollLayer.placeAt(scrollY() + settings.size() * 1.5);
+        } else if (!left.isEmpty() && pending < 0) {
+            found = left.layer.placeAt(left.top(left.isBlank(page) ? page + 1 : page));
+        }
+        return found == null ? Mark.at(chapter, 0, 0) : found;
+    }
+
+    @Override
+    public boolean shows(Mark mark) {
+        if (settings.mode() == ReaderSettings.Mode.SCROLL) {
+            double top = scrollLayer.topOf(mark);
+            return top >= scrollY() && top <= scrollY() + scroll.getViewportBounds().getHeight();
+        }
+        if (mark.chapter() != chapter || left.isEmpty() || pending >= 0) {
+            return false;
+        }
+        int at = left.pageAt(Math.max(0, left.layer.topOf(mark)));
+        return at == page || settings.mode() == ReaderSettings.Mode.DOUBLE && at == page + 1;
+    }
 
     @Override
     public Position positionOf(Mark mark) {
+        if (mark.block() == 0 && mark.start() == 0) {
+            return new Position(mark.chapter(), 0);
+        }
         return place(mark).position();
     }
 
@@ -620,6 +665,7 @@ final class EpubPages implements Pages {
         if (!with.equals(placedWith)) {
             placed.clear();
             placedWith = with;
+            measured = null;
         }
         if (!placed.containsKey(mark)) {
             boolean open = settings.mode() != ReaderSettings.Mode.SCROLL && mark.chapter() == builtChapter
@@ -633,11 +679,11 @@ final class EpubPages implements Pages {
     }
 
     private Placed place(Mark mark, PageWindow window) {
-        double top = window.layer.topOf(mark);
+        double top = Math.max(0, window.layer.topOf(mark));
         if (settings.mode() == ReaderSettings.Mode.SCROLL) {
             double fraction = Math.max(0, top - settings.size() * 2) / Math.max(1, window.column.getHeight());
             return new Placed(new Position(mark.chapter(), fraction),
-                    Math.round((mark.chapter() + fraction) / chapters.size() * 100) + "%");
+                    share(mark.chapter(), fraction));
         }
         int at = window.pageAt(top);
         return new Placed(new Position(mark.chapter(), (at + 0.5) / window.pageCount()), "p. " + window.number(at));
@@ -645,6 +691,9 @@ final class EpubPages implements Pages {
 
     /** A chapter set and cut as the pages are, without being shown. */
     private PageWindow measured(int index) {
+        if (measured != null && measuredChapter == index) {
+            return measured;
+        }
         PageWindow window = new PageWindow();
         window.setManaged(false);
         window.setOpensOnRight(opensOnRight());
@@ -654,6 +703,8 @@ final class EpubPages implements Pages {
         window.resize(columnWidth(), left.getHeight() > 0 ? left.getHeight() : Math.max(200, root.getHeight()));
         window.layout();
         root.getChildren().remove(window);
+        measured = window;
+        measuredChapter = index;
         return window;
     }
 
@@ -688,7 +739,7 @@ final class EpubPages implements Pages {
         return flows;
     }
 
-    private static String plain(String text) {
+    static String plain(String text) {
         return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT);
     }
@@ -779,6 +830,15 @@ final class EpubPages implements Pages {
 
         int pageCount() {
             return Math.max(1, breaks.size() - 1);
+        }
+
+        /** Where a page starts, down the column. */
+        double top(int place) {
+            return breaks.isEmpty() ? 0 : breaks.get(Math.max(0, Math.min(place, breaks.size() - 1)));
+        }
+
+        boolean isBlank(int place) {
+            return place + 1 < breaks.size() && breaks.get(place + 1) <= breaks.get(place);
         }
 
         /** The place of the page with that point of the column. */
