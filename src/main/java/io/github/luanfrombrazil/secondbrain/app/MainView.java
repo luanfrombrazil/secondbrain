@@ -1,6 +1,7 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.filter.Filter;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layouts;
 import io.github.luanfrombrazil.secondbrain.graph.view.GraphEditor;
@@ -188,6 +189,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private final java.util.Set<String> hiddenCalendars = new java.util.HashSet<>();
     private final HBox graphTools = new HBox(8);
     private final HBox kanbanTools = new HBox(8);
+    // The Lista module (5.6) and, on the graph, the board and the list, the saved views and their filter (2.3.1).
+    private static final String LIST = "list";
+    private final io.github.luanfrombrazil.secondbrain.list.CardListView listView =
+            new io.github.luanfrombrazil.secondbrain.list.CardListView();
+    private final HBox listTools = new HBox(8);
+    private final HBox viewTools = new HBox(6);
+    private final Button viewsButton = new Button();
+    private final Button filterButton = iconButton("filter", "Filtro");
+    private javafx.stage.Popup filterPopup;
     /** Set while the board's controls are filled in by code, so they do not count as the user's choice. */
     private boolean fillingKanbanTools;
 
@@ -244,6 +254,27 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         graphView.setEditor(this);
         kanbanView.setEditor(this);
+        listView.setEditor(new io.github.luanfrombrazil.secondbrain.list.ListEditor() {
+            @Override
+            public void cardSelected(String cardId) {
+                MainView.this.cardSelected(cardId);
+            }
+
+            @Override
+            public void editCard(String cardId) {
+                MainView.this.editCard(cardId);
+            }
+
+            @Override
+            public void columnsChanged(List<String> columns) {
+                changeView(LIST, view -> view.withOption("columns", List.copyOf(columns)));
+            }
+
+            @Override
+            public void sortChanged(String column, boolean descending) {
+                changeView(LIST, view -> view.withOption("sort", column).withOption("descending", column == null ? null : descending));
+            }
+        });
         calendarView.setSource(this);
         calendarView.setOnModeChange(this::saveSettings);
         overlay.setPickOnBounds(false);
@@ -383,7 +414,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String SETTINGS = "settings";
     private static final String VAULT = "vault";
     private static final String SHELF = "shelf";
-    private static final List<String> VIEWS = List.of("graph", "kanban", "calendar", SHELF);
+    private static final List<String> VIEWS = List.of("graph", "kanban", LIST, "calendar", SHELF);
+    /** The views of a track, where the card editor and the filter belong. */
+    private static final List<String> TRACK_VIEWS = List.of("graph", "kanban", LIST);
 
     private static List<io.github.luanfrombrazil.secondbrain.shell.BarModule> modules() {
         var view = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.VIEW;
@@ -393,6 +426,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(EXPLORER, "Explorador", "folder", shift(KeyCode.E), panel, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("graph", "Grafo", "graph", shift(KeyCode.G), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("kanban", "Kanban", "kanban", shift(KeyCode.K), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(LIST, "Lista", "list", shift(KeyCode.I), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SHELF, "Estante", "shelf", shift(KeyCode.L), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
@@ -452,6 +486,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return switch (openView) {
             case "calendar" -> calendarView;
             case "kanban" -> kanbanView;
+            case LIST -> listView;
             case SHELF -> shelfView;
             default -> graphArea;
         };
@@ -479,14 +514,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         // Theater mode (D-86): around the book, the interface goes almost black.
         pseudoClassStateChanged(THEATER, node instanceof io.github.luanfrombrazil.secondbrain.reader.ReaderView);
         // The card editor belongs to the views of the track; the start page and the calendar stand alone.
-        if (node == graphArea || node == kanbanView) {
+        if (node == graphArea || node == kanbanView || node == listView) {
             if (workspace.getRight() == null) {
                 workspace.setRight(cardEditor);
             }
         } else if (node != noteArea) {
             workspace.setRight(null);
         }
-        boolean onTrack = activeDoc == null && ("graph".equals(openView) || "kanban".equals(openView));
+        boolean onTrack = activeDoc == null && TRACK_VIEWS.contains(openView);
         path.setVisible(onTrack);
         path.setManaged(onTrack);
         pathDivider.setVisible(onTrack);
@@ -497,6 +532,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         graphTools.setManaged(graph);
         kanbanTools.setVisible(board);
         kanbanTools.setManaged(board);
+        boolean list = activeDoc == null && LIST.equals(openView);
+        listTools.setVisible(list);
+        listTools.setManaged(list);
+        boolean views = onTrack && editor != null;
+        viewTools.setVisible(views);
+        viewTools.setManaged(views);
+        if (views) {
+            refreshViewTools();
+        }
+        if (!views && filterPopup != null) {
+            filterPopup.hide();
+        }
         refreshBarMark();
         documentTabs.setTabs(docs.stream().map(this::tab).toList(), activeDoc == null ? null : activeDoc.key());
     }
@@ -1700,8 +1747,222 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void showBoard() {
-        kanbanView.show(KanbanBridge.build(editor.track(), editor.level(), grouping.getValue(), sorting.getValue(),
+        kanbanView.show(KanbanBridge.build(editor.track(), filtered(KANBAN), grouping.getValue(), sorting.getValue(),
                 descending.isSelected(), this::readNote));
+    }
+
+    /** The saved views of a module of the open track; each module starts with one, named after it. */
+    private SavedViews views(String module) {
+        String first = switch (module) {
+            case KANBAN -> "Kanban";
+            case LIST -> "Lista";
+            default -> "Grafo";
+        };
+        return SavedViews.of(editor.track(), module, first);
+    }
+
+    /** The module shown in the center, when it is one of the track's views. */
+    private String shownModule() {
+        return activeDoc == null && TRACK_VIEWS.contains(openView) ? openView : null;
+    }
+
+    /** Changes the view shown of a module, keeps it in the track's file and shows the result. */
+    void changeView(String module, java.util.function.UnaryOperator<SavedViews.View> change) {
+        if (editor == null) {
+            return;
+        }
+        SavedViews saved = views(module);
+        saved.update(change.apply(saved.current()));
+        Track track = editor.track();
+        attempt(() -> vault.saveTrack(track));
+        applyView(module);
+    }
+
+    /** Shows a module again as its view says: the filter, and the list's columns and order. */
+    private void applyView(String module) {
+        switch (module) {
+            case KANBAN -> showBoard();
+            case LIST -> showList();
+            default -> fadeFiltered();
+        }
+        refreshViewTools();
+    }
+
+    /** The cards of the open level that pass the filter of the module's view. */
+    private List<Card> filtered(String module) {
+        Filter.Group filter = views(module).current().filter();
+        Track track = editor.track();
+        return editor.level().stream().filter(card -> FilterBridge.accepts(filter, track, card)).toList();
+    }
+
+    /** In the graph, the cards the filter leaves out stay in their place, faded (the layout does not change). */
+    private void fadeFiltered() {
+        if (editor == null) {
+            graphView.setFaded(java.util.Set.of());
+            return;
+        }
+        java.util.Set<String> kept = filtered("graph").stream().map(Card::id).collect(java.util.stream.Collectors.toSet());
+        graphView.setFaded(editor.level().stream().map(Card::id).filter(id -> !kept.contains(id))
+                .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void showList() {
+        if (editor == null) {
+            return;
+        }
+        SavedViews.View view = views(LIST).current();
+        List<String> columns = view.options().get("columns") instanceof List<?> chosen
+                ? chosen.stream().map(String::valueOf).toList() : ListBridge.DEFAULT_COLUMNS;
+        String sort = view.options().get("sort") instanceof String key ? key : null;
+        boolean down = Boolean.TRUE.equals(view.options().get("descending"));
+        listView.show(ListBridge.columns(editor.track()), columns, ListBridge.rows(editor.track(), filtered(LIST)),
+                sort, down);
+    }
+
+    io.github.luanfrombrazil.secondbrain.list.CardListView listView() {
+        return listView;
+    }
+
+    private void listTools() {
+        Button columns = iconButton("list", "Colunas");
+        columns.setOnAction(e -> listView.chooseColumns(columns));
+        Button create = iconButton("plus", "Novo card");
+        create.setOnAction(e -> createCardInList());
+        listTools.getChildren().setAll(columns, create);
+        listTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        listTools.setVisible(false);
+        listTools.setManaged(false);
+    }
+
+    /** Novo card on the list: at the root of the level, with its editor open to name it. */
+    void createCardInList() {
+        if (editor == null) {
+            return;
+        }
+        attempt(() -> {
+            Card card = editor.createCard("Novo card", null);
+            afterEdit();
+            listView.select(card.id());
+            openCard(card.id());
+        });
+    }
+
+    /** The view's name, opening the saved views, and the filter with the count of its rules. */
+    private void viewTools() {
+        viewsButton.getStyleClass().add("views-button");
+        viewsButton.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("chevron-down", 12));
+        viewsButton.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+        viewsButton.setTooltip(new javafx.scene.control.Tooltip("Visualizações"));
+        viewsButton.setOnAction(e -> showViewsMenu());
+        filterButton.setOnAction(e -> toggleFilter());
+        filterButton.setContentDisplay(javafx.scene.control.ContentDisplay.LEFT);
+        viewTools.getChildren().setAll(viewsButton, filterButton);
+        viewTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        viewTools.setVisible(false);
+        viewTools.setManaged(false);
+    }
+
+    private void refreshViewTools() {
+        String module = shownModule();
+        if (module == null || editor == null) {
+            return;
+        }
+        SavedViews.View view = views(module).current();
+        viewsButton.setText(view.name());
+        int rules = Filter.ruleCount(view.filter());
+        filterButton.setText(rules == 0 ? null : String.valueOf(rules));
+        filterButton.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), rules > 0);
+    }
+
+    /** The saved views of the module: pick one, save the one shown as a new one, rename or delete it. */
+    private void showViewsMenu() {
+        String module = shownModule();
+        if (module == null) {
+            return;
+        }
+        SavedViews saved = views(module);
+        ToggleGroup choices = new ToggleGroup();
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        for (SavedViews.View view : saved.all()) {
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(view.name());
+            item.setToggleGroup(choices);
+            item.setSelected(view.id().equals(saved.current().id()));
+            item.setOnAction(a -> {
+                saved.select(view.id());
+                Track track = editor.track();
+                attempt(() -> vault.saveTrack(track));
+                applyView(module);
+            });
+            items.add(item);
+        }
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        javafx.scene.control.MenuItem saveAs = new javafx.scene.control.MenuItem("Salvar como visualização");
+        saveAs.setOnAction(a -> nameView(module, null));
+        javafx.scene.control.MenuItem rename = new javafx.scene.control.MenuItem("Renomear");
+        rename.setOnAction(a -> nameView(module, saved.current()));
+        javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Excluir visualização");
+        delete.setDisable(saved.all().size() <= 1);
+        delete.setOnAction(a -> {
+            SavedViews fresh = views(module);
+            if (fresh.delete(fresh.current().id())) {
+                Track track = editor.track();
+                attempt(() -> vault.saveTrack(track));
+                applyView(module);
+            }
+        });
+        items.addAll(List.of(saveAs, rename, delete));
+        showMenu(viewsButton, items);
+    }
+
+    /** The name of a new view, or of the one shown, typed in place of the views' button. */
+    void nameView(String module, SavedViews.View renaming) {
+        Runnable back = () -> {
+            viewTools.getChildren().setAll(viewsButton, filterButton);
+            refreshViewTools();
+        };
+        TextField field = renaming == null
+                ? io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome da visualização", name -> {
+                    views(module).saveAs(name);
+                    Track track = editor.track();
+                    attempt(() -> vault.saveTrack(track));
+                    applyView(module);
+                }, back)
+                : io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(renaming.name(), name -> {
+                    views(module).rename(renaming.id(), name);
+                    Track track = editor.track();
+                    attempt(() -> vault.saveTrack(track));
+                }, back);
+        field.setPrefColumnCount(14);
+        viewTools.getChildren().setAll(field, filterButton);
+        field.requestFocus();
+    }
+
+    /** The filter of the view shown, under its button; each change applies at once. */
+    void toggleFilter() {
+        if (filterPopup != null && filterPopup.isShowing()) {
+            filterPopup.hide();
+            return;
+        }
+        String module = shownModule();
+        if (module == null || editor == null) {
+            return;
+        }
+        io.github.luanfrombrazil.secondbrain.filter.FilterPanel panel = new io.github.luanfrombrazil.secondbrain.filter.FilterPanel(
+                FilterBridge.fields(editor.track()), views(module).current().filter(),
+                filter -> changeView(module, view -> view.withFilter(filter)));
+        panel.getStylesheets().setAll(getScene() == null ? List.of() : getScene().getStylesheets());
+        filterPopup = new javafx.stage.Popup();
+        filterPopup.setAutoHide(true);
+        filterPopup.getContent().setAll(panel);
+        javafx.geometry.Bounds box = filterButton.localToScreen(filterButton.getBoundsInLocal());
+        filterPopup.show(filterButton, Math.max(0, box.getMaxX() - 520), box.getMaxY() + 6);
+    }
+
+    /** For tests: the filter panel when it is open. */
+    io.github.luanfrombrazil.secondbrain.filter.FilterPanel filterPanel() {
+        return filterPopup != null && filterPopup.isShowing()
+                ? (io.github.luanfrombrazil.secondbrain.filter.FilterPanel) filterPopup.getContent().getFirst() : null;
     }
 
     /** A card dropped on a column takes its value, with undo; the state counts as the user's choice. */
@@ -1868,7 +2129,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         HBox.setMargin(pathDivider, new Insets(0, 4, 0, 4));
         // Only open documents get tabs (D-84); the module in the center shows its track and tools.
         // No ··· here: the settings are on the module bar, and the track's parameters on its right click in the explorer.
-        HBox bar = new HBox(6, path, pathDivider, documentTabs, space, graphTools, kanbanTools, windowButtons());
+        listTools();
+        viewTools();
+        HBox bar = new HBox(6, path, pathDivider, documentTabs, space, viewTools, graphTools, kanbanTools, listTools,
+                windowButtons());
         bar.setFillHeight(false);
         documentTabs.setMinHeight(TITLE_BAR);
         documentTabs.setPrefHeight(TITLE_BAR);
@@ -2422,7 +2686,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
      * the start page, the graph (or the board, when the graph is off the bar) comes back.
      */
     private void ensureTrackView() {
-        if (activeDoc == null && ("graph".equals(openView) || "kanban".equals(openView))) {
+        if (activeDoc == null && TRACK_VIEWS.contains(openView)) {
             return;
         }
         showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
@@ -2623,8 +2887,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             graphView.refresh(data.graph(), data.cards(), fileNotes());
         }
         graphView.setGhosts(ghosts());
+        fadeFiltered();
         fillKanbanTools();
         showBoard();
+        showList();
+        if (viewTools.isVisible()) {
+            refreshViewTools();
+        }
         if ("calendar".equals(openView)) {
             calendarView.refresh();
         }
@@ -3728,6 +3997,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if ("kanban".equals(openView) && activeDoc == null) {
             return kanbanView.selectedCard() == null ? List.of() : List.of(kanbanView.selectedCard());
         }
+        if (LIST.equals(openView) && activeDoc == null) {
+            return listView.selectedCard() == null ? List.of() : List.of(listView.selectedCard());
+        }
         return List.copyOf(graphView.selection());
     }
 
@@ -3757,7 +4029,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** The card selected in the view that is showing. */
     private String selectedCard() {
-        return "kanban".equals(openView) ? kanbanView.selectedCard() : graphView.selectedCard();
+        return "kanban".equals(openView) ? kanbanView.selectedCard()
+                : LIST.equals(openView) ? listView.selectedCard() : graphView.selectedCard();
     }
 
     private void onLayoutSetting(Layout layout) {

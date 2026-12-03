@@ -513,7 +513,7 @@ classDiagram
     }
 ```
 
-- **Grafo:** a visualização de hoje. Posições calculadas pela disposição, zoom semântico, conexões e links.
+- **Grafo:** a visualização de hoje. Posições calculadas pela disposição, zoom semântico, conexões e links. O filtro não tira cards do grafo: os que ele deixa de fora ficam no lugar, apagados, com as setas também apagadas, para a disposição não mudar.
 - **Kanban:** escolhe uma seleção (o estado, ou outra que o usuário criou) e mostra uma coluna por opção, na ordem e na cor das opções. Arrastar um card para outra coluna troca o valor da propriedade.
 - **Lista:** uma linha por card, com as propriedades escolhidas como colunas.
 - **Calendário (em estudo):** mostra os cards no dia da sua propriedade de data, em mês ou semana. Arrastar um card para um dia atribui essa data à nota, inclusive uma data futura, para marcar um compromisso ou a entrega do documento que a nota é. Como no kanban, arrastar muda o valor de uma propriedade.
@@ -521,7 +521,7 @@ classDiagram
 - **Data é o único jeito de pôr um card no calendário** (decidido em 07/11/2026; os lembretes soltos da D-91 são a exceção, porque não são cards). Uma "tarefa com data" é só um card que tem a propriedade Data: não existe prazo dentro de uma tarefa do checklist. Uma entrega ou uma lista de exercícios com dia vira um card (ou uma nota pontual) com uma Data.
 - **Cada visualização é de uma trilha só.** Um kanban não junta cards de trilhas diferentes. **A exceção é o calendário** (decidido em 07/11/2026): cada trilha é um calendário, com a sua cor, como os "Meus calendários" do Google. O calendário de qualquer trilha mostra as datas de **todas** as trilhas, cada uma na cor da sua trilha, e uma lista com uma caixa por trilha liga ou desliga cada uma (`Calendario.trilhasVisiveis`).
 - **Ordenação é só do kanban** (decidido em 07/11/2026): o botão Ordenar decide a ordem dos cards dentro de cada coluna, e não aparece nas outras visualizações. Nenhuma ordem é guardada à mão: soltar um card no meio de uma coluna troca só o valor, e ele vai para o lugar que a ordenação manda. A lista tem a sua própria forma de ordenar, clicando no cabeçalho de uma coluna. No grafo a posição vem da disposição, e no calendário cada dia segue a hora (os de dia inteiro primeiro).
-- **Cada filtro vive dentro da visualização em que foi criado** (decidido em 07/11/2026): "só disponíveis", "só do tipo Disciplina", "esconder concluídos". Ele é salvo como parte da visualização, não é um objeto à parte, não tem nome e não é reaproveitado em outras visualizações ou trilhas. Trocar de aba troca de filtro. **Salvar como visualização** cria uma aba nova com uma cópia das regras, que daí em diante mudam separadas. Ver 2.3.1.
+- **Cada filtro vive dentro da visualização em que foi criado** (decidido em 07/11/2026): "só disponíveis", "só do tipo Disciplina", "esconder concluídos". Ele é salvo como parte da visualização, não é um objeto à parte, não tem nome e não é reaproveitado em outras visualizações ou trilhas. Cada módulo da trilha (grafo, kanban e lista) tem as suas visualizações salvas, escolhidas no botão com o nome da visualização, na barra de cima, ao lado do botão do filtro; o filtro mostra quantas regras tem. Como os módulos não abrem abas (D-84), trocar de visualização é escolher outra nesse menu (decidido em 03/12/2026, no lugar das abas). **Salvar como visualização** cria uma nova com uma cópia das regras e das escolhas do módulo, que daí em diante mudam separadas; o menu também renomeia e exclui (a última não sai). Ver 2.3.1.
 - O **grafo interno** de um card é uma trilha, então também pode ser visto como kanban ou lista.
 
 #### 2.3.1 Filtros com regras
@@ -588,6 +588,7 @@ classDiagram
 - **Cada regra olha uma propriedade** (estado, tipo, uma seleção do usuário, uma data, o progresso, as tarefas...). Os operadores que aparecem dependem do tipo da propriedade: seleção tem "é um de", data tem "nos próximos N dias", número tem "maior que".
 - **Grupos dão a lógica:** um grupo junta regras com E ou com OU, e pode ser negado. Um grupo dentro de outro permite, por exemplo: Tipo é Disciplina **E** (Estado é Em andamento **OU** tem data nos próximos 7 dias).
 - **Um card que não tem a propriedade** da regra conta como "está vazia". Assim, uma regra sobre Semestre esconde os cards sem semestre, a não ser que o usuário peça "está vazia".
+- **Campos que o filtro oferece** (03/12/2026): Título e Texto (texto), Estado, Tipo e cada seleção da trilha (seleção), Data (qualquer data do card), Progresso em %, Tarefas abertas, e as quantidades de Bibliografia e de Vídeos (número). Na tela, cada regra é campo, operador e valor, com × para tirar; um grupo tem o seu E/OU e o **Não**, e **Limpar** tira todas as regras. Uma regra ainda sem valor não filtra nada enquanto é escrita.
 - **Propriedade nova, operadores prontos:** cada tipo de propriedade traz os seus operadores. Uma propriedade nova entra nos filtros sem mexer no resto (o mesmo padrão modular das propriedades).
 - **Filtro só esconde, nunca muda nada.** Coerente com "nada é regra, tudo é informação": a "regra" do filtro decide só o que aparece na tela.
 - **No grafo, o que o filtro tira fica apagado no lugar** (decidido em 07/11/2026): o card continua no grafo, esmaecido, e a disposição não pula a cada regra nova. No kanban, na lista e no calendário, some.
@@ -828,7 +829,7 @@ Acervo/
 
 Os nomes dentro de `.secondbrain/` (pastas, arquivos e campos) são em inglês, como o código (D-76). Hoje o código já grava `lock`, `tracks/` e `cards/`; `settings.yaml`, `elements/`, `cache/` e `calendar/` chegam com as fases seguintes e seguem o mesmo padrão.
 
-O arquivo de uma trilha (`tracks/<id>.yaml`) guarda `version`, `id`, `name`, `color`, `folder`, os estados (`states`: `id`, `name`, `color`, `category`) e os tipos (`types`: `id`, `name`, `icon`, `properties`). Estados e tipos são de cada trilha (D-61). O preâmbulo LaTeX da trilha também é dela (`preamble`, D-78).
+O arquivo de uma trilha (`tracks/<id>.yaml`) guarda `version`, `id`, `name`, `color`, `folder`, os estados (`states`: `id`, `name`, `color`, `category`) e os tipos (`types`: `id`, `name`, `icon`, `properties`). Estados e tipos são de cada trilha (D-61). O preâmbulo LaTeX da trilha também é dela (`preamble`, D-78). As visualizações salvas ficam em `views`, uma entrada por módulo (`graph`, `kanban`, `list`), com a visualização mostrada (`current`) e a lista delas (`saved`: `id`, `name`, o filtro em `filter` e as escolhas do módulo, como `columns`, `sort` e `descending` da lista). O agrupamento e a ordenação do kanban continuam nas configurações.
 
 O arquivo de um card (`cards/<id>.yaml`) guarda:
 - `version`, `id`, a trilha (`track`) e, num grafo interno, o card pai (`parent`);
@@ -1141,11 +1142,11 @@ Regras que valem para todas as linhas:
 | Interação | O que acontece | Regra |
 |---|---|---|
 | **Clicar no cabeçalho** | Ordena pela coluna; clicar de novo inverte. | É a única forma de ordenar a lista (o botão Ordenar é só do kanban). Fica guardado na visualização. |
-| **Colunas** | Escolhe as propriedades visíveis: alça para reordenar, olho para mostrar ou esconder, × para tirar, e adicionar. | Fica guardado na visualização (`Lista.colunas`). |
+| **Colunas** | O botão Colunas lista as propriedades com uma caixa para mostrar ou esconder cada uma; a ordem muda arrastando o cabeçalho. Título é sempre a primeira. Uma lista nova mostra Estado, Tipo, Próxima data e Progresso. | Fica guardado na visualização (`Lista.colunas`). |
 | **Célula com "—"** | O card não tem essa propriedade. | Conta como "está vazia" nos filtros. |
 | **Coluna Próxima data** | Mostra a Data mais próxima a partir de hoje, com o nome. | Valor calculado, não guardado. |
 | **Novo card** | Cria um card na raiz da trilha e abre o editor. | Igual ao kanban. |
-| **Clique e clique duplo numa linha** | Clique seleciona; clique duplo abre o editor do card (proposta, igual ao grafo). | |
+| **Clique e clique duplo numa linha** | Clique seleciona; clique duplo ou Enter abre o card e a nota, igual ao grafo e ao kanban. | Títulos e textos são ordenados como se lê em português: Álgebra fica com o A, Cálculo antes de Circuitos. |
 
 ### 5.7 Calendário
 

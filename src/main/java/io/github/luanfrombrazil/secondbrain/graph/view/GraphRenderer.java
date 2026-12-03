@@ -132,6 +132,9 @@ public final class GraphRenderer {
             if (card.id().equals(t.lifted)) {
                 continue;
             }
+            // A card the filter leaves out stays in its place, faded.
+            double alpha = t.faded.contains(card.id()) ? FADED : 1;
+            g.setGlobalAlpha(alpha);
             if (t.levelTransition < 1) {
                 // Both levels draw the same card: it stays solid and only what is inside fades.
                 if (ShapePainters.of(card.look()) == null && t.level != ZoomLevel.FARTHEST
@@ -141,9 +144,9 @@ public final class GraphRenderer {
                     double h = Node.HEIGHT * e;
                     drawBody(g, card, c.screenX(v.x) - w / 2, c.screenY(v.y) - h / 2, w, h, e, false, false);
                 }
-                g.setGlobalAlpha(1 - t.levelTransition);
+                g.setGlobalAlpha(alpha * (1 - t.levelTransition));
                 drawCard(t, g, c, card, v, t.previousLevel);
-                g.setGlobalAlpha(t.levelTransition);
+                g.setGlobalAlpha(alpha * t.levelTransition);
             }
             drawCard(t, g, c, card, v, t.level);
             g.setGlobalAlpha(1);
@@ -219,6 +222,8 @@ public final class GraphRenderer {
     private static final double ITEM = 32;
     /** A video: its thumbnail, 16:9, beside the title and the channel. */
     private static final double VIDEO_ITEM = 46;
+    /** How much of a card the filter leaves out still shows. */
+    private static final double FADED = 0.22;
 
     /** Where the i-th linked element sits, relative to the card: rows of three above, then below. */
     static double[] slotOffset(int index) {
@@ -452,6 +457,9 @@ public final class GraphRenderer {
                     closeness(c.screenX(d.x), c.screenY(d.y), width, height));
             if (opacity <= 0) {
                 continue;
+            }
+            if (t.faded.contains(a.source()) || t.faded.contains(a.target())) {
+                opacity *= FADED;
             }
             g.setGlobalAlpha(opacity);
             Color color = highlight ? COLOR_HIGHLIGHT : COLOR_CONNECTION;

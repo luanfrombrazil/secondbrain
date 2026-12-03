@@ -465,6 +465,18 @@ public final class GraphView extends Region {
         dirty = true;
     }
 
+    /** Cards left out by the filter: drawn faded, in their place, so the layout does not change. */
+    java.util.Set<String> faded = java.util.Set.of();
+
+    public void setFaded(java.util.Set<String> ids) {
+        faded = java.util.Set.copyOf(ids);
+        dirty = true;
+    }
+
+    public java.util.Set<String> faded() {
+        return faded;
+    }
+
     public void markDirty() {
         dirty = true;
     }

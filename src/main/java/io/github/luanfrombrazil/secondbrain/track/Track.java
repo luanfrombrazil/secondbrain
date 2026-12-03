@@ -22,6 +22,7 @@ public final class Track {
     private final List<Selection> selections = new ArrayList<>();
     private final List<Card> cards = new ArrayList<>();
     private Display display;
+    private final java.util.Map<String, Object> views = new java.util.LinkedHashMap<>();
 
     /**
      * How the graph of this track is shown: its layout, its backdrop and what it draws, by name, so
@@ -118,6 +119,14 @@ public final class Track {
 
     public void setDisplay(Display display) {
         this.display = display;
+    }
+
+    /**
+     * The saved views of the track, by module (graph, kanban, list), each with its filter and its
+     * own choices. Kept as plain data: the modules read and write their part.
+     */
+    public java.util.Map<String, Object> views() {
+        return views;
     }
 
     public List<Card> cards() {

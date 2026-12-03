@@ -158,6 +158,9 @@ public final class Vault implements AutoCloseable {
             }
             data.put("display", shown);
         }
+        if (!track.views().isEmpty()) {
+            data.put("views", track.views());
+        }
         YamlFiles.write(trackFile(track.id()), data);
     }
 
@@ -819,6 +822,9 @@ public final class Vault implements AutoCloseable {
                 (String) data.get("color"), (String) data.get("folder"));
         if (data.get("preamble") instanceof String preamble) {
             track.setPreamble(preamble);
+        }
+        if (data.get("views") instanceof Map<?, ?> views) {
+            views.forEach((key, value) -> track.views().put(String.valueOf(key), value));
         }
         if (data.get("display") instanceof Map<?, ?> shown) {
             track.setDisplay(new Track.Display(shown.get("layout") instanceof String layout ? layout : null,
