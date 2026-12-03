@@ -470,6 +470,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (node == homeView) {
             refreshHome();
         }
+        // Leaving the book on the whole screen, by any way, gives the window back as it was.
+        if (readerFullScreen && node != fullScreenReader) {
+            exitReaderFullScreen();
+        }
         workspace.setCenter(node);
         // Theater mode (D-86): around the book, the interface goes almost black.
         pseudoClassStateChanged(THEATER, node instanceof io.github.luanfrombrazil.secondbrain.reader.ReaderView);
@@ -984,18 +988,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private static final javafx.css.PseudoClass THEATER = javafx.css.PseudoClass.getPseudoClass("theater");
     private boolean readerFullScreen;
+    private javafx.scene.Node fullScreenReader;
     private javafx.scene.Node topBarNode;
 
     /**
      * The corners of the reader: the book alone on the whole screen, with no bar, explorer or tabs;
      * the same button, or Esc, brings everything back.
      */
-    private void toggleReaderFullScreen() {
+    void toggleReaderFullScreen() {
         if (!(getScene() != null && getScene().getWindow() instanceof Stage stage)) {
             return;
         }
         if (!readerFullScreen) {
             readerFullScreen = true;
+            fullScreenReader = workspace.getCenter();
             setLeft(null);
             setRight(null);
             workspace.setTop(null);
@@ -1016,11 +1022,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
+    private void exitReaderFullScreen() {
+        if (getScene() != null && getScene().getWindow() instanceof Stage stage && stage.isFullScreen()) {
+            stage.setFullScreen(false);
+        }
+        leaveReaderFullScreen();
+    }
+
     private void leaveReaderFullScreen() {
         if (!readerFullScreen) {
             return;
         }
         readerFullScreen = false;
+        fullScreenReader = null;
         workspace.setTop(topBarNode);
         arrangeSides();
     }
