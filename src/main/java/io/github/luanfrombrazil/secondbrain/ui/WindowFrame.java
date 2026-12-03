@@ -139,7 +139,8 @@ public final class WindowFrame {
     }
 
     public static boolean isMaximized(Stage stage) {
-        return stage != null && stage.getProperties().containsKey(MAXIMIZED);
+        // Maximized by the app, or by Windows itself (Win + ↑).
+        return stage != null && (stage.getProperties().containsKey(MAXIMIZED) || stage.isMaximized());
     }
 
     /**
@@ -150,7 +151,7 @@ public final class WindowFrame {
     public static void onMaximizedChanged(Node node, Consumer<Boolean> update) {
         MapChangeListener<Object, Object> listener = change -> {
             if (MAXIMIZED.equals(change.getKey())) {
-                update.accept(change.wasAdded());
+                update.accept(change.wasAdded() || (node.getScene() != null && node.getScene().getWindow() instanceof Stage s && (s.isMaximized() || s.isFullScreen())));
             }
         };
         node.sceneProperty().flatMap(Scene::windowProperty).subscribe((before, now) -> {
@@ -159,6 +160,8 @@ public final class WindowFrame {
             }
             if (now instanceof Stage stage) {
                 stage.getProperties().addListener(listener);
+                stage.maximizedProperty().addListener((o, was, is) -> update.accept(isMaximized(stage) || stage.isFullScreen()));
+                stage.fullScreenProperty().addListener((o, was, is) -> update.accept(isMaximized(stage) || stage.isFullScreen()));
             }
             update.accept(now instanceof Stage stage && isMaximized(stage));
         });
@@ -196,6 +199,9 @@ public final class WindowFrame {
     }
 
     private static void restore(Stage stage) {
+        if (stage.isMaximized()) {
+            stage.setMaximized(false);
+        }
         Rectangle2D bounds = restoreBounds(stage);
         stage.getProperties().remove(RESTORE);
         stage.getProperties().remove(MAXIMIZED);

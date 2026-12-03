@@ -1870,3 +1870,8 @@
 .type-icon-button:hover {
     -fx-background-color: -sb-hover;
 }
+
+/* Maximized or in full screen, no border: the window buttons reach the top and right pixels of the screen. */
+.app-frame:maximized {
+    -fx-border-width: 0;
+}

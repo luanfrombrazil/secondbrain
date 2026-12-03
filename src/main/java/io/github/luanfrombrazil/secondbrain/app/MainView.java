@@ -194,6 +194,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     MainView(Vault vault) throws IOException {
         io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
         getStyleClass().add("app-frame");
+        // Maximized or in full screen the window has no border: the buttons reach the corner of the screen.
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.onMaximizedChanged(this, edgeToEdge ->
+                pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("maximized"), edgeToEdge));
         this.vault = vault;
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
