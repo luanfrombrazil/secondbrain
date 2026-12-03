@@ -521,7 +521,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         } else if (node != noteArea) {
             workspace.setRight(null);
         }
-        boolean onTrack = activeDoc == null && TRACK_VIEWS.contains(openView);
+        boolean onTrack = shownModule() != null;
         path.setVisible(onTrack);
         path.setManaged(onTrack);
         pathDivider.setVisible(onTrack);
@@ -1763,7 +1763,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** The module shown in the center, when it is one of the track's views. */
     private String shownModule() {
-        return activeDoc == null && TRACK_VIEWS.contains(openView) ? openView : null;
+        return activeDoc == null && openView != null && TRACK_VIEWS.contains(openView) ? openView : null;
     }
 
     /** Changes the view shown of a module, keeps it in the track's file and shows the result. */
@@ -2686,7 +2686,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
      * the start page, the graph (or the board, when the graph is off the bar) comes back.
      */
     private void ensureTrackView() {
-        if (activeDoc == null && TRACK_VIEWS.contains(openView)) {
+        if (shownModule() != null) {
             return;
         }
         showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
