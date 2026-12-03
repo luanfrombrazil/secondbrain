@@ -189,10 +189,7 @@ final class TrackGraphBridge {
                 .sorted(java.util.Comparator.comparing(DateProperty::day))
                 .forEach(date -> items.add(new Look.Item(card.id(), -1,
                         date.name() == null || date.name().isBlank() ? "Data" : date.name(),
-                        String.format("%02d/%02d/%d", date.day().getDayOfMonth(), date.day().getMonthValue(),
-                                date.day().getYear())
-                                + (date.time() == null ? "" : " · " + String.format("%02d:%02d",
-                                date.time().getHour(), date.time().getMinute())), false, "calendar")));
+                        io.github.luanfrombrazil.secondbrain.property.DateText.describe(date), false, "calendar")));
         card.properties().stream().filter(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::isInstance)
                 .map(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::cast)
                 .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(),
@@ -253,10 +250,7 @@ final class TrackGraphBridge {
                 .sorted(java.util.Comparator.comparing(DateProperty::day))
                 .forEach(date -> details.add(new CardData.Detail(
                         date.name() == null || date.name().isBlank() ? "Data" : date.name(),
-                        String.format("%02d/%02d/%d", date.day().getDayOfMonth(), date.day().getMonthValue(),
-                                date.day().getYear())
-                                + (date.time() == null ? "" : " · " + String.format("%02d:%02d",
-                                date.time().getHour(), date.time().getMinute())), "Datas", "calendar")));
+                        io.github.luanfrombrazil.secondbrain.property.DateText.describe(date), "Datas", "calendar")));
         for (var property : card.properties()) {
             switch (property) {
                 case SelectionProperty selection -> track.selections().stream()

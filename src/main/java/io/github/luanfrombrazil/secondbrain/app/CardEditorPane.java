@@ -330,8 +330,7 @@ final class CardEditorPane extends BorderPane {
         for (DateProperty date : dates) {
             Label name = new Label(date.name().isBlank() ? "Data" : date.name());
             name.getStyleClass().add("row-title");
-            String when = date.day().format(DAY) + (date.time() == null ? "" : " · " + date.time())
-                    + (date.recurrence() == null ? "" : " · " + repeatName(date.recurrence()));
+            String when = io.github.luanfrombrazil.secondbrain.property.DateText.describe(date);
             Label detail = new Label(when);
             detail.getStyleClass().add("row-detail");
             VBox text = new VBox(1, name, detail);
