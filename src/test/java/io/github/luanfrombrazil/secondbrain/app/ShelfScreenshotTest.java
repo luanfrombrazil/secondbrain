@@ -365,6 +365,13 @@ class ShelfScreenshotTest {
             if (column.isVisible() && box.getMaxY() > footTop + 0.5) {
                 throw new AssertionError("The bottom bar covers the page: page ends at " + box.getMaxY() + ", bar at " + footTop);
             }
+            // Nor do the arrows on the sides touch the text.
+            for (javafx.scene.Node arrow : reader.lookupAll(".reader-arrow")) {
+                javafx.geometry.Bounds a = arrow.localToScene(arrow.getBoundsInLocal());
+                if (column.isVisible() && a.getMaxX() > box.getMinX() + 0.5 && a.getMinX() < box.getMaxX() - 0.5) {
+                    throw new AssertionError("An arrow is over the text: " + a + " and " + box);
+                }
+            }
             double top = box.getMinY();
             if (column.isVisible() && top < barBottom - 0.5) {
                 throw new AssertionError("The top bar covers the page: page at " + top + ", bar ends at " + barBottom);

@@ -126,7 +126,8 @@ public final class ReaderView extends StackPane {
         controls.setTop(topBar);
         bottomBar = bottomBar();
         controls.setBottom(bottomBar);
-        controls.setLeft(arrowHolder(previousButton));
+        leftArrow = arrowHolder(previousButton);
+        controls.setLeft(leftArrow);
         controls.setRight(arrowHolder(nextButton));
         controls.setPickOnBounds(false);
         controls.setVisible(false);
@@ -233,6 +234,7 @@ public final class ReaderView extends StackPane {
     private boolean centered;
     private Node topBar;
     private Node bottomBar;
+    private Node leftArrow;
 
     /**
      * In theater mode the book is centered on the whole window, not on the space left beside the
@@ -250,13 +252,16 @@ public final class ReaderView extends StackPane {
         // last line, and the text does not move when the controls come up.
         double band = Math.ceil(topBar.prefHeight(getWidth()));
         double foot = Math.ceil(bottomBar.prefHeight(getWidth()));
-        pages.node().resizeRelocate(0, band, getWidth(), Math.max(0, getHeight() - band - foot));
+        // The arrows have their own strips on the sides too: the column never runs under them, and
+        // it narrows to fit between them when the reader is narrow.
+        double side = Math.min(Math.ceil(leftArrow.prefWidth(-1)), getWidth() / 6);
+        pages.node().resizeRelocate(side, band, Math.max(0, getWidth() - 2 * side), Math.max(0, getHeight() - band - foot));
         double shift = 0;
         if (centered && getScene() != null) {
             double middle = localToScene(getWidth() / 2, 0).getX();
             shift = getScene().getWidth() / 2 - middle;
             // Never so far that the pages leave the reader: at most the room left beside them.
-            double room = Math.max(0, (getWidth() - contentWidth()) / 2 - 40);
+            double room = Math.max(0, (getWidth() - 2 * side - contentWidth()) / 2 - 16);
             shift = Math.max(-room, Math.min(room, shift));
         }
         pages.node().setTranslateX(shift);
@@ -515,7 +520,7 @@ public final class ReaderView extends StackPane {
 
     private static Node arrowHolder(Button arrow) {
         StackPane holder = new StackPane(arrow);
-        holder.setPadding(new Insets(0, 40, 0, 40));
+        holder.setPadding(new Insets(0, 16, 0, 16));
         holder.setPickOnBounds(false);
         return holder;
     }
