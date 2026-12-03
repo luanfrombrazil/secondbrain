@@ -165,6 +165,20 @@ class ShelfScreenshotTest {
                             view.layout();
                             write(scene.snapshot(null), folder.resolve("reader-" + style.name().toLowerCase() + ".png"));
                         }
+                        // With the controls up, the top bar keeps its own band: the first line stays below it.
+                        for (var mode : new io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Mode[]{
+                                io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Mode.SINGLE,
+                                io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Mode.DOUBLE}) {
+                            reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT
+                                    .with(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Theme.SEPIA).with(mode));
+                            reader.setControlsShown(true);
+                            view.applyCss();
+                            view.layout();
+                            view.layout();
+                            assertBelowTopBar(reader);
+                            write(scene.snapshot(null), folder.resolve("reader-controls-" + mode.name().toLowerCase() + ".png"));
+                        }
+                        reader.setControlsShown(false);
                         reader.use(io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.DEFAULT);
                         reader.showAa();
                         waitFor(() -> true, () -> {
@@ -336,6 +350,24 @@ class ShelfScreenshotTest {
             javafx.geometry.Bounds box = column.localToScene(column.getBoundsInLocal());
             if (box.getWidth() > 0 && (box.getMinX() < area.getMinX() - 1 || box.getMaxX() > area.getMaxX() + 1)) {
                 throw new AssertionError("A page leaves the reader: " + box + " outside " + area);
+            }
+        }
+    }
+
+    private static void assertBelowTopBar(javafx.scene.Node reader) {
+        javafx.scene.Node bar = reader.lookup(".reader-top");
+        double barBottom = bar.localToScene(bar.getBoundsInLocal()).getMaxY();
+        for (javafx.scene.Node column : reader.lookupAll(".reader-column")) {
+            javafx.scene.Node page = column.getParent();
+            javafx.scene.Node foot = reader.lookup(".reader-bottom");
+            double footTop = foot.localToScene(foot.getBoundsInLocal()).getMinY();
+            javafx.geometry.Bounds box = page.localToScene(page.getBoundsInLocal());
+            if (column.isVisible() && box.getMaxY() > footTop + 0.5) {
+                throw new AssertionError("The bottom bar covers the page: page ends at " + box.getMaxY() + ", bar at " + footTop);
+            }
+            double top = box.getMinY();
+            if (column.isVisible() && top < barBottom - 0.5) {
+                throw new AssertionError("The top bar covers the page: page at " + top + ", bar ends at " + barBottom);
             }
         }
     }

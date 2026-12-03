@@ -122,8 +122,10 @@ public final class ReaderView extends StackPane {
         nextButton.getStyleClass().add("reader-arrow");
         nextButton.setOnAction(e -> pages.next());
 
-        controls.setTop(topBar());
-        controls.setBottom(bottomBar());
+        topBar = topBar();
+        controls.setTop(topBar);
+        bottomBar = bottomBar();
+        controls.setBottom(bottomBar);
         controls.setLeft(arrowHolder(previousButton));
         controls.setRight(arrowHolder(nextButton));
         controls.setPickOnBounds(false);
@@ -229,6 +231,8 @@ public final class ReaderView extends StackPane {
     }
 
     private boolean centered;
+    private Node topBar;
+    private Node bottomBar;
 
     /**
      * In theater mode the book is centered on the whole window, not on the space left beside the
@@ -242,6 +246,11 @@ public final class ReaderView extends StackPane {
     @Override
     protected void layoutChildren() {
         super.layoutChildren();
+        // The bars have their own bands, always: shown or hidden, they never cover the first or the
+        // last line, and the text does not move when the controls come up.
+        double band = Math.ceil(topBar.prefHeight(getWidth()));
+        double foot = Math.ceil(bottomBar.prefHeight(getWidth()));
+        pages.node().resizeRelocate(0, band, getWidth(), Math.max(0, getHeight() - band - foot));
         double shift = 0;
         if (centered && getScene() != null) {
             double middle = localToScene(getWidth() / 2, 0).getX();

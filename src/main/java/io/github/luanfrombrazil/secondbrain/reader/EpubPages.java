@@ -71,7 +71,7 @@ final class EpubPages implements Pages {
         });
         left.onCut(this::afterCut);
         root.getChildren().setAll(spread);
-        root.setPadding(new Insets(40, 0, 40, 0));
+        root.setPadding(new Insets(12, 0, 8, 0));
         // The margins are a share of the room: the column follows the width of the reader.
         resized.setOnFinished(e -> apply(settings));
         root.widthProperty().addListener((o, a, b) -> {
@@ -113,7 +113,7 @@ final class EpubPages implements Pages {
             root.setPadding(Insets.EMPTY);
         } else {
             root.getChildren().setAll(spread);
-            root.setPadding(new Insets(40, 0, 40, 0));
+            root.setPadding(new Insets(12, 0, 8, 0));
             spread.getChildren().setAll(value.mode() == ReaderSettings.Mode.DOUBLE ? List.of(left, right) : List.of(left));
             double width = columnWidth();
             left.setPageWidth(width);
