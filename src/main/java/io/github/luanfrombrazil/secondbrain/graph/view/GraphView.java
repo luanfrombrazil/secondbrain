@@ -270,24 +270,25 @@ public final class GraphView extends Region {
 
     private javafx.scene.control.ContextMenu spaceMenu;
 
-    /** The menu of the empty space: Novo › Card, or one of the track's types, creates a card where the right click was. */
+    /** The menu of the empty space (D-99): Novo, with Card and the track's types, creates a card where the right click was. */
     private void showSpaceMenu(double x, double y, double screenX, double screenY) {
         if (spaceMenu != null) {
             spaceMenu.hide();
         }
-        javafx.scene.control.MenuItem card = new javafx.scene.control.MenuItem("Card");
-        card.setOnAction(a -> createOrDelegate(x, y));
-        javafx.scene.control.Menu create = new javafx.scene.control.Menu("Novo");
-        create.getItems().add(card);
+        List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> kinds = new ArrayList<>();
         if (editor != null) {
-            editor.cardKinds().forEach((kindId, name) -> {
-                javafx.scene.control.MenuItem kind = new javafx.scene.control.MenuItem(name);
-                kind.setOnAction(a -> editor.createCardAt(camera.worldX(x), camera.worldY(y), x, y, kindId));
-                create.getItems().add(kind);
-            });
+            java.util.Map<String, String> icons = editor.cardKindIcons();
+            editor.cardKinds().forEach((kindId, name) ->
+                    kinds.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(kindId, name, icons.get(kindId))));
         }
-        spaceMenu = new javafx.scene.control.ContextMenu(create);
-        spaceMenu.show(this, screenX, screenY);
+        io.github.luanfrombrazil.secondbrain.ui.NewMenu.show(this, screenX, screenY,
+                new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(null, "Card", "card"), kinds, kindId -> {
+                    if (kindId == null) {
+                        createOrDelegate(x, y);
+                    } else {
+                        editor.createCardAt(camera.worldX(x), camera.worldY(y), x, y, kindId);
+                    }
+                });
     }
 
     /** The menu of a card: Abrir, Renomear and Excluir. */

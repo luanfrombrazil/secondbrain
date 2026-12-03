@@ -1954,6 +1954,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 shape.getStyleClass().add("chip");
                 shape.setOnAction(e -> attempt(() -> editorFor(track).setTypeShape(type.id(),
                         TYPE_SHAPES.get(shape.getSelectionModel().getSelectedIndex()))));
+                // The icon of the type: a click opens the grid of icons, with a search.
+                Button icon = new Button();
+                icon.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon(type.shownIcon(), 18));
+                icon.getStyleClass().add("type-icon-button");
+                icon.setAccessibleText("Ícone do tipo");
+                icon.setTooltip(new javafx.scene.control.Tooltip("Ícone"));
+                icon.setOnAction(e -> io.github.luanfrombrazil.secondbrain.ui.IconPicker.show(icon, type.shownIcon(),
+                        chosen -> attempt(() -> {
+                            editorFor(track).setTypeIcon(type.id(), chosen);
+                            fill[0].run();
+                            afterEdit();
+                        })));
                 Button delete = iconButton("trash", "Apagar tipo");
                 delete.setOnAction(e -> {
                     if (confirm("Apagar o tipo “" + type.name() + "”?", "Apagar")) {
@@ -1964,7 +1976,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                         });
                     }
                 });
-                HBox head = new HBox(8, name, shape, delete);
+                HBox head = new HBox(8, icon, name, shape, delete);
                 head.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
                 javafx.scene.layout.FlowPane chips = new javafx.scene.layout.FlowPane(6, 6);
                 List<String> entries = type.initialProperties() == null ? List.of() : type.initialProperties();
@@ -2369,22 +2381,25 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
     }
 
-    /** The + of a track in the explorer: with types, Novo › Card or one of them; without, a card at once. */
+    /** The + of a track in the explorer: with types, the Novo menu with Card and them; without, a card at once. */
     void createCardInTrack(Track track, Button under) {
         if (track.types().isEmpty()) {
             createCardInTrack(track, (String) null);
             return;
         }
-        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
-        javafx.scene.control.MenuItem plain = new javafx.scene.control.MenuItem("Card");
-        plain.setOnAction(e -> createCardInTrack(track, (String) null));
-        items.add(plain);
+        javafx.geometry.Bounds box = under.localToScreen(under.getBoundsInLocal());
+        io.github.luanfrombrazil.secondbrain.ui.NewMenu.show(under, box.getMinX(), box.getMaxY() + 4,
+                new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(null, "Card", "card"), newMenuTypes(track),
+                typeId -> createCardInTrack(track, typeId));
+    }
+
+    /** The types of the track as rows of the Novo menu, each with its icon. */
+    static List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> newMenuTypes(Track track) {
+        List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> items = new ArrayList<>();
         for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
-            javafx.scene.control.MenuItem kind = new javafx.scene.control.MenuItem(type.name());
-            kind.setOnAction(e -> createCardInTrack(track, type.id()));
-            items.add(kind);
+            items.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(type.id(), type.name(), type.shownIcon()));
         }
-        showMenu(under, items);
+        return items;
     }
 
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
@@ -2680,6 +2695,17 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     @Override
     public void createCardAt(double worldX, double worldY, double screenX, double screenY) {
         createCardAt(worldX, worldY, screenX, screenY, null);
+    }
+
+    @Override
+    public java.util.Map<String, String> cardKindIcons() {
+        java.util.Map<String, String> icons = new java.util.HashMap<>();
+        if (editor != null) {
+            for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
+                icons.put(type.id(), type.shownIcon());
+            }
+        }
+        return icons;
     }
 
     @Override

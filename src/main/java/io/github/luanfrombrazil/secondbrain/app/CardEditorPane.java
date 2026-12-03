@@ -242,6 +242,22 @@ final class CardEditorPane extends BorderPane {
                 apply(() -> editor.setType(card, id));
             }
         });
+        // The type chip shows the type's icon before its name.
+        java.util.Map<String, String> typeIcons = new java.util.HashMap<>();
+        track.types().forEach(type -> typeIcons.put(type.id(), type.shownIcon()));
+        if (typeChip[0] instanceof ComboBox<?> combo) {
+            @SuppressWarnings("unchecked")
+            ComboBox<Choice> typeCombo = (ComboBox<Choice>) combo;
+            typeCombo.setButtonCell(new ListCell<>() {
+                @Override
+                protected void updateItem(Choice item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(empty || item == null ? null : item.name());
+                    String icon = empty || item == null ? null : typeIcons.get(item.id());
+                    setGraphic(icon == null ? null : io.github.luanfrombrazil.secondbrain.ui.Icons.icon(icon, 14));
+                }
+            });
+        }
         chips.getChildren().add(typeChip[0]);
         // The shape is the card's own (D-105): the chip changes this card alone. A card with an
         // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.

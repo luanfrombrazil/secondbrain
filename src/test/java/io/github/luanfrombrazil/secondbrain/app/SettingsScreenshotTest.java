@@ -33,6 +33,7 @@ class SettingsScreenshotTest {
             LevelEditor setup = new LevelEditor(vault, track);
             CardType course = setup.createType("Disciplina");
             setup.setTypeShape(course.id(), CardShape.CONTAINER);
+            setup.setTypeIcon(course.id(), "exam");
             setup.setTypeProperties(course.id(), java.util.List.of(TypeTemplate.TASKS, TypeTemplate.DATE + "Prova"));
             setup.createType("Atividade");
             CompletableFuture<Void> done = new CompletableFuture<>();

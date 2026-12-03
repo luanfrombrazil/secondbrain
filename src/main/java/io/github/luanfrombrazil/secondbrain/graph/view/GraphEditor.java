@@ -16,6 +16,11 @@ public interface GraphEditor {
         return java.util.Map.of();
     }
 
+    /** The icon of each kind, by id, one of the names of {@code Icons}. */
+    default java.util.Map<String, String> cardKindIcons() {
+        return java.util.Map.of();
+    }
+
     /** A drag from one card to another: the source becomes a prerequisite of the target. */
     void connect(String sourceId, String targetId);
 

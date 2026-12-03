@@ -93,7 +93,85 @@ public final class Icons {
                     "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z",
                     "M9 3V21")),
             Map.entry("square", List.of(
-                    "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z")));
+                    "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z")),
+            // Icons a type of card may take, for study.
+            Map.entry("card", List.of(
+                    "M19 4H5C3.9 4 3 4.9 3 6V18C3 19.1 3.9 20 5 20H19C20.1 20 21 19.1 21 18V6C21 4.9 20.1 4 19 4Z",
+                    "M7 9H17M7 13H13")),
+            Map.entry("check-square", List.of(
+                    "M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3Z",
+                    "M8 12L11 15L16 9")),
+            Map.entry("note", List.of("M15 21H5C3.9 21 3 20.1 3 19V5C3 3.9 3.9 3 5 3H19C20.1 3 21 3.9 21 5V15L15 21Z",
+                    "M15 21V15H21")),
+            Map.entry("exam", List.of(
+                    "M16 4H18C19.1 4 20 4.9 20 6V20C20 21.1 19.1 22 18 22H6C4.9 22 4 21.1 4 20V6C4 4.9 4.9 4 6 4H8",
+                    "M15 2H9C8.45 2 8 2.45 8 3V5C8 5.55 8.45 6 9 6H15C15.55 6 16 5.55 16 5V3C16 2.45 15.55 2 15 2Z",
+                    "M9 14L11 16L15 12")),
+            Map.entry("lecture", List.of("M2 3H22", "M21 3V14C21 15.1 20.1 16 19 16H5C3.9 16 3 15.1 3 14V3",
+                    "M7 21L12 16L17 21")),
+            Map.entry("flask", List.of(
+                    "M10 2V9.5L4.2 19.4C3.6 20.6 4.4 22 5.7 22H18.3C19.6 22 20.4 20.6 19.8 19.4L14 9.5V2",
+                    "M8.5 2H15.5", "M7 16H17")),
+            Map.entry("code", List.of("M16 18L22 12L16 6", "M8 6L2 12L8 18")),
+            Map.entry("globe", List.of(
+                    "M12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22Z",
+                    "M2 12H22", "M12 2C14.5 4.7 15.9 8.3 16 12C15.9 15.7 14.5 19.3 12 22C9.5 19.3 8.1 15.7 8 12C8.1 8.3 9.5 4.7 12 2Z")),
+            Map.entry("target", List.of(
+                    "M12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22Z",
+                    "M12 18C15.31 18 18 15.31 18 12C18 8.69 15.31 6 12 6C8.69 6 6 8.69 6 12C6 15.31 8.69 18 12 18Z",
+                    "M12 14C13.1 14 14 13.1 14 12C14 10.9 13.1 10 12 10C10.9 10 10 10.9 10 12C10 13.1 10.9 14 12 14Z")),
+            Map.entry("bulb", List.of("M9 18H15", "M10 22H14",
+                    "M15.1 14C15.3 13 15.7 12.3 16.5 11.5C17.4 10.6 18 9.4 18 8C18 4.7 15.3 2 12 2C8.7 2 6 4.7 6 8C6 9 6.2 10.2 7.5 11.5C8.2 12.2 8.7 13 8.9 14")),
+            Map.entry("pencil", List.of("M12 20H21",
+                    "M16.5 3.5C17.3 2.7 18.7 2.7 19.5 3.5C20.3 4.3 20.3 5.7 19.5 6.5L7 19L3 20L4 16L16.5 3.5Z")),
+            Map.entry("star", List.of(
+                    "M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z")),
+            Map.entry("flag", List.of("M4 15C4 15 5 14 8 14C11 14 13 16 16 16C19 16 20 15 20 15V3C20 3 19 4 16 4C13 4 11 2 8 2C5 2 4 3 4 3V15Z",
+                    "M4 22V15")),
+            Map.entry("people", List.of("M17 21V19C17 16.8 15.2 15 13 15H5C2.8 15 1 16.8 1 19V21",
+                    "M9 11C11.2 11 13 9.2 13 7C13 4.8 11.2 3 9 3C6.8 3 5 4.8 5 7C5 9.2 6.8 11 9 11Z",
+                    "M23 21V19C23 17.2 21.8 15.6 20 15.1M16 3.1C17.8 3.6 19 5.2 19 7C19 8.8 17.8 10.4 16 10.9")),
+            Map.entry("calculator", List.of(
+                    "M18 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V4C20 2.9 19.1 2 18 2Z",
+                    "M8 6H16", "M8 11H8.01M12 11H12.01M16 11H16.01M8 15H8.01M12 15H12.01M16 15H16.01M8 19H8.01M12 19H12.01M16 19H16.01")));
+
+    /**
+     * The icons a type of card may take, with the words the picker finds them by, in the order
+     * the picker shows them.
+     */
+    public static final Map<String, String> CHOOSABLE = choosable();
+
+    private static Map<String, String> choosable() {
+        Map<String, String> words = new java.util.LinkedHashMap<>();
+        words.put("card", "card assunto");
+        words.put("group", "módulo grupo");
+        words.put("check-square", "atividade tarefa");
+        words.put("note", "nota anotação");
+        words.put("book", "livro leitura");
+        words.put("exam", "prova exame teste");
+        words.put("lecture", "aula apresentação slide");
+        words.put("course", "curso disciplina formatura");
+        words.put("flask", "laboratório experimento química");
+        words.put("code", "código programação");
+        words.put("globe", "idioma língua mundo");
+        words.put("calendar", "calendário data agenda");
+        words.put("clock", "relógio hora prazo");
+        words.put("target", "alvo meta objetivo");
+        words.put("bulb", "lâmpada ideia");
+        words.put("pencil", "lápis escrever redação");
+        words.put("document", "documento texto");
+        words.put("star", "estrela importante");
+        words.put("flag", "bandeira marco");
+        words.put("people", "pessoas grupo equipe");
+        words.put("calculator", "calculadora matemática conta");
+        words.put("latex", "latex terminal");
+        words.put("link", "link ligação");
+        words.put("folder", "pasta");
+        words.put("graph", "grafo rede");
+        words.put("layers", "camadas trilha");
+        words.put("alert", "alerta atenção");
+        return java.util.Collections.unmodifiableMap(words);
+    }
 
     /** Icons of the module bar that Figma draws on an 18 by 18 grid, kept in its numbers. */
     private static final Map<String, List<String>> PATHS_18 = Map.ofEntries(

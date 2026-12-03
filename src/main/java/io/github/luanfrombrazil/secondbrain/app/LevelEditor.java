@@ -509,6 +509,17 @@ public final class LevelEditor {
         vault.saveTrack(track);
     }
 
+    /** The icon of the type, one of {@link io.github.luanfrombrazil.secondbrain.ui.Icons#CHOOSABLE}; blank takes the shape's. */
+    public void setTypeIcon(String typeId, String icon) throws IOException {
+        List<CardType> types = track.types();
+        for (int i = 0; i < types.size(); i++) {
+            if (types.get(i).id().equals(typeId)) {
+                types.set(i, types.get(i).withIcon(icon));
+            }
+        }
+        vault.saveTrack(track);
+    }
+
     /** The shape a new card of the type starts with; the cards that already have the type keep theirs (D-105). */
     public void setTypeShape(String typeId, CardShape shape) throws IOException {
         List<CardType> types = track.types();

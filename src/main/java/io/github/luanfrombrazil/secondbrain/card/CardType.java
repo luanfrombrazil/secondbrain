@@ -21,4 +21,23 @@ public record CardType(String id, String name, String icon, List<String> initial
     public CardType withShape(CardShape newShape) {
         return new CardType(id, name, icon, initialProperties, newShape);
     }
+
+    public CardType withIcon(String newIcon) {
+        return new CardType(id, name, newIcon, initialProperties, shape);
+    }
+
+    /** The icon the type shows: its own, or the one of the shape its cards start with. */
+    public String shownIcon() {
+        return icon != null && !icon.isBlank() ? icon : shapeIcon(shape);
+    }
+
+    /** The icon of each shape, for a type without its own and for a plain card. */
+    public static String shapeIcon(CardShape shape) {
+        return switch (shape == null ? CardShape.TOPIC : shape) {
+            case CONTAINER -> "group";
+            case TASK -> "check-square";
+            case NOTE -> "note";
+            default -> "card";
+        };
+    }
 }

@@ -1794,3 +1794,79 @@
     -fx-padding: 3 0 3 0;
     -fx-font-size: 11px;
 }
+
+/* Novo, as IntelliJ's New: search on top, the plain card, a line and the types, each with its icon. */
+.new-menu {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-spacing: 4;
+    -fx-min-width: 220;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 14, 0, 0, 4);
+}
+
+.new-menu-search {
+    -fx-background-color: -sb-app;
+    -fx-background-radius: 4;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 4;
+    -fx-text-fill: -sb-text;
+    -fx-prompt-text-fill: #868a91;
+    -fx-padding: 4 8 4 8;
+}
+
+.new-menu-search:focused {
+    -fx-border-color: -sb-accent;
+}
+
+.new-menu-row {
+    -fx-background-radius: 4;
+    -fx-padding: 5 10 5 8;
+    -fx-cursor: hand;
+}
+
+.new-menu-row .label {
+    -fx-text-fill: -sb-text;
+}
+
+.new-menu-row:marked {
+    -fx-background-color: -sb-selected;
+}
+
+.new-menu-line {
+    -fx-padding: 2 0 2 0;
+}
+
+.icon-choice {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+    -fx-padding: 0;
+}
+
+.icon-choice:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.icon-choice:current {
+    -fx-background-color: -sb-selected;
+}
+
+.type-icon-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 4;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-padding: 0;
+}
+
+.type-icon-button:hover {
+    -fx-background-color: -sb-hover;
+}
