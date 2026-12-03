@@ -53,7 +53,6 @@ public final class CalendarView extends BorderPane {
     private static final int ENTRIES_PER_DAY = 4;
     private static final double HOUR_HEIGHT = 44;
     private static final double HOUR_LABEL_WIDTH = 52;
-    private static final double SCROLL_BAR_WIDTH = 14;
     private static final String DATE_DRAG = "secondbrain-date:";
     private static final String CARD_DRAG = "secondbrain-card:";
 
@@ -443,8 +442,8 @@ public final class CalendarView extends BorderPane {
     }
 
     /**
-     * Seven equal columns, in the header and in the hours alike, so they line up: the header
-     * keeps room on the right for the scroll bar of the hours.
+     * Seven equal columns of hours; the header puts each day exactly over its column, wherever
+     * the scroll pane, its border and its scroll bar leave it.
      */
     private Node weekGrid(LocalDate monday) {
         Map<LocalDate, List<CalendarEntry>> entries = byDay(monday, monday.plusDays(6));
@@ -452,10 +451,8 @@ public final class CalendarView extends BorderPane {
         band.getStyleClass().add("label-text");
         band.setMinWidth(HOUR_LABEL_WIDTH);
         band.setPrefWidth(HOUR_LABEL_WIDTH);
-        HBox head = new HBox(band);
-        head.setAlignment(Pos.BOTTOM_LEFT);
         band.setPadding(new Insets(0, 0, 10, 4));
-        head.setPadding(new Insets(0, SCROLL_BAR_WIDTH, 0, 0));
+        WeekHead head = new WeekHead(band);
 
         VBox labels = new VBox();
         labels.setMinWidth(HOUR_LABEL_WIDTH);
@@ -487,7 +484,7 @@ public final class CalendarView extends BorderPane {
             allDay.getStyleClass().add("calendar-day");
             ofDay.stream().filter(e -> e.time() == null).forEach(e -> allDay.getChildren().add(entry(e, false)));
             acceptDrops(allDay, day, null, true, true);
-            head.getChildren().add(equalColumn(new VBox(name, allDay)));
+            VBox headColumn = new VBox(name, allDay);
 
             VBox slots = new VBox();
             for (int hour = 0; hour < 24; hour++) {
@@ -504,6 +501,7 @@ public final class CalendarView extends BorderPane {
             javafx.scene.layout.StackPane dayColumn = new javafx.scene.layout.StackPane(slots, blocks);
             dayColumn.setAlignment(Pos.TOP_LEFT);
             body.getChildren().add(equalColumn(dayColumn));
+            head.add(headColumn, dayColumn);
         }
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
@@ -685,6 +683,69 @@ public final class CalendarView extends BorderPane {
     }
 
     /** Columns that all grow alike share the width equally. */
+    /**
+     * The header of the week: each day sits over the column of its hours, measured where that
+     * column really is, so the border of a day in the header is the border of its hours.
+     */
+    static final class WeekHead extends javafx.scene.layout.Pane {
+        private final Region band;
+        private final List<Region> columns = new java.util.ArrayList<>();
+        private final List<Region> under = new java.util.ArrayList<>();
+
+        WeekHead(Region band) {
+            this.band = band;
+            getChildren().add(band);
+        }
+
+        void add(Region column, Region hours) {
+            columns.add(column);
+            under.add(hours);
+            getChildren().add(column);
+            hours.boundsInParentProperty().addListener((o, a, b) -> requestLayout());
+            hours.localToSceneTransformProperty().addListener((o, a, b) -> requestLayout());
+        }
+
+        /** Where the column of hours is, left and width, in the header. */
+        private double[] place(int index) {
+            Region hours = under.get(index);
+            if (hours.getScene() == null || getScene() == null) {
+                double width = (getWidth() - HOUR_LABEL_WIDTH) / Math.max(1, columns.size());
+                return new double[]{HOUR_LABEL_WIDTH + index * width, width};
+            }
+            javafx.geometry.Bounds box = hours.localToScene(hours.getLayoutBounds());
+            double left = sceneToLocal(box.getMinX(), 0).getX();
+            double right = sceneToLocal(box.getMaxX(), 0).getX();
+            return new double[]{left, right - left};
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            double tallest = band.prefHeight(-1);
+            for (int i = 0; i < columns.size(); i++) {
+                tallest = Math.max(tallest, columns.get(i).prefHeight(Math.max(60, place(i)[1])));
+            }
+            return tallest;
+        }
+
+        @Override
+        protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override
+        protected void layoutChildren() {
+            double height = getHeight();
+            double first = columns.isEmpty() ? HOUR_LABEL_WIDTH : place(0)[0];
+            double bandHeight = band.prefHeight(-1);
+            band.resizeRelocate(0, height - bandHeight, Math.max(0, first), bandHeight);
+            for (int i = 0; i < columns.size(); i++) {
+                double[] at = place(i);
+                Region column = columns.get(i);
+                column.resizeRelocate(at[0], 0, Math.max(0, at[1]), height);
+            }
+        }
+    }
+
     private static Region equalColumn(Region column) {
         column.setMinWidth(60);
         column.setPrefWidth(0);
