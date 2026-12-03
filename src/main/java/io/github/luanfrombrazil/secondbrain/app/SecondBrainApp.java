@@ -39,6 +39,7 @@ public class SecondBrainApp extends Application {
         Scene scene = new Scene(startScreen(), 1500, 900);
         scene.getStylesheets().add(getClass().getResource("secondbrain.css").toExternalForm());
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeResizable(window, scene);
+        io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
         window.setTitle("SecondBrain");
         window.setScene(scene);
         window.show();

@@ -66,6 +66,7 @@ final class SettingsWindow {
         root.getStyleClass().add("settings-window");
         Scene scene = new Scene(root, 820, 560);
         scene.getStylesheets().addAll(stylesheets);
+        io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
         stage.initOwner(owner);
         stage.setTitle("Configurações");
         stage.setScene(scene);
