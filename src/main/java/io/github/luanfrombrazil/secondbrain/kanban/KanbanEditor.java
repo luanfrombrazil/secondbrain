@@ -12,6 +12,9 @@ public interface KanbanEditor {
     /** A single click on a card. */
     void cardSelected(String cardId);
 
-    /** A double click on a card. */
+    /** Opens the card's editor. */
     void openCard(String cardId);
+
+    /** A double click on a card, or Enter on the selected one: the card and its note open, as in the graph. */
+    void editCard(String cardId);
 }

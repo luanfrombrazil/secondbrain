@@ -50,6 +50,15 @@ public final class KanbanView extends ScrollPane {
         setHbarPolicy(ScrollBarPolicy.AS_NEEDED);
         setVbarPolicy(ScrollBarPolicy.AS_NEEDED);
         getStyleClass().add("kanban");
+        setFocusTraversable(true);
+        // Enter on the selected card opens it with its note, as the double click does.
+        addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ENTER && selected != null && editor != null
+                    && !(e.getTarget() instanceof javafx.scene.control.TextInputControl)) {
+                editor.editCard(selected);
+                e.consume();
+            }
+        });
     }
 
     private void create(KanbanColumn column) {
@@ -194,8 +203,9 @@ public final class KanbanView extends ScrollPane {
                 return;
             }
             select(card.id());
+            requestFocus();
             if (e.getClickCount() == 2) {
-                editor.openCard(card.id());
+                editor.editCard(card.id());
             } else {
                 editor.cardSelected(card.id());
             }
