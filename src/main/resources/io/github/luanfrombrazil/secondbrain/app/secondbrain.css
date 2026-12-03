@@ -639,6 +639,20 @@
     -fx-font-size: 11px;
 }
 
+.video-row {
+    -fx-cursor: hand;
+}
+
+.video-thumb {
+    -fx-background-color: #0e0f11;
+    -fx-background-radius: 4;
+}
+
+.video-title {
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 12px;
+}
+
 .task-done {
     -fx-text-fill: -sb-text-3;
 }

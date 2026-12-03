@@ -194,6 +194,9 @@ final class TrackGraphBridge {
                 .map(io.github.luanfrombrazil.secondbrain.property.TextProperty.class::cast)
                 .forEach(text -> items.add(new Look.Item(card.id(), -1, text.value(),
                         isPlainText(text) ? null : text.name(), false, "document")));
+        card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class).ifPresent(videos ->
+                videos.videos().forEach(video -> items.add(new Look.Item(card.id(), -1,
+                        video.known() ? video.title() : video.url(), videoLine(video), false, "video"))));
         return items;
     }
 
@@ -263,11 +266,46 @@ final class TrackGraphBridge {
                 case TextProperty text -> details.add(isPlainText(text)
                         ? new CardData.Detail(text.value(), null, null, null)
                         : new CardData.Detail(text.value(), text.name(), "Propriedades", "document"));
+                case io.github.luanfrombrazil.secondbrain.property.VideosProperty videos -> videos.videos().forEach(video ->
+                        details.add(new CardData.Detail(video.known() ? video.title() : video.url(), videoLine(video),
+                                "Vídeos", "video", thumbnailUri(video), video.url())));
                 default -> {
                 }
             }
         }
         return details;
+    }
+
+    /** Where the thumbnails of the videos are kept: the cache of the open vault. */
+    private static java.nio.file.Path thumbnails;
+
+    static void setThumbnails(java.nio.file.Path folder) {
+        thumbnails = folder;
+    }
+
+    private static String thumbnailUri(io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video video) {
+        if (thumbnails == null || video.thumbnail() == null) {
+            return null;
+        }
+        java.nio.file.Path file = thumbnails.resolve(video.thumbnail());
+        return java.nio.file.Files.exists(file) ? file.toUri().toString() : null;
+    }
+
+    /** "Canal · 12/03/2021": what is known of a video besides its title. */
+    static String videoLine(io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video video) {
+        List<String> parts = new ArrayList<>();
+        if (video.channel() != null) {
+            parts.add(video.channel());
+        }
+        if (video.published() != null) {
+            try {
+                parts.add(java.time.LocalDate.parse(video.published())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+            } catch (java.time.format.DateTimeParseException e) {
+                parts.add(video.published());
+            }
+        }
+        return parts.isEmpty() ? null : String.join(" · ", parts);
     }
 
     /** The free text of the card editor, the one without a name of its own. */

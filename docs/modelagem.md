@@ -244,7 +244,13 @@ classDiagram
     class Progresso
     class Texto
     class Bibliografia
-    class Videos
+    class Videos {
+        url
+        titulo
+        canal
+        publicado
+        miniatura
+    }
     class Data {
         uid
         nome (o usuário decide: prova, entrega...)
@@ -809,7 +815,7 @@ Acervo/
     settings.yaml                      ← as configurações do app
     elements/
       <id do elemento>.yaml            ← arquivo só pelo caminho, repositório, livro
-    cache/                             ← PDFs compilados (vão para a pasta só ao exportar)
+    cache/                             ← PDFs compilados (vão para a pasta só ao exportar) e miniaturas dos vídeos (`videos/`)
     calendar/                          ← sincronização com o Google Calendar
       accounts.yaml                    ← quais calendários entram e saem (o token fica no cofre do sistema, não aqui)
       events.yaml                      ← eventos importados ainda não viraram card, recusados e o syncToken
@@ -1167,7 +1173,7 @@ Regras que valem para todas as linhas:
 | **Tarefas** | Alça reordena, a caixa marca, o texto edita no lugar, × remove, **+ Adicionar tarefa**. | Marcar ou desmarcar recalcula o progresso, que pode mudar o estado (seção 3). A ordem das tarefas é do card. |
 | **Datas** | Cada data tem nome, dia e hora opcional; **Adicionar data**. | Seção 2.3. |
 | **Bibliografia** | ★ marca principal ou complementar; a busca procura na biblioteca e online por título, autor, ISBN ou DOI; o que já está no card aparece como "Já na lista". | Um livro novo entra na Biblioteca (2.6) e depois no card. |
-| **Vídeos** | Colar o link do YouTube traz miniatura, título e duração. | |
+| **Vídeos** | Colar o link do YouTube traz a miniatura, o título, o canal e a data de publicação. Clicar no vídeo abre o navegador; × remove. | O título e o canal vêm do oEmbed do YouTube, e a data, da página do vídeo. Sem internet, o link fica no card e a busca tenta de novo a cada cinco minutos. As miniaturas ficam em `.secondbrain/cache/videos/`. O card só ganha Vídeos com o primeiro link e perde com o último. |
 | **Relacionados** | **Vincular nota, livro ou repositório.** | Vincular cria um link manual (2.2). |
 | **Campos do editor** | Todos os campos aparecem, vazios ou não: os chips de tipo e seleções ("Sem tipo", "Semestre: —"; o estado muda só no kanban, D-103), Tarefas, Datas e, no fim, um campo **Texto** livre. O card só ganha a propriedade quando o campo é preenchido: a primeira tarefa traz as tarefas e a barra de progresso, e tirar a última tira as duas; apagar o texto tira a propriedade. | Substitui o **+** de Propriedades (decidido em 19/11/2026). Um card novo nasce só com o estado (D-101). |
 | **Ctrl F na nota** | Abre a busca no texto do `.tex` (ou do `.md`), com as ocorrências destacadas. ↵ vai para a próxima, Shift ↵ volta, Esc fecha. **Substituir** (uma ou todas) na mesma barra (proposta). | No grafo e no explorador, Ctrl F busca um arquivo na trilha; Ctrl Espaço abre o runner (decidido em 30/11/2026). |

@@ -40,9 +40,15 @@ public record CardData(String id, String title, Color stateColor, double progres
      * "label  value" in a plain list.
      *
      * @param section the heading it goes under, such as "Datas", or null
-     * @param icon    "calendar", "document" or "tag", or null
+     * @param icon    "calendar", "document", "tag" or "video", or null
+     * @param image   the address of a picture drawn before the line, such as a video's thumbnail, or null
+     * @param link    what a click on the line opens, such as the video, or null
      */
-    public record Detail(String label, String value, String section, String icon) {
+    public record Detail(String label, String value, String section, String icon, String image, String link) {
+
+        public Detail(String label, String value, String section, String icon) {
+            this(label, value, section, icon, null, null);
+        }
 
         public Detail(String label, String value) {
             this(label, value, null, null);

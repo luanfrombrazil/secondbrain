@@ -13,7 +13,8 @@ public final class Properties {
             ProgressProperty.KIND, data -> new ProgressProperty(),
             TextProperty.KIND, TextProperty::fromData,
             SelectionProperty.KIND, SelectionProperty::fromData,
-            DateProperty.KIND, DateProperty::fromData);
+            DateProperty.KIND, DateProperty::fromData,
+            VideosProperty.KIND, VideosProperty::fromData);
 
     private Properties() {
     }

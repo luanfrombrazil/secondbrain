@@ -161,7 +161,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE }
+        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -208,7 +208,7 @@ public final class GraphRenderer {
                 section = detail.section();
                 height += SECTION_HEAD;
             }
-            height += ITEM;
+            height += detail.image() != null || "video".equals(detail.icon()) ? VIDEO_ITEM : ITEM;
         }
         return Math.max(Node.HEIGHT, height + FOOTER);
     }
@@ -217,6 +217,8 @@ public final class GraphRenderer {
     /** The rows of the tasks of an open card, wider than in the closed card, as in the screens. */
     private static final double OPEN_ROW = 23;
     private static final double ITEM = 32;
+    /** A video: its thumbnail, 16:9, beside the title and the channel. */
+    private static final double VIDEO_ITEM = 46;
 
     /** Where the i-th linked element sits, relative to the card: rows of three above, then below. */
     static double[] slotOffset(int index) {
@@ -800,7 +802,8 @@ public final class GraphRenderer {
         // The blocks of the screens: a line across, the heading, then each line with its icon.
         double top = row - ROW / 2 * e;
         String section = null;
-        for (CardData.Detail detail : card.details()) {
+        for (int index = 0; index < card.details().size(); index++) {
+            CardData.Detail detail = card.details().get(index);
             if (detail.section() == null) {
                 continue;
             }
@@ -811,6 +814,36 @@ public final class GraphRenderer {
                 g.strokeLine(x, top + 4 * e, x + w, top + 4 * e);
                 text(g, section, x + margin, top + 20 * e, w - 2 * margin, 11 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
                 top += SECTION_HEAD * e;
+            }
+            if (detail.image() != null || "video".equals(detail.icon())) {
+                // A video: the thumbnail, then the title and, below, the channel and the date.
+                double thumbW = 64 * e;
+                double thumbH = 36 * e;
+                double thumbY = top + 2 * e;
+                if (detail.link() != null) {
+                    controls.add(new Control(card.id(), Control.Kind.LINK, index, x + margin - 4 * e, top,
+                            w - 2 * margin + 8 * e, (VIDEO_ITEM - 4) * e));
+                }
+                javafx.scene.image.Image picture = detail.image() == null ? null : picture(t, detail.image());
+                g.setFill(Color.web("#0e0f11"));
+                g.fillRoundRect(x + margin, thumbY, thumbW, thumbH, 6 * e, 6 * e);
+                if (picture != null && picture.getProgress() >= 1 && !picture.isError()) {
+                    g.drawImage(picture, x + margin, thumbY, thumbW, thumbH);
+                } else {
+                    double cx = x + margin + thumbW / 2;
+                    double cy = thumbY + thumbH / 2;
+                    g.setFill(COLOR_TEXT_DIM);
+                    g.fillPolygon(new double[]{cx - 4 * e, cx - 4 * e, cx + 6 * e},
+                            new double[]{cy - 6 * e, cy + 6 * e, cy}, 3);
+                }
+                double textX = x + margin + thumbW + 10 * e;
+                double room = x + w - margin - textX;
+                text(g, detail.label(), textX, top + 12 * e, room, 12 * e, false, COLOR_TEXT, VPos.CENTER);
+                if (detail.value() != null) {
+                    text(g, detail.value(), textX, top + 29 * e, room, 10 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+                }
+                top += VIDEO_ITEM * e;
+                continue;
             }
             detailIcon(g, detail.icon(), x + margin, top + 3 * e, 14 * e);
             text(g, detail.label(), x + margin + 22 * e, top + 9 * e, w - 2 * margin - 22 * e, 12.5 * e, false,
@@ -834,6 +867,22 @@ public final class GraphRenderer {
             text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - countWidth + 8 * e, footY,
                     countWidth, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
         }
+    }
+
+    /** The pictures of the details, such as thumbnails, loaded once and away from the drawing. */
+    private final java.util.Map<String, javafx.scene.image.Image> pictures = new java.util.HashMap<>();
+
+    private javafx.scene.image.Image picture(GraphView t, String uri) {
+        return pictures.computeIfAbsent(uri, address -> {
+            javafx.scene.image.Image image = new javafx.scene.image.Image(address, 128, 72, false, true, true);
+            // Drawn again once it has arrived.
+            image.progressProperty().addListener((o, a, b) -> {
+                if (b.doubleValue() >= 1) {
+                    t.markDirty();
+                }
+            });
+            return image;
+        });
     }
 
     private static final java.util.Map<String, String> DETAIL_ICONS = java.util.Map.of(

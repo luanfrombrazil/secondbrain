@@ -70,6 +70,10 @@ public interface GraphEditor {
     default void openInnerGraph(String cardId) {
     }
 
+    /** A click on a line of the open card that leads somewhere, such as a video: it opens in the browser. */
+    default void openLink(String url) {
+    }
+
     /** A card dragged sideways and dropped in a column it is allowed to take (D-83). */
     default void columnChosen(String cardId, int column) {
     }

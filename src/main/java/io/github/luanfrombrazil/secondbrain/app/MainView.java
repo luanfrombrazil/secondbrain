@@ -198,6 +198,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.onMaximizedChanged(this, edgeToEdge ->
                 pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("maximized"), edgeToEdge));
         this.vault = vault;
+        startVideos();
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
         showInnerCards = Boolean.TRUE.equals(saved.get(SHOW_INNER_CARDS));
@@ -3140,6 +3141,21 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public void openLink(String url) {
+                    MainView.this.openLink(url);
+                }
+
+                @Override
+                public java.nio.file.Path videoThumbnail(String file) {
+                    return videoFetcher.thumbnails().resolve(file);
+                }
+
+                @Override
+                public void fetchVideos(Card card) {
+                    MainView.this.fetchVideos(card);
+                }
+
+                @Override
                 public void delete(Card card) {
                     if (!confirmInnerGraphs(List.of(card))) {
                         return;
@@ -3252,6 +3268,83 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             return;
         }
         openOutside(file);
+    }
+
+    // Vídeos: what a pasted link lacks is fetched away from the window and kept in the card.
+    private static io.github.luanfrombrazil.secondbrain.video.VideoSource videoSource =
+            new io.github.luanfrombrazil.secondbrain.video.YouTubeSource();
+    private io.github.luanfrombrazil.secondbrain.video.VideoFetcher videoFetcher;
+    private final javafx.animation.Timeline videoRetry = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.minutes(5), e -> fetchAllVideos()));
+
+    /** For tests: where the data of the videos comes from, instead of the network. */
+    static void useVideoSource(io.github.luanfrombrazil.secondbrain.video.VideoSource source) {
+        videoSource = source;
+    }
+
+    private void startVideos() {
+        java.nio.file.Path thumbnails = vault.cacheFolder("videos");
+        videoFetcher = new io.github.luanfrombrazil.secondbrain.video.VideoFetcher(videoSource, thumbnails);
+        TrackGraphBridge.setThumbnails(thumbnails);
+        videoRetry.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        videoRetry.play();
+        fetchAllVideos();
+    }
+
+    /** Every video still without its data, in every track: offline links are tried again here. */
+    private void fetchAllVideos() {
+        for (Track track : vault.tracks()) {
+            fetchVideosIn(track.cards());
+        }
+    }
+
+    private void fetchVideosIn(List<Card> cards) {
+        for (Card card : cards) {
+            fetchVideos(card);
+            fetchVideosIn(card.innerCards());
+        }
+    }
+
+    /** Fetches what the card's videos lack; each one found is written in the card and shown. */
+    void fetchVideos(Card card) {
+        var videos = card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class).orElse(null);
+        if (videos == null || videoFetcher == null) {
+            return;
+        }
+        for (var video : List.copyOf(videos.videos())) {
+            boolean pictureMissing = video.thumbnail() == null
+                    || !java.nio.file.Files.exists(videoFetcher.thumbnails().resolve(video.thumbnail()));
+            if (video.known() && !pictureMissing) {
+                continue;
+            }
+            videoFetcher.complete(video).thenAccept(found -> found.ifPresent(learned ->
+                    javafx.application.Platform.runLater(() -> learnVideo(card, learned))));
+        }
+    }
+
+    private void learnVideo(Card card, io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video learned) {
+        java.util.Optional<Located> found = locate(card.id());
+        if (found.isEmpty()) {
+            return;
+        }
+        attempt(() -> {
+            LevelEditor owner = editor != null && editor.track() == found.get().track() ? editor
+                    : new LevelEditor(vault, found.get().track());
+            if (owner.learnVideo(found.get().card(), learned) && editor != null) {
+                afterEdit();
+            }
+        });
+    }
+
+    @Override
+    public void openLink(String url) {
+        Thread.ofVirtual().start(() -> {
+            try {
+                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+            } catch (IOException | RuntimeException e) {
+                javafx.application.Platform.runLater(() -> status.setText("Não foi possível abrir: " + e.getMessage()));
+            }
+        });
     }
 
     private void openOutside(java.nio.file.Path file) {

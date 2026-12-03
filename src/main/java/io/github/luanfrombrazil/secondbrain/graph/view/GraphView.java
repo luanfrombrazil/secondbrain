@@ -1046,6 +1046,13 @@ public final class GraphView extends Region {
                     revealed.add(id);
                 }
             }
+            case LINK -> {
+                CardData card = cards.get(id);
+                if (editor != null && card != null && control.index() < card.details().size()
+                        && card.details().get(control.index()).link() != null) {
+                    editor.openLink(card.details().get(control.index()).link());
+                }
+            }
         }
     }
 

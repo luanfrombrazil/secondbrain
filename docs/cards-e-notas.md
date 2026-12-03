@@ -62,7 +62,7 @@ Inspirada nas caixas de um diagrama de classes, com compartimentos separados por
 **Ao expandir,** todas as propriedades do card aparecem entre as tarefas e o rodapé. Por exemplo:
 
 - **Bibliografia:** os livros escolhidos para a disciplina ou o módulo.
-- **Vídeos:** links do YouTube, com miniatura 16:9, título e duração.
+- **Vídeos:** links do YouTube, cada um com a miniatura 16:9, o título, o canal e a data de publicação. Um clique abre o vídeo no navegador.
 - **Relacionados:** o que está ligado ao card mas não faz parte dele, como livros avulsos e repositórios git.
 
 **Card de forma Módulo expandido:** as mesmas propriedades ficam numa coluna à esquerda (tarefas, bibliografia, vídeos, relacionados), e à direita aparece o grafo interno, com as mesmas formas dos cards de fora. O card cresce no lugar, os vizinhos abrem espaço e as setas continuam presas na borda dele. No cabeçalho fica recolher (˄); o grafo interno abre com duplo clique na prévia ou pelo menu do card.
@@ -107,7 +107,8 @@ A solução para editar as informações da nota que não são texto.
   - **datas**, cada uma com nome, dia e hora opcional, e "+ Adicionar data";
   - **tarefas**, com alça para reordenar, caixa para marcar, edição no lugar, remover e "+ Adicionar tarefa";
   - **bibliografia**, com a ★ para principal ou complementar, busca por título, autor, ISBN ou DOI, e resultados que mostram o que já está na lista;
-  - **vídeos** (colar o link do YouTube) e **relacionados** (vincular nota, livro ou repositório);
+  - **vídeos:** colar o link do YouTube no campo; o app busca o título, o canal, a data e a miniatura. Sem internet, o link fica guardado e a busca tenta de novo depois;
+  - **relacionados** (vincular nota, livro ou repositório);
   - rodapé com **Excluir card** (ou Descartar, no card novo) e **Pronto**.
 - **No card novo:** ele fica selecionado no grafo e o título vem selecionado, pronto para digitar o nome; não há seções até o usuário adicionar propriedades pelo **+**.
 - **Com o PDF:** o PDF da nota aparece à direita, com abas para editar o LaTeX ou recolher, o zoom (− e +) e o botão **Salvar PDF**.

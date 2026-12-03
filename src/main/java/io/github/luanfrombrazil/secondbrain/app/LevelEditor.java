@@ -588,6 +588,55 @@ public final class LevelEditor {
         }, false);
     }
 
+    /** A pasted link: the card gains Vídeos with its first one; the data comes later. */
+    public void addVideo(Card card, String url) throws IOException {
+        editCard(card, c -> {
+            var videos = c.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class).orElseGet(() -> {
+                var created = new io.github.luanfrombrazil.secondbrain.property.VideosProperty();
+                c.properties().add(created);
+                return created;
+            });
+            videos.videos().add(new io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video(url.strip()));
+        }, false);
+    }
+
+    /** Takes a video away; with the last one the card loses Vídeos. */
+    public void removeVideo(Card card, int index) throws IOException {
+        editCard(card, c -> c.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class)
+                .ifPresent(videos -> {
+                    videos.videos().remove(index);
+                    if (videos.videos().isEmpty()) {
+                        c.properties().remove(videos);
+                    }
+                }), false);
+    }
+
+    /**
+     * The data fetched for a link: title, channel, date and thumbnail. Not an edit of the user's,
+     * so it is not undone; a link removed in the meantime stays removed.
+     *
+     * @return whether the card changed
+     */
+    public boolean learnVideo(Card card, io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video learned)
+            throws IOException {
+        var videos = card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class).orElse(null);
+        if (videos == null) {
+            return false;
+        }
+        boolean changed = false;
+        for (int i = 0; i < videos.videos().size(); i++) {
+            var video = videos.videos().get(i);
+            if (video.url().equals(learned.url()) && !video.equals(learned)) {
+                videos.videos().set(i, learned);
+                changed = true;
+            }
+        }
+        if (changed) {
+            vault.saveCards(track, List.of(card));
+        }
+        return changed;
+    }
+
     public void addText(Card card, String name, String value) throws IOException {
         editCard(card, c -> c.properties().add(new TextProperty(name, value)), false);
     }
