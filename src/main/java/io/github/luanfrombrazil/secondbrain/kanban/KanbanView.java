@@ -238,7 +238,32 @@ public final class KanbanView extends ScrollPane {
         return row;
     }
 
+    /**
+     * The title of a card on the board edited in place, all selected: Enter keeps the new name,
+     * Esc the old one.
+     */
+    public void startRename(String cardId, java.util.function.Consumer<String> renamed) {
+        Node node = cardNodes.get(cardId);
+        if (!(node instanceof VBox box) || box.getChildren().size() < 2 || !(box.getChildren().get(1) instanceof VBox body)
+                || body.getChildren().isEmpty() || !(body.getChildren().getFirst() instanceof Label title)) {
+            return;
+        }
+        javafx.scene.control.TextField field = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(title.getText(),
+                renamed, () -> {
+                    int at = body.getChildren().indexOf(renaming);
+                    if (at >= 0) {
+                        body.getChildren().set(at, title);
+                    }
+                    renaming = null;
+                });
+        renaming = field;
+        body.getChildren().set(0, field);
+    }
+
+    private javafx.scene.control.TextField renaming;
+
     private void select(String id) {
+
         if (!Objects.equals(id, selected)) {
             if (selected != null && cardNodes.containsKey(selected)) {
                 cardNodes.get(selected).getStyleClass().remove("selected");

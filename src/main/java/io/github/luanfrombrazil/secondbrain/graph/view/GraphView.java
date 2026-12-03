@@ -534,7 +534,8 @@ public final class GraphView extends Region {
     }
 
     private void advance(double seconds) {
-        if (camera.update(seconds)) {
+        boolean cameraMoved = camera.update(seconds);
+        if (cameraMoved) {
             dirty = true;
         }
         Visual tracked = followed == null ? null : visuals.get(followed);
@@ -550,6 +551,36 @@ public final class GraphView extends Region {
             dirty = true;
         }
         updateFocus(seconds);
+        renameIfStill(cameraMoved, seconds);
+    }
+
+    /** The card whose title opens for editing as soon as it and the camera stop moving. */
+    private String renameWhenStill;
+    private double renameWaited;
+
+    /**
+     * A new card: once it stands where it will stay, and the camera too, its title is edited in
+     * place, all selected, as a new file in Windows.
+     */
+    public void renameWhenStill(String id) {
+        renameWhenStill = id;
+        renameWaited = 0;
+    }
+
+    private void renameIfStill(boolean cameraMoved, double seconds) {
+        if (renameWhenStill == null) {
+            return;
+        }
+        renameWaited += seconds;
+        Visual v = visuals.get(renameWhenStill);
+        boolean still = v != null && simulation == null && v.x == v.targetX && v.y == v.targetY && !cameraMoved;
+        if (still || renameWaited > 2) {
+            String id = renameWhenStill;
+            renameWhenStill = null;
+            if (v != null) {
+                startRename(id);
+            }
+        }
     }
 
     private void moveCards(double seconds) {

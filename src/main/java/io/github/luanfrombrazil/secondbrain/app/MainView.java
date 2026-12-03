@@ -1722,7 +1722,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 setValue(card, by, columnId);
             }
             afterEdit();
-            showNewCard(card);
+            showNewCard(card, NewCardPlace.KANBAN);
         });
     }
 
@@ -2362,13 +2362,42 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /** A card just created: selected in the graph, with its title ready to be typed. */
-    private void showNewCard(Card card) {
+    /** Where a new card was asked for: its title is edited right there. */
+    enum NewCardPlace { GRAPH, EXPLORER, KANBAN }
+
+    /**
+     * A new card is born with its title being edited where it was made, as a new file in Windows:
+     * "Novo card" all selected, Enter keeps what was typed, Esc keeps "Novo card".
+     */
+    private void showNewCard(Card card, NewCardPlace place) {
         graphView.focusCard(card.id());
-        openCard(card.id());
-        if (cardEditor != null) {
-            cardEditor.focusTitle();
+        javafx.application.Platform.runLater(() -> graphView.focusCard(card.id()));
+        switch (place) {
+            case EXPLORER -> {
+                renamingInExplorer = card.id();
+                explorerRename = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(card.title(),
+                        typed -> attempt(() -> {
+                            editor.setTitle(card, typed);
+                            afterEdit();
+                        }),
+                        () -> {
+                            renamingInExplorer = null;
+                            explorerRename = null;
+                            rebuildExplorer();
+                        });
+                rebuildExplorer();
+            }
+            case KANBAN -> kanbanView.startRename(card.id(), typed -> attempt(() -> {
+                editor.setTitle(card, typed);
+                afterEdit();
+            }));
+            default -> graphView.renameWhenStill(card.id());
         }
     }
+
+    /** The card whose name is being typed in its row of the explorer, and the field; null when none. */
+    private String renamingInExplorer;
+    private TextField explorerRename;
 
     /**
      * A card picked in the explorer is shown where it lives: if the center holds a document or
@@ -2420,7 +2449,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
             Card card = editor.createCard("Novo card", null, typeId);
             afterEdit();
-            showNewCard(card);
+            showNewCard(card, NewCardPlace.EXPLORER);
         });
     }
 
@@ -2445,6 +2474,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         name.setMinWidth(0);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
+        if (entry.card() != null && entry.card().id().equals(renamingInExplorer) && explorerRename != null) {
+            // The new card's name, typed in its own row.
+            HBox.setHgrow(explorerRename, Priority.ALWAYS);
+            HBox row = new HBox(8, io.github.luanfrombrazil.secondbrain.ui.Icons.icon("square", 14,
+                    TrackGraphBridge.color(entry.track(), entry.card())), explorerRename);
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            TextField field = explorerRename;
+            javafx.application.Platform.runLater(() -> {
+                if (!field.isFocused()) {
+                    field.requestFocus();
+                }
+            });
+            return row;
+        }
         HBox row = new HBox(8);
         row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         if (entry.card() == null) {
@@ -2725,33 +2768,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             status.setText("Crie uma trilha antes de criar cards.");
             return;
         }
-        TextField title = new TextField();
-        title.setPromptText("Título do card");
-        title.setPrefWidth(220);
-        title.relocate(screenX, screenY);
-        overlay.getChildren().setAll(title);
-        title.setOnAction(e -> {
-            String text = title.getText().strip();
-            overlay.getChildren().clear();
-            if (!text.isEmpty()) {
-                attempt(() -> {
-                    Card created = editor.createCard(text, new double[]{worldX, worldY}, typeId);
-                    javafx.application.Platform.runLater(() -> graphView.focusCard(created.id()));
-                    afterEdit();
-                });
-            }
+        // The card is made at once, where the right click was, and its title opens there for typing.
+        attempt(() -> {
+            Card created = editor.createCard("Novo card", new double[]{worldX, worldY}, typeId);
+            afterEdit();
+            showNewCard(created, NewCardPlace.GRAPH);
         });
-        title.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
-                overlay.getChildren().clear();
-            }
-        });
-        title.focusedProperty().addListener((o, was, focused) -> {
-            if (!focused) {
-                overlay.getChildren().clear();
-            }
-        });
-        title.requestFocus();
     }
 
     @Override
