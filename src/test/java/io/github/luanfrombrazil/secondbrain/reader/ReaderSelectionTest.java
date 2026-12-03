@@ -50,6 +50,8 @@ class ReaderSelectionTest {
         } catch (IllegalStateException alreadyStarted) {
             // started by another test
         }
+        // The window of one test closing must not end the toolkit for the next.
+        Platform.setImplicitExit(false);
         Platform.runLater(() -> {
             try {
                 ReaderView reader = ReaderView.open(book, "Livro", ReaderSettings.DEFAULT, 0, 0, host());
@@ -67,7 +69,8 @@ class ReaderSelectionTest {
                         ReaderSettings.Mode.SCROLL)) {
                     steps.then(() -> reader.use(ReaderSettings.DEFAULT.with(mode)));
                     steps.pause(20);
-                    selectAndRightClick(steps, () -> firstLine(reader), mode.toString());
+                    selectAndRightClick(steps, () -> firstLine(reader, false), mode.toString());
+                    selectAndRightClick(steps, () -> firstLine(reader, true), mode + ", in a table");
                 }
                 steps.then(() -> {
                     try {
@@ -90,6 +93,96 @@ class ReaderSelectionTest {
             }
         });
         done.get(90, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void theButtonOfAnOpenDrawerClosesIt() throws Exception {
+        Path book = epub(folder.resolve("gavetas.epub"));
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        try {
+            Platform.startup(() -> {
+            });
+        } catch (IllegalStateException alreadyStarted) {
+            // started by another test
+        }
+        // The window of one test closing must not end the toolkit for the next.
+        Platform.setImplicitExit(false);
+        Platform.runLater(() -> {
+            try {
+                ReaderView reader = ReaderView.open(book, "Livro", ReaderSettings.DEFAULT, 0, 0, host());
+                Scene scene = new Scene(reader, 1300, 800);
+                scene.getStylesheets().add(getClass().getResource(
+                        "/io/github/luanfrombrazil/secondbrain/app/secondbrain.css").toExternalForm());
+                io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
+                Stage stage = new Stage();
+                stage.setScene(scene);
+                stage.setX(40);
+                stage.setY(40);
+                stage.show();
+                stage.toFront();
+                reader.setControlsShown(true);
+                Robot robot = new Robot();
+                Steps steps = new Steps(done);
+                steps.pause(40);
+                List<String> buttons = List.of("Sumário", "Buscar no livro", "Aa");
+                for (String name : buttons) {
+                    click(steps, robot, reader, name);
+                    steps.then(() -> expectOpen(reader, buttons, name));
+                    click(steps, robot, reader, name);
+                    steps.then(() -> expectOpen(reader, buttons, null));
+                }
+                // Each button changes from the drawer of the one before to its own; Esc closes the last.
+                for (String name : List.of("Sumário", "Aa", "Buscar no livro")) {
+                    click(steps, robot, reader, name);
+                    steps.then(() -> expectOpen(reader, buttons, name));
+                }
+                steps.then(() -> robot.keyType(javafx.scene.input.KeyCode.ESCAPE));
+                steps.pause(10);
+                steps.then(() -> expectOpen(reader, buttons, null));
+                steps.then(() -> {
+                    stage.close();
+                    done.complete(null);
+                });
+                steps.start();
+            } catch (Throwable e) {
+                done.completeExceptionally(e);
+            }
+        });
+        done.get(60, TimeUnit.SECONDS);
+    }
+
+    private static Node button(ReaderView reader, String name) {
+        return reader.lookupAll("*").stream().filter(n -> name.equals(n.getAccessibleText())
+                || n instanceof javafx.scene.control.ToggleButton toggle && name.equals(toggle.getText())).findFirst().orElseThrow();
+    }
+
+    private static void click(Steps steps, Robot robot, ReaderView reader, String name) {
+        steps.then(() -> {
+            Node button = button(reader, name);
+            Bounds box = button.localToScreen(button.getLayoutBounds());
+            robot.mouseMove(box.getCenterX(), box.getCenterY());
+        });
+        steps.pause(5);
+        steps.then(() -> robot.mousePress(MouseButton.PRIMARY));
+        steps.pause(5);
+        steps.then(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        steps.pause(12);
+    }
+
+    /** Only the drawer of that button is open, and only that button is marked. */
+    private static void expectOpen(ReaderView reader, List<String> buttons, String open) {
+        for (String name : buttons) {
+            boolean marked = button(reader, name).getPseudoClassStates().stream()
+                    .anyMatch(s -> s.getPseudoClassName().equals("on") || s.getPseudoClassName().equals("selected"));
+            if (marked != name.equals(open)) {
+                throw new AssertionError("open: " + open + ", but " + name + (marked ? " is" : " is not") + " marked");
+            }
+        }
+        boolean drawer = reader.lookup(".reader-drawer").isVisible();
+        boolean aa = reader.lookup(".reader-aa").isVisible();
+        if (aa != "Aa".equals(open) || drawer != (open != null && !aa)) {
+            throw new AssertionError("open: " + open + ", drawer " + drawer + ", Aa " + aa);
+        }
     }
 
     /** Presses at the start of the line, drags along it, lets go, then right-clicks on the selection. */
@@ -149,11 +242,11 @@ class ReaderSelectionTest {
         return null;
     }
 
-    /** The screen box of the first paragraph shown whole. */
-    private static Bounds firstLine(ReaderView reader) {
+    /** The screen box of the first paragraph shown whole, or of the first cell of a table. */
+    private static Bounds firstLine(ReaderView reader, boolean inTable) {
         for (Node node : reader.lookupAll("TextFlow")) {
             if (node instanceof TextFlow flow && flow.getProperties().containsKey(SelectionLayer.BLOCK)
-                    && visible(flow)) {
+                    && visible(flow) && inTable == inTable(flow)) {
                 Bounds box = flow.localToScreen(flow.getLayoutBounds());
                 Bounds view = reader.localToScreen(reader.getLayoutBounds());
                 if (box != null && box.getMinY() > view.getMinY() + 60 && box.getMaxY() < view.getMaxY() - 60) {
@@ -162,6 +255,15 @@ class ReaderSelectionTest {
             }
         }
         return null;
+    }
+
+    private static boolean inTable(Node node) {
+        for (Node at = node; at != null; at = at.getParent()) {
+            if (at.getStyleClass().contains("reader-table-row")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Bounds pdfLine(ReaderView reader) {
@@ -261,7 +363,8 @@ class ReaderSelectionTest {
                       <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
                       <spine><itemref idref="c1"/></spine>
                     </package>""");
-            StringBuilder body = new StringBuilder("<h1>Introdução</h1>");
+            StringBuilder body = new StringBuilder("<h1>Introdução</h1><table><tr><th>Função</th><th>Derivada</th></tr>"
+                    + "<tr><td>seno de x</td><td>cosseno de x</td></tr></table>");
             for (int i = 1; i <= 30; i++) {
                 body.append("<p>Parágrafo ").append(i).append(". Suponha que você precise derivar a função composta; ")
                         .append("a regra da cadeia resolve: deriva-se a função de fora, avaliada na de dentro, ")

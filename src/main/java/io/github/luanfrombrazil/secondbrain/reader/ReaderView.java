@@ -90,6 +90,8 @@ public final class ReaderView extends StackPane {
     private final StackPane drawer = new StackPane();
     private final VBox aaPanel = new VBox(14);
     private final ToggleButton aaButton = new ToggleButton("Aa");
+    private final Button contentsButton = iconButton("list", "Sumário");
+    private final Button findButton = iconButton("search", "Buscar no livro");
     private final Button previousButton = new Button();
     private final Button nextButton = new Button();
     private boolean theater = true;
@@ -174,7 +176,7 @@ public final class ReaderView extends StackPane {
             e.consume();
         });
         setOnKeyPressed(e -> {
-            if (e.getTarget() instanceof TextField) {
+            if (e.getTarget() instanceof TextField && e.getCode() != javafx.scene.input.KeyCode.ESCAPE) {
                 return;
             }
             switch (e.getCode()) {
@@ -408,15 +410,15 @@ public final class ReaderView extends StackPane {
 
     public void showContents() {
         setControlsShown(true);
-        openDrawer(contentsDrawer());
+        openDrawer(contentsButton, contentsDrawer());
     }
 
     public void showAa() {
         setControlsShown(true);
+        closePanels();
         aaButton.setSelected(true);
         fillAa();
         aaPanel.setVisible(true);
-        drawer.setVisible(false);
     }
 
     private Node topBar() {
@@ -429,19 +431,15 @@ public final class ReaderView extends StackPane {
         names.setAlignment(Pos.CENTER_LEFT);
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
-        Button contents = iconButton("list", "Sumário");
-        contents.setOnAction(e -> openDrawer(contentsDrawer()));
-        Button find = iconButton("search", "Buscar no livro");
-        find.setOnAction(e -> openDrawer(findDrawer()));
+        contentsButton.setOnAction(e -> toggleDrawer(contentsButton, this::contentsDrawer));
+        findButton.setOnAction(e -> toggleDrawer(findButton, this::findDrawer));
         aaButton.getStyleClass().add("reader-aa-button");
         aaButton.setTooltip(new Tooltip("Aparência"));
         aaButton.setOnAction(e -> {
             if (aaButton.isSelected()) {
-                fillAa();
-                aaPanel.setVisible(true);
-                drawer.setVisible(false);
+                showAa();
             } else {
-                aaPanel.setVisible(false);
+                closePanels();
             }
         });
         // As on YouTube: the wide rectangle is the theater mode (the rest goes dark and the book is
@@ -455,7 +453,7 @@ public final class ReaderView extends StackPane {
         theaterButton.pseudoClassStateChanged(ON, true);
         Button fullButton = iconButton("maximize", "Tela cheia");
         fullButton.setOnAction(e -> host.fullScreen());
-        HBox bar = new HBox(6, back, names, space, contents, find, aaButton, theaterButton, fullButton);
+        HBox bar = new HBox(6, back, names, space, contentsButton, findButton, aaButton, theaterButton, fullButton);
         if (pages.canPresent()) {
             // Slides: the slide big, the next one small in the corner and its notes under it.
             Button presenter = iconButton("panel", "Modo apresentador");
@@ -557,14 +555,25 @@ public final class ReaderView extends StackPane {
         host.moved(at.chapter(), at.fraction(), pages.page(), pages.pageCount(), pages.progress());
     }
 
-    private void openDrawer(Node content) {
-        aaPanel.setVisible(false);
-        aaButton.setSelected(false);
+    /** The button of the drawer that is open closes it; any other one changes to its own. */
+    private void toggleDrawer(Button opener, java.util.function.Supplier<Node> content) {
+        if (opener.getPseudoClassStates().contains(ON)) {
+            closePanels();
+        } else {
+            openDrawer(opener, content.get());
+        }
+    }
+
+    private void openDrawer(Button opener, Node content) {
+        closePanels();
+        opener.pseudoClassStateChanged(ON, true);
         drawer.getChildren().setAll(content);
         drawer.setVisible(true);
     }
 
     private void closePanels() {
+        contentsButton.pseudoClassStateChanged(ON, false);
+        findButton.pseudoClassStateChanged(ON, false);
         drawer.setVisible(false);
         aaPanel.setVisible(false);
         aaButton.setSelected(false);
