@@ -120,8 +120,12 @@ final class PdfPages implements Pages {
         }
 
         @Override
-        public void selected(PdfTextLayer layer, SelectionLayer.Selected selection) {
+        public void selecting(PdfTextLayer layer) {
             layers.stream().filter(other -> other != layer).forEach(PdfTextLayer::clearSelection);
+        }
+
+        @Override
+        public void selected(PdfTextLayer layer, SelectionLayer.Selected selection) {
             onSelect.accept(selection);
         }
     };

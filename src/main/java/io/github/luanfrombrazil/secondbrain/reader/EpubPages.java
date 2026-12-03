@@ -103,10 +103,8 @@ final class EpubPages implements Pages {
                 StackPane.setAlignment(scrollBox, Pos.TOP_CENTER);
                 StackPane.setAlignment(scrollLayer, Pos.TOP_LEFT);
                 scroll.setContent(center);
-            }
-            if (!scrollAttached) {
-                scrollLayer.attach(scroll);
-                scrollAttached = true;
+                // On the content, before the scroll pane: its skin takes the drags of its viewport.
+                scrollLayer.attach(center);
             }
             loadScroll(Math.max(0, Math.min(chapters.size() - 1, before.chapter())));
             root.getChildren().setAll(scroll);
@@ -706,7 +704,6 @@ final class EpubPages implements Pages {
     }
 
     private final SelectionLayer scrollLayer = new SelectionLayer();
-    private boolean scrollAttached;
     private List<Mark> marks = List.of();
 
     @Override

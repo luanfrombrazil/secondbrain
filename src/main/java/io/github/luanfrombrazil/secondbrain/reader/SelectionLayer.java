@@ -28,7 +28,7 @@ final class SelectionLayer extends Pane {
     record Range(int chapter, int block, int start, int end) {
     }
 
-    /** What was selected, and where the mouse let go, to put the menu there. */
+    /** What was selected, and where the right click was, to put the menu there. */
     record Selected(List<Range> ranges, String text, double screenX, double screenY) {
     }
 
@@ -69,6 +69,14 @@ final class SelectionLayer extends Pane {
     /** Listens to the mouse on the node that holds the text. */
     void attach(Node host) {
         host.addEventHandler(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.isSecondaryButtonDown()) {
+                // The menu of the selection opens only with a right click on it.
+                if (!current.isEmpty() && onSelection(e.getSceneX(), e.getSceneY())) {
+                    onSelect.accept(new Selected(current, text(current), e.getScreenX(), e.getScreenY()));
+                    e.consume();
+                }
+                return;
+            }
             if (!e.isPrimaryButtonDown()) {
                 return;
             }
@@ -87,12 +95,16 @@ final class SelectionLayer extends Pane {
             }
             e.consume();
         });
-        host.addEventHandler(MouseEvent.MOUSE_RELEASED, e -> {
-            if (anchorFlow != null && !current.isEmpty()) {
-                onSelect.accept(new Selected(current, text(current), e.getScreenX(), e.getScreenY()));
+        host.addEventHandler(MouseEvent.MOUSE_RELEASED, e -> anchorFlow = null);
+    }
+
+    private boolean onSelection(double sceneX, double sceneY) {
+        for (Node box : selection.getChildren()) {
+            if (box.localToScene(box.getBoundsInLocal()).contains(sceneX, sceneY)) {
+                return true;
             }
-            anchorFlow = null;
-        });
+        }
+        return false;
     }
 
     void clearSelection() {

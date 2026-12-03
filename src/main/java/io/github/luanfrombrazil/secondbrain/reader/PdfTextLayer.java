@@ -26,7 +26,10 @@ final class PdfTextLayer extends Pane {
         /** The marks to draw, on every page. */
         List<Pages.Mark> marks();
 
-        /** A selection was made here: the others are cleared and the reader shows its menu. */
+        /** A selection starts here: the other pages let go of theirs. */
+        void selecting(PdfTextLayer layer);
+
+        /** A right click on the selection of this page: the reader shows its menu. */
         void selected(PdfTextLayer layer, SelectionLayer.Selected selection);
     }
 
@@ -51,10 +54,24 @@ final class PdfTextLayer extends Pane {
         getStyleClass().add("pdf-text-layer");
         setCursor(javafx.scene.Cursor.TEXT);
         addEventHandler(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.isSecondaryButtonDown()) {
+                // The menu of the selection opens only with a right click on it.
+                if (end > start && text != null && onSelection(e.getX(), e.getY())) {
+                    String chosen = text.text().substring(start, end).strip();
+                    if (!chosen.isEmpty()) {
+                        source.selected(this, new SelectionLayer.Selected(
+                                List.of(new SelectionLayer.Range(page, 0, start, end)), chosen,
+                                e.getScreenX(), e.getScreenY()));
+                    }
+                    e.consume();
+                }
+                return;
+            }
             if (!e.isPrimaryButtonDown()) {
                 return;
             }
             clearSelection();
+            source.selecting(this);
             anchor = text == null ? -1 : text.indexAt(e.getX() / width(), e.getY() / height());
         });
         addEventHandler(MouseEvent.MOUSE_DRAGGED, e -> {
@@ -67,17 +84,7 @@ final class PdfTextLayer extends Pane {
             drawSelection();
             e.consume();
         });
-        addEventHandler(MouseEvent.MOUSE_RELEASED, e -> {
-            if (anchor >= 0 && text != null && end > start) {
-                String chosen = text.text().substring(start, end).strip();
-                if (!chosen.isEmpty()) {
-                    source.selected(this, new SelectionLayer.Selected(
-                            List.of(new SelectionLayer.Range(page, 0, start, end)), chosen,
-                            e.getScreenX(), e.getScreenY()));
-                }
-            }
-            anchor = -1;
-        });
+        addEventHandler(MouseEvent.MOUSE_RELEASED, e -> anchor = -1);
         source.text(page, read -> {
             text = read;
             drawMarks();
@@ -121,6 +128,15 @@ final class PdfTextLayer extends Pane {
             box.setFill(SELECTION);
             selection.getChildren().add(box);
         }
+    }
+
+    private boolean onSelection(double x, double y) {
+        for (javafx.scene.Node box : selection.getChildren()) {
+            if (box.getBoundsInParent().contains(x, y)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private double width() {

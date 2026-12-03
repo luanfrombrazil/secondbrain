@@ -149,7 +149,7 @@ public final class ReaderView extends StackPane {
         pages.onSelect(this::selected);
         // A click in the middle of the page shows or hides the controls, as on a Kindle.
         pages.node().addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
-            if (e.isStillSincePress()) {
+            if (e.isStillSincePress() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
                 if (drawer.isVisible() || aaPanel.isVisible()) {
                     closePanels();
                 } else {
@@ -247,7 +247,15 @@ public final class ReaderView extends StackPane {
 
     @Override
     protected void layoutChildren() {
-        super.layoutChildren();
+        // As the stack does, but the pages are placed once, between the bands: sized to the whole
+        // reader first, they would change size twice every pass and be built again and again.
+        for (Node child : getManagedChildren()) {
+            if (child != pages.node()) {
+                Pos at = StackPane.getAlignment(child) == null ? getAlignment() : StackPane.getAlignment(child);
+                layoutInArea(child, 0, 0, getWidth(), getHeight(), 0, StackPane.getMargin(child),
+                        at.getHpos(), at.getVpos());
+            }
+        }
         // The bars have their own bands, always: shown or hidden, they never cover the first or the
         // last line, and the text does not move when the controls come up.
         double band = Math.ceil(topBar.prefHeight(getWidth()));
