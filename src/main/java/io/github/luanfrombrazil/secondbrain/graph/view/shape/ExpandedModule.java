@@ -96,6 +96,8 @@ public final class ExpandedModule {
         double titleSize = 15 * e;
         double titleW = Math.min(260 * e, pen.textWidth(card.title(), titleSize, true, 260 * e));
         pen.text(card.title(), titleX, headerY, 260 * e, titleSize, true, Pen.TEXT);
+        // Where the title is: a second slow click there renames the Módulo.
+        f.control(Control.Kind.TITLE, -1, titleX - 4 * e, headerY - 12 * e, Math.max(titleW, 140 * e) + 8 * e, 24 * e);
         double after = titleX + titleW + 12 * e;
         if (look.date() != null) {
             double chipH = 17 * e;

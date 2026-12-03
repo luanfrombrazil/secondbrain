@@ -868,6 +868,11 @@ public final class GraphView extends Region {
             if (control != null && control.kind() == GraphRenderer.Control.Kind.MINIGRAPH) {
                 control = null;
             }
+            // The title is not a button: the click goes to the card, and a second slow one renames it.
+            String onTitle = control != null && control.kind() == GraphRenderer.Control.Kind.TITLE ? control.cardId() : null;
+            if (onTitle != null) {
+                control = null;
+            }
             if (control != null) {
                 use(control);
                 dirty = true;
@@ -913,7 +918,8 @@ public final class GraphView extends Region {
                 // it waits a little, and a double click in that time opens the card instead.
                 boolean wasSelected = clicked != null && clicked.equals(selected) && multiSelected.isEmpty();
                 renameWait.stop();
-                if (wasSelected && editor != null && level != ZoomLevel.FARTHEST && !expanded.contains(clicked)) {
+                if (wasSelected && editor != null && level != ZoomLevel.FARTHEST
+                        && (!expanded.contains(clicked) || clicked.equals(onTitle))) {
                     String id = clicked;
                     renameWait.setOnFinished(f -> startRename(id));
                     renameWait.playFromStart();
@@ -937,6 +943,11 @@ public final class GraphView extends Region {
         }
     }
 
+    /** For tests: whether a second slow click is waiting to rename a card. */
+    public boolean renameWaiting() {
+        return renameWait.getStatus() == javafx.animation.Animation.Status.RUNNING;
+    }
+
     /** How long a second click waits before it counts as "rename" rather than the start of a double click. */
     private final javafx.animation.PauseTransition renameWait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(520));
 
@@ -945,6 +956,13 @@ public final class GraphView extends Region {
         Visual v = visuals.get(id);
         if (v == null || editor == null) {
             return;
+        }
+        // Where the renderer drew the title, open card or Módulo: the field takes its place and width.
+        for (GraphRenderer.Control title : renderer.controls()) {
+            if (title.kind() == GraphRenderer.Control.Kind.TITLE && id.equals(title.cardId())) {
+                editor.renameCard(id, title.x() + 4, title.y() + title.height() / 2, title.width() - 4);
+                return;
+            }
         }
         double e = camera.scale();
         double left = camera.screenX(v.x - Node.WIDTH / 2) + 14 * e;

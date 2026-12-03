@@ -161,7 +161,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand and maximize buttons, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL, MINIGRAPH }
+        public enum Kind { EXPAND, MAXIMIZE, TASK, REVEAL, MINIGRAPH, TITLE }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -940,6 +940,11 @@ public final class GraphRenderer {
     private void drawFullCard(GraphView t, GraphicsContext g, CardData card, double x, double y, double w,
                               double margin, double e, boolean interactive, boolean expanded) {
         double buttonsWidth = drawHeaderButtons(t, g, card, x + w - margin, y + 28 * e, e, interactive, expanded);
+        if (interactive && !card.isFile()) {
+            // Where the title is: a second slow click there renames the card, open or not.
+            controls.add(new Control(card.id(), Control.Kind.TITLE, -1, x + margin - 4 * e, y + 16 * e,
+                    w - 2 * margin - buttonsWidth + 4 * e, 24 * e));
+        }
         text(g, card.title(), x + margin, y + 28 * e, w - 2 * margin - buttonsWidth, 15 * e, true, COLOR_TEXT, VPos.CENTER);
         List<CardData.Task> tasks = card.tasks();
         int shown = expanded ? tasks.size() : Math.min(2, tasks.size());

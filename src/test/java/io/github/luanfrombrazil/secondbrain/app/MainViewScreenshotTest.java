@@ -113,6 +113,13 @@ class MainViewScreenshotTest {
                         throw new AssertionError("The arrow did not expand the card");
                     }
                     write(scene.snapshot(null), folder.resolve("expanded-card.png"));
+                    // Open, a second slow click on the title renames the card, as when it is closed.
+                    click(graph, control(graph, first.id(), Kind.TITLE, -1));
+                    click(graph, control(graph, first.id(), Kind.TITLE, -1));
+                    if (!graph.renameWaiting()) {
+                        throw new AssertionError("A second click on the title of the open card did not start renaming");
+                    }
+                    graph.drawNow();
                     click(graph, control(graph, first.id(), Kind.TASK, 2));
                     graph.drawNow();
                     if (!graph.card(first.id()).tasks().get(2).done()) {
