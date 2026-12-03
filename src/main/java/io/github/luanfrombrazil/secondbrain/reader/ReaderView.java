@@ -72,6 +72,10 @@ public final class ReaderView extends StackPane {
         default void bookmarksChanged(List<Pages.Mark> bookmarks) {
         }
 
+        /** The pages were fitted or turned. */
+        default void viewChanged(Pages.View view) {
+        }
+
         /** The corners of the top bar: the book alone on the whole screen, or back from it. */
         default void fullScreen() {
         }
@@ -97,6 +101,7 @@ public final class ReaderView extends StackPane {
     private final Button findButton = iconButton("search", "Buscar no livro");
     private final Button marksButton = iconButton("tag", "Marcações");
     private final Button bookmarkButton = iconButton("star", "Marcador");
+    private final Button fitButton = iconButton("fit-height", "Ajustar à altura");
     private final List<Pages.Mark> bookmarks = new java.util.ArrayList<>();
     private ReaderDrawer drawer;
     private FindPanel findPanel;
@@ -170,6 +175,17 @@ public final class ReaderView extends StackPane {
                 requestFocus();
             }
         });
+        if (pages.canTurn()) {
+            pages.node().addEventFilter(ScrollEvent.SCROLL, e -> {
+                if (e.isControlDown() && !pages.presenting()) {
+                    if (e.getDeltaY() != 0) {
+                        pages.zoom(e.getDeltaY() > 0 ? 1.1 : 1 / 1.1);
+                        showFit();
+                    }
+                    e.consume();
+                }
+            });
+        }
         addEventHandler(ScrollEvent.SCROLL, e -> {
             if (settings.mode() == ReaderSettings.Mode.SCROLL || isInside(e.getTarget(), drawer)
                     || isInside(e.getTarget(), findPanel) || isInside(e.getTarget(), aaPanel)) {
@@ -277,7 +293,14 @@ public final class ReaderView extends StackPane {
         // it narrows to fit between them when the reader is narrow.
         drawer.resizeRelocate(0, band, ReaderDrawer.WIDTH, Math.max(0, getHeight() - band - foot));
         double side = Math.min(Math.ceil(leftArrow.prefWidth(-1)), getWidth() / 6);
-        pages.node().resizeRelocate(side, band, Math.max(0, getWidth() - 2 * side), Math.max(0, getHeight() - band - foot));
+        // Pages fitted to the width take the room beside the drawer, and have none to move in.
+        boolean wide = pages.view().fit() == Pages.Fit.WIDTH;
+        double left = wide && drawer.isVisible() ? ReaderDrawer.WIDTH + side : side;
+        pages.node().resizeRelocate(left, band, Math.max(0, getWidth() - left - side), Math.max(0, getHeight() - band - foot));
+        if (wide) {
+            pages.node().setTranslateX(0);
+            return;
+        }
         double shift = 0;
         if (centered && getScene() != null) {
             double middle = localToScene(getWidth() / 2, 0).getX();
@@ -477,6 +500,12 @@ public final class ReaderView extends StackPane {
         Button fullButton = iconButton("maximize", "Tela cheia");
         fullButton.setOnAction(e -> host.fullScreen());
         HBox bar = new HBox(6, back, names, space, contentsButton, findButton, marksButton, bookmarkButton, aaButton, theaterButton, fullButton);
+        if (pages.canTurn()) {
+            fitButton.setOnAction(e -> changeView(new Pages.View(pages.nextFit(), pages.view().turns())));
+            Button turn = iconButton("rotate-left", "Girar");
+            turn.setOnAction(e -> changeView(pages.view().turned()));
+            bar.getChildren().addAll(bar.getChildren().indexOf(aaButton), List.of(fitButton, turn));
+        }
         if (pages.canPresent()) {
             // Slides: the slide big, the next one small in the corner and its notes under it.
             Button presenter = iconButton("panel", "Modo apresentador");
@@ -667,6 +696,27 @@ public final class ReaderView extends StackPane {
         };
     }
 
+    /** How the pages of this document were left: fitted and turned. */
+    public void setView(Pages.View view) {
+        pages.setView(view);
+        showFit();
+        requestLayout();
+    }
+
+    private void changeView(Pages.View view) {
+        setView(view);
+        host.viewChanged(view);
+    }
+
+    /** The button shows what the next click fits the pages to. */
+    private void showFit() {
+        boolean width = pages.nextFit() == Pages.Fit.WIDTH;
+        String tip = width ? "Ajustar à largura" : "Ajustar à altura";
+        fitButton.setGraphic(Icons.icon(width ? "fit-width" : "fit-height", 18));
+        fitButton.getTooltip().setText(tip);
+        fitButton.setAccessibleText(tip);
+    }
+
     /** The bookmarks kept for this document. */
     public void setBookmarks(List<Pages.Mark> value) {
         bookmarks.clear();
@@ -834,7 +884,13 @@ public final class ReaderView extends StackPane {
     }
 
     private void applyPages() {
+        Pages.View before = pages.view();
         pages.apply(settings);
+        if (!before.equals(pages.view())) {
+            host.viewChanged(pages.view());
+            requestLayout();
+        }
+        showFit();
     }
 
     private void paintPaper() {

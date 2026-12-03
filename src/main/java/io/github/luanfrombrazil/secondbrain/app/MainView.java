@@ -964,6 +964,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             readers.put(doc.book(), reader);
             reader.setMarks(savedMarks(doc.book(), "marks"));
             reader.setBookmarks(savedMarks(doc.book(), "bookmarks"));
+            reader.setView(new io.github.luanfrombrazil.secondbrain.reader.Pages.View(
+                    "height".equals(entry.get("fit")) ? io.github.luanfrombrazil.secondbrain.reader.Pages.Fit.HEIGHT
+                            : "width".equals(entry.get("fit")) ? io.github.luanfrombrazil.secondbrain.reader.Pages.Fit.WIDTH : null,
+                    entry.get("turns") instanceof Number turns ? turns.intValue() : 0));
             reader.setCenteredOnWindow(true);
         }
         leaveNote();
@@ -1056,6 +1060,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                             "start", bookmark.start(), "end", bookmark.end())));
                 }
                 entry.put("bookmarks", kept);
+                reading.put(id, entry);
+                saveReading();
+            }
+
+            @Override
+            public void viewChanged(io.github.luanfrombrazil.secondbrain.reader.Pages.View view) {
+                Map<String, Object> entry = readingEntry(id);
+                if (view.fit() == null) {
+                    entry.remove("fit");
+                } else {
+                    entry.put("fit", view.fit().name().toLowerCase(java.util.Locale.ROOT));
+                }
+                entry.put("turns", view.turns());
                 reading.put(id, entry);
                 saveReading();
             }

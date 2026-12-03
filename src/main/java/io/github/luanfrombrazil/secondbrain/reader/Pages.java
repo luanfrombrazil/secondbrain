@@ -103,6 +103,49 @@ public interface Pages {
     default void onSelect(Consumer<SelectionLayer.Selected> listener) {
     }
 
+    /** What the pages are fitted to: the whole page in the height of the reader, or its width. */
+    enum Fit {HEIGHT, WIDTH}
+
+    /**
+     * How the pages of a document are shown.
+     *
+     * @param fit   what they are fitted to, or null for the size of the margins
+     * @param turns how many quarter turns to the left, from 0 to 3
+     */
+    record View(Fit fit, int turns) {
+        public static final View PLAIN = new View(null, 0);
+
+        public View {
+            turns = Math.floorMod(turns, 4);
+        }
+
+        View turned() {
+            return new View(fit, turns + 1);
+        }
+    }
+
+    /** Pages with a shape of their own, which can be fitted, zoomed and turned. */
+    default boolean canTurn() {
+        return false;
+    }
+
+    default View view() {
+        return View.PLAIN;
+    }
+
+    /** Shows the pages that way, with the page being read still on screen. */
+    default void setView(View view) {
+    }
+
+    /** What the next fit will be: the whole page first, then the width, and back. */
+    default Fit nextFit() {
+        return Fit.HEIGHT;
+    }
+
+    /** Makes the pages that many times bigger, or smaller. */
+    default void zoom(double times) {
+    }
+
     /** Slides, which can be shown in the presenter mode. */
     default boolean canPresent() {
         return false;

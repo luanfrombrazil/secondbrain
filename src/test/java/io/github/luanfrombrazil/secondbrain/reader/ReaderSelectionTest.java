@@ -422,6 +422,206 @@ class ReaderSelectionTest {
         done.get(90, TimeUnit.SECONDS);
     }
 
+    @Test
+    void thePagesOfAPdfAreFittedAndTurned() throws Exception {
+        Path pdf = pdf(folder.resolve("girar.pdf"), 6);
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        try {
+            Platform.startup(() -> {
+            });
+        } catch (IllegalStateException alreadyStarted) {
+            // started by another test
+        }
+        Platform.setImplicitExit(false);
+        Platform.runLater(() -> {
+            try {
+                io.github.luanfrombrazil.secondbrain.ui.Fonts.load();
+                List<Pages.View> kept = new java.util.ArrayList<>();
+                ReaderView reader = ReaderView.open(pdf, "Aula", ReaderSettings.DEFAULT, 0, 0, host(kept::add));
+                reader.setMarks(List.of(new Pages.Mark(0, 0, 2, 18, "#7FC890", null, "regra da cadeia")));
+                Scene scene = new Scene(reader, 1300, 800);
+                scene.getStylesheets().add(getClass().getResource(
+                        "/io/github/luanfrombrazil/secondbrain/app/secondbrain.css").toExternalForm());
+                Stage stage = new Stage();
+                stage.setScene(scene);
+                stage.setX(40);
+                stage.setY(40);
+                stage.show();
+                stage.toFront();
+                reader.setControlsShown(true);
+                Robot robot = new Robot();
+                Steps steps = new Steps(done);
+                Pages pages = reader.pagesForTest();
+                javafx.scene.layout.Region area = (javafx.scene.layout.Region) pages.node();
+                steps.pause(60);
+                steps.then(() -> capture(scene, "pdf-1-before.png"));
+                click(steps, robot, reader, "Ajustar à altura");
+                steps.pause(30);
+                steps.then(() -> {
+                    near("height of the page", area.getHeight() - 48, pageBox(reader).getHeight());
+                    capture(scene, "pdf-2-height.png");
+                });
+                click(steps, robot, reader, "Ajustar à largura");
+                steps.pause(60);
+                steps.then(() -> {
+                    near("width of the page", area.getWidth() - 48, pageBox(reader).getWidth());
+                    button(reader, "Ajustar à altura");
+                    capture(scene, "pdf-3-width.png");
+                });
+                // The wheel goes down the page before it turns it.
+                steps.then(() -> robot.mouseMove(reader.localToScreen(650, 400)));
+                steps.pause(5);
+                steps.then(() -> robot.mouseWheel(1));
+                steps.pause(20);
+                steps.then(() -> {
+                    near("page", 1, pages.page());
+                    if (pageBox(reader).getMinY() >= area.localToScreen(0, 0).getY()) {
+                        throw new AssertionError("the wheel did not go down the page");
+                    }
+                });
+                for (int i = 0; i < 40; i++) {
+                    steps.then(() -> {
+                        if (pages.page() == 1) {
+                            robot.mouseWheel(1);
+                        }
+                    });
+                    steps.pause(5);
+                }
+                steps.pause(20);
+                steps.then(() -> {
+                    near("page after the end of the first", 2, pages.page());
+                    near("top of the second page", area.localToScreen(0, 0).getY() + 24, pageBox(reader).getMinY());
+                    pages.go(new Pages.Position(0, 0));
+                });
+                steps.pause(20);
+                // The zoom starts from the fit, and the next fit is the whole page again.
+                steps.then(() -> robot.keyPress(javafx.scene.input.KeyCode.CONTROL));
+                steps.then(() -> robot.mouseWheel(1));
+                steps.pause(10);
+                steps.then(() -> robot.keyRelease(javafx.scene.input.KeyCode.CONTROL));
+                steps.pause(20);
+                steps.then(() -> near("width after the zoom", (area.getWidth() - 48) / 1.1, pageBox(reader).getWidth()));
+                click(steps, robot, reader, "Ajustar à altura");
+                click(steps, robot, reader, "Girar");
+                steps.pause(40);
+                steps.then(() -> {
+                    Bounds box = pageBox(reader);
+                    if (box.getWidth() <= box.getHeight()) {
+                        throw new AssertionError("the page did not turn: " + box);
+                    }
+                    // To the left: the mark, at the top left of the page, is now at the bottom left.
+                    Bounds mark = markBox(reader);
+                    near("mark across", 0.13, (mark.getCenterX() - box.getMinX()) / box.getWidth(), 0.02);
+                    near("mark down", 1 - 0.2, (mark.getCenterY() - box.getMinY()) / box.getHeight(), 0.1);
+                    capture(scene, "pdf-4-turned.png");
+                });
+                selectTurned(steps, robot, reader, scene);
+                click(steps, robot, reader, "Girar");
+                click(steps, robot, reader, "Girar");
+                steps.pause(20);
+                steps.then(() -> {
+                    near("turns", 3, pages.view().turns());
+                    capture(scene, "pdf-5-turned-3.png");
+                    pages.go(new Pages.Position(0, 2));
+                });
+                steps.then(() -> reader.use(ReaderSettings.DEFAULT.with(ReaderSettings.Mode.DOUBLE)));
+                steps.pause(40);
+                steps.then(() -> {
+                    near("page in double", 3, pages.page());
+                    capture(scene, "pdf-6-double.png");
+                });
+                steps.then(() -> reader.use(ReaderSettings.DEFAULT.with(ReaderSettings.Mode.SCROLL)));
+                steps.pause(40);
+                for (String name : List.of("Girar", "Ajustar à largura", "Ajustar à altura", "Girar")) {
+                    click(steps, robot, reader, name);
+                    steps.pause(20);
+                    steps.then(() -> near("page in the scroll after " + name, 3, pages.page()));
+                }
+                click(steps, robot, reader, "Marcador");
+                steps.then(() -> {
+                    expectBookmark(reader, true);
+                    near("page of the bookmark", 2, reader.bookmarks().getFirst().chapter());
+                    capture(scene, "pdf-7-scroll.png");
+                    near("last view kept", 1, kept.getLast().turns());
+                    if (kept.getLast().fit() != Pages.Fit.HEIGHT) {
+                        throw new AssertionError("kept " + kept);
+                    }
+                });
+                steps.then(() -> {
+                    reader.close();
+                    stage.close();
+                    done.complete(null);
+                });
+                steps.start();
+            } catch (Throwable e) {
+                done.completeExceptionally(e);
+            }
+        });
+        done.get(90, TimeUnit.SECONDS);
+    }
+
+    /** Drags up along the line of a page turned to the left, and right-clicks on what was selected. */
+    private static void selectTurned(Steps steps, Robot robot, ReaderView reader, Scene scene) {
+        double[] at = new double[3];
+        steps.then(() -> {
+            Bounds mark = markBox(reader);
+            Bounds box = pageBox(reader);
+            at[0] = mark.getCenterX() - 4;
+            at[1] = mark.getMaxY() + 2;
+            at[2] = box.getMinY() + box.getHeight() * 0.5;
+            robot.mouseMove(at[0], at[1]);
+        });
+        steps.pause(4);
+        steps.then(() -> robot.mousePress(MouseButton.PRIMARY));
+        for (int i = 1; i <= 6; i++) {
+            int step = i;
+            steps.pause(2);
+            steps.then(() -> robot.mouseMove(at[0], at[1] + (at[2] - at[1]) * step / 6));
+        }
+        steps.pause(4);
+        steps.then(() -> robot.mouseRelease(MouseButton.PRIMARY));
+        steps.pause(6);
+        steps.then(() -> robot.mouseMove(at[0], (at[1] + at[2]) / 2));
+        steps.pause(4);
+        steps.then(() -> robot.mouseClick(MouseButton.SECONDARY));
+        steps.pause(10);
+        steps.then(() -> {
+            capture(scene, "pdf-4b-selected.png");
+            ContextMenu menu = menu();
+            if (menu == null) {
+                throw new AssertionError("no menu on the selection of a turned page");
+            }
+            item("Copiar").fire();
+            menu.hide();
+            String copied = javafx.scene.input.Clipboard.getSystemClipboard().getString();
+            if (!copied.contains("regra da cadeia")) {
+                throw new AssertionError("selected on the turned page: " + copied);
+            }
+        });
+        steps.pause(5);
+    }
+
+    private static Bounds pageBox(ReaderView reader) {
+        Node layer = nodes(reader, ".pdf-text-layer").getFirst();
+        return layer.localToScreen(layer.getLayoutBounds());
+    }
+
+    private static Bounds markBox(ReaderView reader) {
+        Node line = reader.lookupAll(".pdf-text-layer").stream().flatMap(l -> l.lookupAll("*").stream())
+                .filter(javafx.scene.shape.Line.class::isInstance).findFirst().orElseThrow();
+        return line.localToScreen(line.getBoundsInLocal());
+    }
+
+    private static void near(String what, double wanted, double found) {
+        near(what, wanted, found, 1.5 * (wanted > 10 ? 1 : 0.1));
+    }
+
+    private static void near(String what, double wanted, double found, double by) {
+        if (Math.abs(wanted - found) > by) {
+            throw new AssertionError(what + ": expected " + wanted + ", found " + found);
+        }
+    }
+
     private static void expectAt(EpubPages pages, int chapter, int block) {
         if (!pages.shows(Pages.Mark.at(chapter, block, 0))) {
             throw new AssertionError("not at block " + block + " of chapter " + chapter + ": " + pages.where());
@@ -611,7 +811,17 @@ class ReaderSelectionTest {
     }
 
     private static ReaderView.Host host() {
+        return host(view -> {
+        });
+    }
+
+    private static ReaderView.Host host(java.util.function.Consumer<Pages.View> views) {
         return new ReaderView.Host() {
+            @Override
+            public void viewChanged(Pages.View view) {
+                views.accept(view);
+            }
+
             @Override
             public void back() {
             }

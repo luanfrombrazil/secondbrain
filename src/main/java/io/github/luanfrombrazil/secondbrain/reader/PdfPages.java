@@ -42,22 +42,39 @@ final class PdfPages implements Pages {
 
     private static final int KEPT = 12;
     private static final float DPI = 144;
+    /** For pages shown bigger than they are drawn at {@link #DPI}. */
+    private static final float SHARP_DPI = 216;
+    private static final double GAP = 24;
 
     private final PDDocument document;
     private final PDFRenderer renderer;
     private final int count;
     private final List<Place> outline = new ArrayList<>();
     private final StackPane root = new StackPane();
-    private final HBox spread = new HBox(24);
-    private final VBox column = new VBox(24);
+    private final HBox spread = new HBox(GAP);
+    /** Holds the pages when they are bigger than the reader, to scroll over them. */
+    private final StackPane desk = new StackPane();
+    private final ScrollPane deskScroll = new ScrollPane(desk);
+    private final VBox column = new VBox(GAP);
     private final ScrollPane scroll = new ScrollPane(column);
     private final List<StackPane> sheets = new ArrayList<>();
-    private final Map<Integer, Image> images = new LinkedHashMap<>(16, 0.75f, true) {
+    private final Map<Integer, Drawn> images = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<Integer, Image> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<Integer, Drawn> eldest) {
             return size() > KEPT;
         }
     };
+
+    private record Drawn(Image image, float dpi) {
+    }
+
+    private float dpi = DPI;
+    private View view = View.PLAIN;
+    private double zoom = 1;
+    /** The column is being built again: where it scrolls meanwhile is not the reading moving. */
+    private boolean placing;
+    private final javafx.animation.PauseTransition resized = new javafx.animation.PauseTransition(
+            javafx.util.Duration.millis(100));
     private final java.util.Set<Integer> drawing = new java.util.HashSet<>();
     private final Map<Integer, List<Consumer<Image>>> waiting = new java.util.HashMap<>();
     private final ExecutorService painter = Executors.newSingleThreadExecutor(r -> {
@@ -156,25 +173,110 @@ final class PdfPages implements Pages {
         column.setAlignment(Pos.TOP_CENTER);
         column.setPadding(new Insets(32, 0, 120, 0));
         scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("reader-scroll");
+        deskScroll.setFitToWidth(true);
+        deskScroll.setFitToHeight(true);
+        deskScroll.getStyleClass().add("reader-scroll");
+        // The keys stay with the reader after a press on the page, so the arrows still turn it.
+        desk.addEventHandler(javafx.scene.input.MouseEvent.MOUSE_PRESSED, javafx.event.Event::consume);
         scroll.vvalueProperty().addListener((o, a, b) -> {
-            if (scrolling()) {
+            if (scrolling() && !placing) {
                 page = pageAtScroll();
                 drawAround(page);
                 fire();
             }
         });
-        root.heightProperty().addListener((o, a, b) -> {
-            if (!scrolling()) {
-                show();
+        resized.setOnFinished(e -> {
+            if (scrolling() && page < sheets.size()
+                    && Math.abs(size(page, false)[0] - sheets.get(page).getMinWidth()) > 1) {
+                rebuildColumn(true);
             }
         });
-        root.widthProperty().addListener((o, a, b) -> {
-            if (!scrolling()) {
+        javafx.beans.value.ChangeListener<Number> resize = (o, a, b) -> {
+            if (scrolling()) {
+                resized.playFromStart();
+            } else {
                 show();
             }
-        });
+        };
+        root.heightProperty().addListener(resize);
+        root.widthProperty().addListener(resize);
+    }
+
+    @Override
+    public boolean canTurn() {
+        return true;
+    }
+
+    @Override
+    public View view() {
+        return view;
+    }
+
+    @Override
+    public void setView(View value) {
+        view = value;
+        zoom = 1;
+        deskScroll.setVvalue(0);
+        resize(false);
+    }
+
+    @Override
+    public Fit nextFit() {
+        return view.fit() == Fit.HEIGHT && zoom == 1 ? Fit.WIDTH : Fit.HEIGHT;
+    }
+
+    @Override
+    public void zoom(double times) {
+        zoom = Math.max(0.4, Math.min(4, zoom * times));
+        // Back at the size of the fit, which the steps of the zoom only come close to.
+        if (Math.abs(zoom - 1) < 0.02) {
+            zoom = 1;
+        }
+        resize(true);
+    }
+
+    private void resize(boolean samePlace) {
+        if (scrolling()) {
+            rebuildColumn(samePlace);
+        } else {
+            show();
+        }
+        fire();
+    }
+
+    private double shape(int index) {
+        double ratio = ratio(document.getPage(index));
+        return view.turns() % 2 == 0 ? ratio : 1 / ratio;
+    }
+
+    /** The width and the height of the sheet of a page: turned, fitted and zoomed. */
+    private double[] size(int index, boolean two) {
+        double room = root.getWidth() > 0 ? root.getWidth() : 1100;
+        double width;
+        double height = Double.MAX_VALUE;
+        if (view.fit() != null) {
+            width = Math.max(200, two ? (room - 3 * GAP) / 2 : room - 2 * GAP);
+            if (view.fit() == Fit.HEIGHT) {
+                height = Math.max(200, root.getHeight() - 2 * GAP);
+            }
+        } else if (scrolling()) {
+            width = Math.max(320, settings.margins().columnFor(room - 64));
+        } else {
+            // The margins narrow the page; a page taller than the window is limited by its height instead.
+            width = Math.max(200, settings.margins().columnFor((root.getWidth() - 160) / (two ? 2 : 1)));
+            height = Math.max(200, root.getHeight() - 64);
+        }
+        double ratio = shape(index);
+        double h = Math.min(height, width * ratio) * zoom;
+        return new double[]{h / ratio, h};
+    }
+
+    /** Pages shown much bigger than they were drawn are drawn again, with more dots. */
+    private void chooseDpi(int index, double[] size) {
+        var box = document.getPage(index).getCropBox();
+        double longest = Math.max(size[0], size[1]) * javafx.stage.Screen.getPrimary().getOutputScaleX();
+        dpi = longest / Math.max(1, Math.max(box.getWidth(), box.getHeight())) * 72 > DPI * 1.05 ? SHARP_DPI : DPI;
     }
 
     /**
@@ -217,14 +319,18 @@ final class PdfPages implements Pages {
 
     @Override
     public void apply(ReaderSettings value) {
+        if (value.margins() != settings.margins()) {
+            // Choosing the margins is choosing the size of the page.
+            view = new View(null, view.turns());
+            zoom = 1;
+        }
         settings = value;
         if (scrolling()) {
+            int at = page;
             buildColumn();
             root.getChildren().setAll(scroll);
-            int at = page;
             Platform.runLater(() -> scrollToPage(at));
         } else {
-            root.getChildren().setAll(spread);
             show();
         }
         fire();
@@ -234,32 +340,66 @@ final class PdfPages implements Pages {
         sheets.clear();
         layers.clear();
         column.getChildren().clear();
-        double room = node().getLayoutBounds().getWidth() > 0 ? node().getLayoutBounds().getWidth() : 1100;
-        double width = Math.max(320, settings.margins().columnFor(room - 64));
+        chooseDpi(page, size(page, false));
         for (int i = 0; i < count; i++) {
-            PDPage pdfPage = document.getPage(i);
-            double ratio = ratio(pdfPage);
-            StackPane sheet = sheet(width, width * ratio, i);
+            double[] size = size(i, false);
+            StackPane sheet = sheet(size[0], size[1], i);
             sheets.add(sheet);
             column.getChildren().add(sheet);
         }
         drawAround(page);
     }
 
-    /** The sheet already shows its page: the picture sits over the paper, under the text layer. */
-    private static boolean hasPicture(StackPane sheet) {
-        return sheet.getChildren().stream().anyMatch(ImageView.class::isInstance);
+    /** The column with its pages in another size, at the same page, and at the same place in it or at its top. */
+    private void rebuildColumn(boolean samePlace) {
+        int at = page;
+        double into = 0;
+        if (samePlace && at < sheets.size()) {
+            double y = scroll.getVvalue() * Math.max(0, column.getHeight() - scroll.getViewportBounds().getHeight());
+            into = (y + GAP - sheets.get(at).getLayoutY()) / sheets.get(at).getMinHeight();
+        }
+        placing = true;
+        buildColumn();
+        scrollToPage(at, into);
+        placing = false;
+    }
+
+    /** The paper, the picture and the text of the page, which turn together inside the sheet. */
+    private static StackPane face(StackPane sheet) {
+        return (StackPane) sheet.getChildren().getFirst();
+    }
+
+    private static Image picture(StackPane sheet) {
+        return face(sheet).getChildren().stream().filter(ImageView.class::isInstance)
+                .map(v -> ((ImageView) v).getImage()).findFirst().orElse(null);
+    }
+
+    /** The picture of the page goes over the paper, under the text layer. */
+    private static void setPicture(StackPane sheet, Image image) {
+        StackPane face = face(sheet);
+        face.getChildren().removeIf(ImageView.class::isInstance);
+        ImageView view = new ImageView(image);
+        view.setFitWidth(face.getMinWidth());
+        view.setFitHeight(face.getMinHeight());
+        view.setSmooth(true);
+        face.getChildren().add(1, view);
     }
 
     /** A sheet of paper; with a page index, the layer to select and mark its text goes on top. */
     private StackPane sheet(double width, double height, int index) {
-        Rectangle paper = new Rectangle(width, height, Color.web("#fbfaf7"));
-        StackPane sheet = new StackPane(paper);
+        boolean side = view.turns() % 2 == 1;
+        double faceWidth = side ? height : width;
+        double faceHeight = side ? width : height;
+        StackPane face = new StackPane(new Rectangle(faceWidth, faceHeight, Color.web("#fbfaf7")));
         if (index >= 0) {
             PdfTextLayer layer = new PdfTextLayer(index, textSource);
             layers.add(layer);
-            sheet.getChildren().add(layer);
+            face.getChildren().add(layer);
         }
+        face.setMinSize(faceWidth, faceHeight);
+        face.setMaxSize(faceWidth, faceHeight);
+        face.setRotate(-90 * view.turns());
+        StackPane sheet = new StackPane(face);
         sheet.setEffect(new DropShadow(18, 0, 6, Color.rgb(0, 0, 0, 0.45)));
         sheet.setMinSize(width, height);
         sheet.setMaxSize(width, height);
@@ -275,34 +415,34 @@ final class PdfPages implements Pages {
             showPresenter();
             return;
         }
-        boolean wasShowing = root.getChildren().contains(spread) && !spread.getChildren().isEmpty();
-        root.getChildren().setAll(spread);
+        boolean wasShowing = (root.getChildren().contains(spread) || root.getChildren().contains(deskScroll))
+                && !spread.getChildren().isEmpty()
+                && spread.getChildren().stream().allMatch(sheet -> picture((StackPane) sheet) != null);
         boolean two = !slides && settings.mode() == ReaderSettings.Mode.DOUBLE;
-        double height = Math.max(200, root.getHeight() - 64);
-        // The margins narrow the page; a page taller than the window is limited by its height instead.
-        double width = Math.max(200, settings.margins().columnFor((root.getWidth() - 160) / (two ? 2 : 1)));
+        chooseDpi(page, size(page, two));
         long request = ++shown;
         layers.clear();
         List<StackPane> next = new ArrayList<>();
         int[] missing = {0};
         for (int i = page; i < Math.min(count, page + (two ? 2 : 1)); i++) {
-            PDPage pdfPage = document.getPage(i);
-            double ratio = ratio(pdfPage);
-            double h = Math.min(height, width * ratio);
-            StackPane sheet = sheet(h / ratio, h, i);
+            double[] size = size(i, two);
+            StackPane sheet = sheet(size[0], size[1], i);
             int index = i;
-            Image image = images.get(index);
-            if (image != null) {
-                sheet.getChildren().add(1, view(image, h / ratio, h));
+            Drawn drawn = images.get(index);
+            if (drawn != null) {
+                setPicture(sheet, drawn.image());
+                if (drawn.dpi() < dpi) {
+                    draw(index, done -> setPicture(sheet, done));
+                }
             } else {
                 missing[0]++;
                 draw(index, done -> {
-                    if (request != shown || hasPicture(sheet)) {
+                    if (request != shown || picture(sheet) != null) {
                         return;
                     }
-                    sheet.getChildren().add(1, view(done, h / ratio, h));
+                    setPicture(sheet, done);
                     if (--missing[0] == 0 && !spread.getChildren().equals(next)) {
-                        spread.getChildren().setAll(next);
+                        put(next);
                     }
                     spread.requestLayout();
                 });
@@ -312,17 +452,35 @@ final class PdfPages implements Pages {
         // The pages on screen stay until the new ones are drawn, so moving through the book does
         // not flash empty paper; the first opening, or a page that takes long, shows the sheets at once.
         if (missing[0] == 0 || !wasShowing) {
-            spread.getChildren().setAll(next);
+            put(next);
         } else {
             javafx.animation.PauseTransition late = new javafx.animation.PauseTransition(javafx.util.Duration.millis(350));
             late.setOnFinished(e -> {
                 if (request == shown && !spread.getChildren().equals(next)) {
-                    spread.getChildren().setAll(next);
+                    put(next);
                 }
             });
             late.play();
         }
         drawAround(page);
+    }
+
+    /** Puts the sheets on screen: in the middle of the reader, or to be scrolled when they do not fit. */
+    private void put(List<StackPane> next) {
+        spread.getChildren().setAll(next);
+        double width = next.stream().mapToDouble(StackPane::getMinWidth).sum() + GAP * (next.size() - 1);
+        double height = next.stream().mapToDouble(StackPane::getMinHeight).max().orElse(0);
+        boolean fits = width <= root.getWidth() && height <= root.getHeight();
+        if (!fits) {
+            desk.setMinSize(width > root.getWidth() ? width + 2 * GAP : 0, height > root.getHeight() ? height + 2 * GAP : 0);
+            if (!desk.getChildren().contains(spread)) {
+                desk.getChildren().setAll(spread);
+            }
+        }
+        Node shownIn = fits ? spread : deskScroll;
+        if (root.getChildren().size() != 1 || root.getChildren().getFirst() != shownIn) {
+            root.getChildren().setAll(shownIn);
+        }
     }
 
     /** Counts the pages asked for; a page drawn for an older request is not put on screen. */
@@ -383,15 +541,10 @@ final class PdfPages implements Pages {
 
     /** One page fitted into the box, drawn as soon as it is ready. */
     private StackPane slideSheet(int index, double maxWidth, double maxHeight) {
-        PDPage pdfPage = document.getPage(index);
-        double ratio = ratio(pdfPage);
+        double ratio = shape(index);
         double h = Math.min(maxHeight, maxWidth * ratio);
         StackPane sheet = sheet(h / ratio, h, -1);
-        draw(index, done -> {
-            if (!hasPicture(sheet)) {
-                sheet.getChildren().add(1, view(done, h / ratio, h));
-            }
-        });
+        draw(index, done -> setPicture(sheet, done));
         return sheet;
     }
 
@@ -411,30 +564,25 @@ final class PdfPages implements Pages {
         return notes;
     }
 
-    private static ImageView view(Image image, double width, double height) {
-        ImageView view = new ImageView(image);
-        view.setFitWidth(width);
-        view.setFitHeight(height);
-        view.setSmooth(true);
-        return view;
-    }
-
     private void drawAround(int center) {
+        if (scrolling()) {
+            // The pages left far behind let go of their pictures.
+            for (int i = 0; i < sheets.size(); i++) {
+                if (Math.abs(i - center) > KEPT / 2 && picture(sheets.get(i)) != null) {
+                    face(sheets.get(i)).getChildren().removeIf(ImageView.class::isInstance);
+                }
+            }
+        }
         for (int i = Math.max(0, center - 1); i < Math.min(count, center + 3); i++) {
             int index = i;
             if (scrolling() && index < sheets.size()) {
                 StackPane sheet = sheets.get(index);
-                if (!hasPicture(sheet)) {
-                    Image image = images.get(index);
-                    if (image != null) {
-                        sheet.getChildren().add(1, view(image, sheet.getMinWidth(), sheet.getMinHeight()));
-                    } else {
-                        draw(index, done -> {
-                            if (!hasPicture(sheet)) {
-                                sheet.getChildren().add(1, view(done, sheet.getMinWidth(), sheet.getMinHeight()));
-                            }
-                        });
-                    }
+                Drawn drawn = images.get(index);
+                if (drawn != null && picture(sheet) == null) {
+                    setPicture(sheet, drawn.image());
+                }
+                if (drawn == null ? picture(sheet) == null : drawn.dpi() < dpi) {
+                    draw(index, done -> setPicture(sheet, done));
                 }
             } else if (!images.containsKey(index)) {
                 draw(index, done -> {
@@ -444,9 +592,9 @@ final class PdfPages implements Pages {
     }
 
     private void draw(int index, Consumer<Image> then) {
-        Image ready = images.get(index);
-        if (ready != null) {
-            then.accept(ready);
+        Drawn ready = images.get(index);
+        if (ready != null && ready.dpi() >= dpi) {
+            then.accept(ready.image());
             return;
         }
         // A page already being drawn keeps every caller, so none is left without its picture.
@@ -454,16 +602,24 @@ final class PdfPages implements Pages {
         if (!drawing.add(index)) {
             return;
         }
+        float drawnAt = dpi;
         painter.submit(() -> {
             try {
-                var picture = renderer.renderImageWithDPI(index, DPI, ImageType.RGB);
+                var picture = renderer.renderImageWithDPI(index, drawnAt, ImageType.RGB);
                 Image image = toImage(picture);
                 Platform.runLater(() -> {
                     drawing.remove(index);
-                    images.put(index, image);
+                    images.put(index, new Drawn(image, drawnAt));
                     List<Consumer<Image>> callers = waiting.remove(index);
                     if (callers != null) {
                         callers.forEach(caller -> caller.accept(image));
+                        if (drawnAt < dpi) {
+                            // The pages grew while this one was being drawn.
+                            drawAround(page);
+                            if (!scrolling()) {
+                                show();
+                            }
+                        }
                     }
                 });
             } catch (IOException | RuntimeException e) {
@@ -484,6 +640,7 @@ final class PdfPages implements Pages {
         int step = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
         if (page + step < count) {
             page += step;
+            deskScroll.setVvalue(0);
             show();
             fire();
         }
@@ -498,12 +655,18 @@ final class PdfPages implements Pages {
         int step = !slides && !presenting && settings.mode() == ReaderSettings.Mode.DOUBLE ? 2 : 1;
         if (page > 0) {
             page = Math.max(0, page - step);
+            // Going back, a page that does not fit comes up at its end, where the reading came from.
+            deskScroll.setVvalue(1);
             show();
             fire();
         }
     }
 
     private void scrollToPage(int index) {
+        scrollToPage(index, 0);
+    }
+
+    private void scrollToPage(int index, double into) {
         if (sheets.isEmpty()) {
             return;
         }
@@ -511,7 +674,8 @@ final class PdfPages implements Pages {
         scroll.layout();
         double content = column.getHeight();
         double view = scroll.getViewportBounds().getHeight();
-        double y = sheets.get(Math.max(0, Math.min(index, sheets.size() - 1))).getBoundsInParent().getMinY() - 24;
+        StackPane sheet = sheets.get(Math.max(0, Math.min(index, sheets.size() - 1)));
+        double y = sheet.getLayoutY() - GAP + into * sheet.getMinHeight();
         page = index;
         scroll.setVvalue(content > view ? Math.max(0, Math.min(1, y / (content - view))) : 0);
         fire();
@@ -540,6 +704,7 @@ final class PdfPages implements Pages {
             int at = page;
             Platform.runLater(() -> scrollToPage(at));
         } else {
+            deskScroll.setVvalue(0);
             show();
         }
         fire();

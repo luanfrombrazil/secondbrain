@@ -865,7 +865,7 @@ Cuidados:
 - **Tipos de documento** (decidido em 29/11/2026): chips **Tudo**, **Livros**, **Slides** e **Artigos**. Em Tudo, uma prateleira por tipo. Slides aparecem como miniaturas 16:9; artigos, pela primeira página. O painel de um artigo mostra o resumo, **Copiar citação** (BibTeX) e o DOI.
 
 **Leitor de livros (D-86).** Substitui o Kindle e o Google Play Books no computador. Abre como uma aba de documento.
-- **Modo teatro:** só o texto, numa coluna como um ebook; a interface em volta (barra de módulos, abas, explorador) fica quase preta. Os controles só aparecem ao clicar no meio da página: barra de cima (voltar, sumário, buscar, notas, marcador, Aa, modo teatro), barra de progresso com os capítulos e as setas de página.
+- **Modo teatro:** só o texto, numa coluna como um ebook; a interface em volta (barra de módulos, abas, explorador) fica quase preta. Os controles só aparecem ao clicar no meio da página: barra de cima (voltar, sumário, buscar, notas, marcador, ajustar e girar num PDF, Aa, modo teatro), barra de progresso com os capítulos e as setas de página.
 - **Gavetas:** uma gaveta à esquerda com as abas **Sumário**, **Marcações** e **Marcadores**; a busca abre num painel à direita.
 - **Painel Aa:** tema (claro, sépia, escuro), estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura.
 - **Modos:** página única, página dupla (como folhas de papel com sombra e número, ou só o texto) e rolagem infinita, um texto contínuo em que os capítulos seguem um após o outro.
@@ -1254,6 +1254,9 @@ Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.
 | **Barra de progresso** | Mostra a página, o capítulo e quanto falta para o fim dele; arrastar pula. | |
 | **Sumário, Buscar, Marcações** | Abrem a gaveta na aba certa, ou a busca; clicar de novo fecha. | |
 | **Marcador** (estrela) | Marca ou desmarca a página atual. | A aba Marcadores lista todos. |
+| **Ajustar** (só em PDF) | Encaixa a página inteira na altura; o clique seguinte encaixa na largura, e assim alterna. | O ícone mostra o próximo ajuste. Escolher as margens no Aa desfaz o ajuste. Guardado por arquivo. |
+| **Girar** (só em PDF) | Gira todas as páginas 90° para a esquerda, sem sair da página atual. | Seleção, marcações e marcadores giram junto. Guardado por arquivo. |
+| **Ctrl + roda do mouse** (só em PDF) | Aumenta ou diminui a página. | Parte do ajuste atual; não é guardado. |
 | **Selecionar um trecho** | Marca com a cor da nota e permite escrever um comentário. | A marcação é uma nota com fita (D-82). |
 | **Aa** | Tema, estilo da página, fonte, tamanho, espaçamento, margens, alinhamento e modo de leitura. | O padrão é LaTeX livro nos livros e LaTeX artigo nos artigos; cada um guarda a sua escolha de estilo. |
 
