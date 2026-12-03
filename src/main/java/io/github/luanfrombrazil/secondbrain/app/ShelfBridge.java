@@ -92,7 +92,7 @@ final class ShelfBridge {
             Path parent = library.relativize(item.file()).getParent();
             String where = library.getFileName() + (parent == null ? "" : " / " + parent.toString().replace('\\', '/').replace("/", " / "));
             books.add(new ShelfView.Book(key, kind(kind), item.title(), item.author(), item.format().name(),
-                    published(item), pages, track == null ? null : track.name(),
+                    item.publisher(), item.year(), pages, track == null ? null : track.name(),
                     track == null ? null : CalendarBridge.color(track), cover(item.title()),
                     covers.containsKey(key) ? covers.get(key).toUri().toString() : null, progress, read.page(),
                     read.done(), read.marks(), item.file().getFileName().toString(), where,
@@ -133,13 +133,6 @@ final class ShelfBridge {
             case SLIDES -> ShelfView.Kind.SLIDES;
             case ARTICLE -> ShelfView.Kind.ARTICLE;
         };
-    }
-
-    private static String published(LibraryItem item) {
-        if (item.publisher() != null && item.year() != null) {
-            return item.publisher() + ", " + item.year();
-        }
-        return item.publisher() != null ? item.publisher() : item.year();
     }
 
     /** The cards whose links point at the file (D-85: the notes only keep a link to it). */

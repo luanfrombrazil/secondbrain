@@ -83,7 +83,7 @@ public final class ShelfView extends BorderPane {
      * @param published   "Cengage, 2013" or "NeurIPS 2017"; null when unknown
      * @param citation    the BibTeX of an article, or null
      */
-    public record Book(String id, Kind kind, String title, String author, String format, String published,
+    public record Book(String id, Kind kind, String title, String author, String format, String published, String year,
                        int pages, String trackName, Color trackColor, Color cover, String coverImage, double progress, int page,
                        boolean done, List<Mark> marks, String fileName, String where, List<String> linkedCards,
                        String summary, String doi, String citation) {
@@ -125,14 +125,19 @@ public final class ShelfView extends BorderPane {
         boolean accepts(Book book) {
             return switch (this) {
                 case ALL -> true;
-                case READING -> !book.done() && book.progress() > 0;
-                case NOT_STARTED -> !book.done() && book.progress() <= 0;
-                case DONE -> book.done();
+                case READING -> !finished(book) && book.progress() > 0;
+                case NOT_STARTED -> !finished(book) && book.progress() <= 0;
+                case DONE -> finished(book);
             };
         }
     }
 
     private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
+
+    /** Read: marked as read, or at 100%. */
+    static boolean finished(Book book) {
+        return book.done() || book.progress() >= 0.9995;
+    }
     private static final PseudoClass DROP = PseudoClass.getPseudoClass("drop");
     private static final double COVER_WIDTH = 120;
     private static final double COVER_HEIGHT = 172;
@@ -484,7 +489,9 @@ public final class ShelfView extends BorderPane {
             ScrollPane line = new ScrollPane(row);
             line.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
             line.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-            line.setFitToHeight(true);
+            // Not fitted to the height: the row keeps its own height, so the room under it cannot
+            // feed back into it and grow at every layout.
+            line.setFitToHeight(false);
             line.getStyleClass().add("shelf-row");
             line.setPadding(new Insets(4, 0, 8, 4));
             // Room for the scroll bar under the covers, so it never hides the progress.
@@ -524,7 +531,7 @@ public final class ShelfView extends BorderPane {
         byline.setMaxWidth(width);
         VBox box = new VBox(4, frame, title, byline);
         VBox.setMargin(title, new Insets(8, 0, 0, 0));
-        if (book.done()) {
+        if (finished(book)) {
             Label done = new Label("Lido", Icons.icon("check", 12, Color.web("#3a8f5c")));
             done.getStyleClass().add("shelf-done");
             box.getChildren().add(done);
@@ -823,8 +830,12 @@ public final class ShelfView extends BorderPane {
         if (book.pages() > 0) {
             data.getChildren().add(row(book.kind() == Kind.SLIDES ? "Slides" : "Páginas", String.valueOf(book.pages())));
         }
-        if (book.published() != null) {
+        // Only what the file says: the publisher when there is one, and the year on its own line.
+        if (book.published() != null && !book.published().isBlank()) {
             data.getChildren().add(row(book.kind() == Kind.ARTICLE ? "Publicado em" : "Editora", book.published()));
+        }
+        if (book.year() != null && !book.year().isBlank()) {
+            data.getChildren().add(row("Ano", book.year()));
         }
         // A file in no track has no Trilha line at all.
         if (book.trackName() != null) {
@@ -836,9 +847,10 @@ public final class ShelfView extends BorderPane {
         Region bar = new Region();
         Node progress = progress(book.progress(), 292);
         VBox.setMargin(progress, new Insets(0));
-        String where = book.done() ? "Lido" : book.page() > 0
+        // The state comes from the progress: 0% not started, up to 100% reading, 100% or marked read.
+        String where = finished(book) ? "Lido" : book.page() > 0
                 ? (book.kind() == Kind.SLIDES ? "slide " : "p. ") + book.page() + (book.pages() > 0 ? " de " + book.pages() : "")
-                : "Não iniciado";
+                : book.progress() > 0 ? "Lendo" : "Não iniciado";
         Label place = new Label(where);
         place.getStyleClass().add("home-mono");
         Label percent = new Label(Math.round(book.progress() * 100) + "%");
