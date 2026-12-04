@@ -114,6 +114,7 @@ class ListAndFilterMouseTest {
         hands.check(() -> hands.all(".calendar-entry").size() == 2, () -> "entries " + hands.all(".calendar-entry").size());
         hands.capture("fase6-calendario.png");
         hands.key(KeyCode.ESCAPE);
+        hands.check(() -> view.filterPanel() == null, () -> "Esc left the filter open");
         hands.then(() -> view.showView("graph"));
         hands.pause(30);
         hands.click(() -> hands.find("Filtro"));

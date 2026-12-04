@@ -623,6 +623,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Shows a module in the center, in place of what was there. Modules do not open tabs. */
     void showView(String id) {
+        if (filterPopup != null) {
+            filterPopup.hide();
+        }
         if (!VIEWS.contains(id)) {
             return;
         }
@@ -2340,6 +2343,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         filterPopup.setAutoHide(true);
         filterPopup.setAnchorLocation(javafx.stage.PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
         filterPopup.getContent().setAll(panel);
+        // The lists of a rule keep Esc to themselves, even when they are closed.
+        filterPopup.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ESCAPE && !(panel.getScene().getFocusOwner()
+                    instanceof javafx.scene.control.ComboBoxBase<?> list && list.isShowing())) {
+                filterPopup.hide();
+                e.consume();
+            }
+        });
         javafx.geometry.Bounds box = filterButton.localToScreen(filterButton.getBoundsInLocal());
         filterPopup.show(filterButton, box.getMaxX(), box.getMaxY() + 6);
     }
