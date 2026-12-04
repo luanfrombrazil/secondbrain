@@ -4,6 +4,7 @@ import io.github.luanfrombrazil.secondbrain.calendar.CalendarEntry;
 import io.github.luanfrombrazil.secondbrain.calendar.CalendarSource;
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.property.DateProperty;
+import io.github.luanfrombrazil.secondbrain.property.Property;
 import io.github.luanfrombrazil.secondbrain.property.Recurrence;
 import io.github.luanfrombrazil.secondbrain.property.StateProperty;
 import io.github.luanfrombrazil.secondbrain.track.StateOption;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiPredicate;
 
 /** Turns the dates of every track into the entries of the calendar. The calendar never sees a Card. */
 final class CalendarBridge {
@@ -29,21 +31,25 @@ final class CalendarBridge {
     /**
      * The entries of the period, both days included: one per day a date covers, and one per
      * occurrence of a repeating date. Cards inside inner graphs count too.
+     *
+     * @param kept the cards the filter lets through
      */
-    static List<CalendarEntry> entries(Collection<Track> tracks, Set<String> hidden, LocalDate from, LocalDate to) {
+    static List<CalendarEntry> entries(Collection<Track> tracks, Set<String> hidden, BiPredicate<Track, Card> kept,
+                                       LocalDate from, LocalDate to) {
         List<CalendarEntry> entries = new ArrayList<>();
         for (Track track : tracks) {
             if (!hidden.contains(track.id())) {
-                collect(track, track.cards(), from, to, entries);
+                collect(track, track.cards(), kept, from, to, entries);
             }
         }
         return entries;
     }
 
-    private static void collect(Track track, List<Card> cards, LocalDate from, LocalDate to, List<CalendarEntry> into) {
+    private static void collect(Track track, List<Card> cards, BiPredicate<Track, Card> kept, LocalDate from, LocalDate to,
+                                List<CalendarEntry> into) {
         for (Card card : cards) {
             boolean done = done(track, card);
-            for (var property : card.properties()) {
+            for (var property : kept.test(track, card) ? card.properties() : List.<Property>of()) {
                 if (property instanceof DateProperty date && !CANCELLED.equals(date.status())) {
                     long length = ChronoUnit.DAYS.between(date.day(), date.lastDay());
                     for (LocalDate start : Recurrence.startsTouching(date, from, to)) {
@@ -56,7 +62,7 @@ final class CalendarBridge {
                     }
                 }
             }
-            collect(track, card.innerCards(), from, to, into);
+            collect(track, card.innerCards(), kept, from, to, into);
         }
     }
 

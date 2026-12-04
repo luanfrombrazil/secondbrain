@@ -1,10 +1,13 @@
 package io.github.luanfrombrazil.secondbrain.list;
 
+import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
+import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.Node;
-import javafx.scene.control.CheckMenuItem;
-import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -12,10 +15,15 @@ import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
+import javafx.stage.Popup;
+import javafx.stage.PopupWindow;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,6 +39,10 @@ public final class CardListView extends StackPane {
     /** The column that is always there, first: the card's title. */
     public static final String TITLE = "title";
     private static final String EMPTY = "—";
+    private static final double HEAD_HEIGHT = 40;
+    private static final double ROW_HEIGHT = 41;
+    private static final double BAR_WIDTH = 100;
+    private static final Color ACCENT = Color.web("#3574f0");
     /** Titles and texts sort as they are read in Portuguese: Álgebra with the A, Cálculo before Circuitos. */
     private static final java.text.Collator WORDS = java.text.Collator.getInstance(java.util.Locale.of("pt", "BR"));
 
@@ -48,6 +60,11 @@ public final class CardListView extends StackPane {
         getStyleClass().add("card-list");
         table.getStyleClass().add("card-list-table");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setFixedCellSize(ROW_HEIGHT);
+        table.setMinHeight(HEAD_HEIGHT + ROW_HEIGHT);
+        // As tall as its lines, so Novo card comes right under the last one; it scrolls when they do not fit.
+        table.prefHeightProperty().bind(javafx.beans.binding.Bindings.size(table.getItems())
+                .map(size -> HEAD_HEIGHT + ROW_HEIGHT * Math.max(1, size.intValue()) + 3));
         table.setPlaceholder(new Label("Nenhum card"));
         table.setRowFactory(view -> {
             TableRow<ListRow> row = new TableRow<>();
@@ -71,13 +88,35 @@ public final class CardListView extends StackPane {
                 e.consume();
             }
         });
-        table.getSortOrder().addListener((ListChangeListener<TableColumn<ListRow, ?>>) change -> sortChanged());
-        table.getColumns().addListener((ListChangeListener<TableColumn<ListRow, ?>>) change -> {
-            if (!filling && editor != null) {
-                editor.columnsChanged(shownColumns());
+        // Told after the table is done with the click or the drag: the answer fills the table again.
+        table.setOnSort(e -> {
+            if (!filling) {
+                Platform.runLater(this::sortChanged);
             }
         });
-        getChildren().add(table);
+        table.getColumns().addListener((ListChangeListener<TableColumn<ListRow, ?>>) change -> {
+            if (!filling) {
+                Platform.runLater(() -> {
+                    if (editor != null) {
+                        editor.columnsChanged(shownColumns());
+                    }
+                });
+            }
+        });
+        Button create = new Button("Novo card", Icons.icon("plus", 14));
+        create.getStyleClass().add("list-new");
+        create.setMaxWidth(Double.MAX_VALUE);
+        create.setMinHeight(Region.USE_PREF_SIZE);
+        create.setOnAction(e -> {
+            if (editor != null) {
+                editor.createCard();
+            }
+        });
+        VBox frame = new VBox(table, create);
+        frame.getStyleClass().add("card-list-frame");
+        frame.setMaxHeight(Region.USE_PREF_SIZE);
+        setAlignment(frame, Pos.TOP_CENTER);
+        getChildren().add(frame);
     }
 
     public void setEditor(ListEditor editor) {
@@ -110,6 +149,7 @@ public final class CardListView extends StackPane {
                 table.getSortOrder().add(column);
             });
             table.sort();
+            markSorted();
             if (selected != null) {
                 rows.stream().filter(r -> r.id().equals(selected)).findFirst()
                         .ifPresent(r -> table.getSelectionModel().select(r));
@@ -135,27 +175,20 @@ public final class CardListView extends StackPane {
         return table.getColumns().stream().map(TableColumn::getId).filter(id -> !TITLE.equals(id)).toList();
     }
 
-    /** Colunas: a box per column to show or hide it; the order comes from dragging the headings. */
+    /** Colunas: which ones are shown and in what order; the headings can be dragged too. */
     public void chooseColumns(Node under) {
-        ContextMenu menu = new ContextMenu();
-        List<String> shown = shownColumns();
-        for (Column column : available) {
-            CheckMenuItem item = new CheckMenuItem(column.name());
-            item.setSelected(shown.contains(column.key()));
-            item.setOnAction(e -> {
-                List<String> next = new ArrayList<>(shownColumns());
-                if (item.isSelected()) {
-                    next.add(column.key());
-                } else {
-                    next.remove(column.key());
-                }
-                if (editor != null) {
-                    editor.columnsChanged(next);
-                }
-            });
-            menu.getItems().add(item);
-        }
-        menu.show(under, javafx.geometry.Side.BOTTOM, 0, 4);
+        ColumnsPanel panel = new ColumnsPanel(available, shownColumns(), columns -> {
+            if (editor != null) {
+                editor.columnsChanged(columns);
+            }
+        });
+        panel.getStylesheets().setAll(under.getScene().getStylesheets());
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        popup.setAnchorLocation(PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
+        popup.getContent().setAll(panel);
+        Bounds box = under.localToScreen(under.getBoundsInLocal());
+        popup.show(under, box.getMaxX(), box.getMaxY() + 6);
     }
 
     /** Selects a line, as a click would. */
@@ -171,8 +204,17 @@ public final class CardListView extends StackPane {
         table.requestFocus();
     }
 
+    /** The heading it sorts by carries the sign of the order, right after its name. */
+    private void markSorted() {
+        for (TableColumn<ListRow, ?> column : table.getColumns()) {
+            boolean sorted = table.getSortOrder().contains(column);
+            column.setGraphic(sorted ? Icons.icon("sort", 14, ACCENT) : null);
+        }
+    }
+
     private void sortChanged() {
-        if (filling || editor == null) {
+        markSorted();
+        if (editor == null) {
             return;
         }
         if (table.getSortOrder().isEmpty()) {
@@ -186,6 +228,7 @@ public final class CardListView extends StackPane {
     private TableColumn<ListRow, ListRow> titleColumn() {
         TableColumn<ListRow, ListRow> column = new TableColumn<>("Título");
         column.setId(TITLE);
+        column.setSortNode(new Pane());
         column.setReorderable(false);
         column.setMinWidth(180);
         column.setPrefWidth(280);
@@ -202,10 +245,8 @@ public final class CardListView extends StackPane {
                 }
                 Label title = new Label(row.title());
                 title.getStyleClass().add("list-title");
-                HBox box = new HBox(8, new Circle(4, row.stateColor() == null ? Color.GRAY : row.stateColor()), title);
-                box.setAlignment(Pos.CENTER_LEFT);
                 setText(null);
-                setGraphic(box);
+                setGraphic(title);
             }
         });
         return column;
@@ -214,6 +255,7 @@ public final class CardListView extends StackPane {
     private TableColumn<ListRow, ListRow.Cell> column(Column spec) {
         TableColumn<ListRow, ListRow.Cell> column = new TableColumn<>(spec.name());
         column.setId(spec.key());
+        column.setSortNode(new Pane());
         column.setPrefWidth(150);
         column.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(
                 data.getValue().cells().get(spec.key())));
@@ -235,11 +277,31 @@ public final class CardListView extends StackPane {
                     getStyleClass().add("list-empty");
                     return;
                 }
-                setText(cell.text());
-                setGraphic(cell.color() == null ? null : new Circle(4, cell.color()));
+                if (cell.color() != null) {
+                    Label pill = new Label(cell.text(), new Circle(4, cell.color()));
+                    pill.getStyleClass().add("list-pill");
+                    setText(null);
+                    setGraphic(pill);
+                } else {
+                    setText(cell.text());
+                    setGraphic(cell.progress() != null ? bar(cell.progress())
+                            : cell.icon() != null ? Icons.icon(cell.icon(), 14) : null);
+                }
             }
         });
         return column;
+    }
+
+    private static Node bar(double progress) {
+        Rectangle track = new Rectangle(BAR_WIDTH, 4);
+        track.getStyleClass().add("list-bar");
+        Rectangle done = new Rectangle(BAR_WIDTH * Math.clamp(progress, 0, 1), 4);
+        done.getStyleClass().add("list-bar-done");
+        for (Rectangle part : List.of(track, done)) {
+            part.setArcWidth(4);
+            part.setArcHeight(4);
+        }
+        return new Group(track, done);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

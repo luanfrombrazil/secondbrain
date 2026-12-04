@@ -11,6 +11,9 @@ public interface ListEditor {
     /** A double click on a line, or Enter on the selected one: the card and its note open. */
     void editCard(String cardId);
 
+    /** Novo card, under the last line. */
+    void createCard();
+
     /** The columns shown, in their order, after the user moved, showed or hid one. */
     void columnsChanged(List<String> columns);
 

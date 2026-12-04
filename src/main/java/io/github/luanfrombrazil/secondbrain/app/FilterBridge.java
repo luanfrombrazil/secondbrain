@@ -72,6 +72,39 @@ final class FilterBridge {
         return Filter.isEmpty(filter) || Filter.accepts(filter, values(track, card), LocalDate.now());
     }
 
+    /**
+     * The same for a card of another track, as the calendar shows them together: the states, types
+     * and selections of the two tracks are the same when they have the same name.
+     */
+    static boolean accepts(Filter.Condition filter, Track home, Track track, Card card) {
+        if (home == track) {
+            return accepts(filter, track, card);
+        }
+        return Filter.isEmpty(filter) || Filter.accepts(filter, key -> {
+            String own = key;
+            if (key.startsWith(SELECTION)) {
+                String name = field(home, key).map(Field::name).orElse(null);
+                own = fields(track).stream().filter(f -> f.key().startsWith(SELECTION) && f.name().equalsIgnoreCase(name))
+                        .map(Field::key).findFirst().orElse(null);
+            }
+            Filter.Value value = own == null ? null : value(track, card, own);
+            return value instanceof Filter.Choice choice ? translated(choice, field(track, own), field(home, key)) : value;
+        }, LocalDate.now());
+    }
+
+    private static java.util.Optional<Field> field(Track track, String key) {
+        return fields(track).stream().filter(f -> f.key().equals(key)).findFirst();
+    }
+
+    private static Filter.Choice translated(Filter.Choice choice, java.util.Optional<Field> from, java.util.Optional<Field> to) {
+        return new Filter.Choice(choice.ids().stream().map(id -> {
+            String name = from.map(f -> f.optionName(id)).orElse(id);
+            // An option the other track lacks is none of its own, whatever its id.
+            return to.stream().flatMap(f -> f.options().stream()).filter(o -> o.name().equalsIgnoreCase(name))
+                    .map(Field.Option::id).findFirst().orElse("\0" + id);
+        }).collect(java.util.stream.Collectors.toSet()));
+    }
+
     private static Filter.Value value(Track track, Card card, String key) {
         if (key.startsWith(SELECTION)) {
             String id = key.substring(SELECTION.length());

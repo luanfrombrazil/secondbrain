@@ -1,7 +1,7 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.card.Card;
-import io.github.luanfrombrazil.secondbrain.card.CardType;
+
 import io.github.luanfrombrazil.secondbrain.list.CardListView;
 import io.github.luanfrombrazil.secondbrain.list.ListRow;
 import io.github.luanfrombrazil.secondbrain.property.BibliographyProperty;
@@ -36,7 +36,7 @@ final class ListBridge {
     static final String TEXT = "text";
 
     /** What a new list shows, besides the title. */
-    static final List<String> DEFAULT_COLUMNS = List.of(STATE, TYPE, NEXT_DATE, PROGRESS);
+    static final List<String> DEFAULT_COLUMNS = List.of(TYPE, STATE, PROGRESS, NEXT_DATE);
 
     private ListBridge() {
     }
@@ -44,13 +44,13 @@ final class ListBridge {
     /** Every column the track offers, in the order the chooser lists them. */
     static List<CardListView.Column> columns(Track track) {
         List<CardListView.Column> columns = new ArrayList<>();
-        columns.add(new CardListView.Column(STATE, "Estado"));
         columns.add(new CardListView.Column(TYPE, "Tipo"));
+        columns.add(new CardListView.Column(STATE, "Estado"));
         for (Selection selection : track.selections()) {
             columns.add(new CardListView.Column(SELECTION + selection.id(), selection.name()));
         }
-        columns.add(new CardListView.Column(NEXT_DATE, "Próxima data"));
         columns.add(new CardListView.Column(PROGRESS, "Progresso"));
+        columns.add(new CardListView.Column(NEXT_DATE, "Próxima data"));
         columns.add(new CardListView.Column(TASKS, "Tarefas"));
         columns.add(new CardListView.Column(WORKS, "Bibliografia"));
         columns.add(new CardListView.Column(VIDEOS, "Vídeos"));
@@ -67,7 +67,7 @@ final class ListBridge {
         card.property(StateProperty.class).flatMap(state -> track.option(state.optionId())).ifPresent(option ->
                 cells.put(STATE, new ListRow.Cell(option.name(), track.states().indexOf(option), Color.web(option.color()))));
         track.types().stream().filter(type -> type.id().equals(card.typeId())).findFirst()
-                .map(CardType::name).ifPresent(name -> cells.put(TYPE, new ListRow.Cell(name)));
+                .ifPresent(type -> cells.put(TYPE, new ListRow.Cell(type.name()).withIcon(type.shownIcon())));
         for (Selection selection : track.selections()) {
             card.properties().stream().filter(SelectionProperty.class::isInstance).map(SelectionProperty.class::cast)
                     .filter(p -> p.selectionId().equals(selection.id())).findFirst()
@@ -79,13 +79,17 @@ final class ListBridge {
         card.properties().stream().filter(DateProperty.class::isInstance).map(DateProperty.class::cast)
                 .filter(date -> !date.day().isBefore(today))
                 .min(java.util.Comparator.comparing(DateProperty::day))
-                .ifPresent(date -> cells.put(NEXT_DATE, new ListRow.Cell(TrackGraphBridge.nextDate(card), date.day(), null)));
+                .ifPresent(date -> cells.put(NEXT_DATE, new ListRow.Cell(TrackGraphBridge.nextDate(card), date.day(), null)
+                        .withIcon("calendar")));
         var tasks = card.property(TasksProperty.class);
         if (card.property(ProgressProperty.class).isPresent()) {
             double progress = TrackGraphBridge.progress(track, card,
                     tasks.map(t -> t.tasks().size()).orElse(0), tasks.map(TasksProperty::doneCount).orElse(0));
-            int percent = (int) Math.round(progress * 100);
-            cells.put(PROGRESS, new ListRow.Cell(percent + "%", percent, null));
+            int all = tasks.map(t -> t.tasks().size()).orElse(0) + card.innerCards().size();
+            if (all > 0) {
+                cells.put(PROGRESS, new ListRow.Cell(Math.round(progress * all) + "/" + all,
+                        (int) Math.round(progress * 100), null).withProgress(progress));
+            }
         }
         tasks.filter(t -> !t.tasks().isEmpty()).ifPresent(t -> cells.put(TASKS,
                 new ListRow.Cell(t.doneCount() + "/" + t.tasks().size(), t.tasks().size() - t.doneCount(), null)));
@@ -96,6 +100,6 @@ final class ListBridge {
         card.properties().stream().filter(TextProperty.class::isInstance).map(p -> ((TextProperty) p).value())
                 .filter(v -> v != null && !v.isBlank()).findFirst()
                 .ifPresent(text -> cells.put(TEXT, new ListRow.Cell(text.lines().findFirst().orElse(text))));
-        return new ListRow(card.id(), card.title(), TrackGraphBridge.color(track, card), cells);
+        return new ListRow(card.id(), card.title(), cells);
     }
 }

@@ -2033,11 +2033,35 @@
 /* Lista (5.6): one line per card, the chosen properties as columns. */
 .card-list {
     -fx-background-color: -sb-app;
-    -fx-padding: 12 16 16 16;
+    -fx-padding: 24;
+}
+
+.card-list-frame {
+    -fx-background-color: -sb-app;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+}
+
+.list-new {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 12px;
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 6;
+    -fx-padding: 9 16 9 16;
+}
+
+.list-new:hover {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text;
 }
 
 .card-list-table {
-    -fx-background-color: -sb-app;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
     -fx-border-color: transparent;
     -fx-table-cell-border-color: transparent;
     -fx-focus-color: transparent;
@@ -2045,26 +2069,27 @@
 }
 
 .card-list-table .column-header-background {
-    -fx-background-color: -sb-app;
-    -fx-border-color: transparent transparent -sb-border transparent;
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 7 7 0 0;
+    -fx-background-insets: 0;
 }
 
 .card-list-table .column-header,
 .card-list-table .filler {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-size: 32;
+    -fx-size: 40;
 }
 
 .card-list-table .column-header .label {
     -fx-text-fill: -sb-text-2;
     -fx-font-size: 12px;
     -fx-alignment: center-left;
-    -fx-padding: 0 8 0 8;
-}
-
-.card-list-table .column-header .arrow {
-    -fx-background-color: -sb-text-2;
+    -fx-padding: 0 8 0 16;
+    -fx-content-display: right;
+    -fx-graphic-text-gap: 6;
+    -fx-font-family: "Roboto Medium";
+    -fx-font-weight: normal;
 }
 
 .card-list-table .column-drag-header {
@@ -2074,7 +2099,6 @@
 .card-list-table .table-row-cell {
     -fx-background-color: transparent;
     -fx-border-color: transparent transparent -sb-grid transparent;
-    -fx-cell-size: 36;
 }
 
 .card-list-table .table-row-cell:empty,
@@ -2092,11 +2116,58 @@
 }
 
 .card-list-table .table-cell {
-    -fx-text-fill: -sb-text;
-    -fx-font-size: 13px;
-    -fx-padding: 0 8 0 8;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+    -fx-padding: 0 8 0 16;
     -fx-alignment: center-left;
-    -fx-graphic-text-gap: 8;
+    -fx-graphic-text-gap: 6;
+}
+
+.list-pill {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 10;
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 12px;
+    -fx-graphic-text-gap: 6;
+    -fx-padding: 2 10 2 8;
+}
+
+.list-bar {
+    -fx-fill: -sb-raised;
+}
+
+.list-bar-done {
+    -fx-fill: -sb-done;
+}
+
+.columns-panel {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+    -fx-padding: 8 4 8 4;
+    -fx-pref-width: 240;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0, 0, 6);
+}
+
+.columns-title {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+    -fx-padding: 2 8 4 8;
+}
+
+.columns-row {
+    -fx-padding: 0 8 0 8;
+    -fx-min-height: 29;
+    -fx-background-radius: 4;
+}
+
+.columns-row:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.columns-row.off .label {
+    -fx-text-fill: -sb-text-3;
 }
 
 .card-list-table .table-cell.list-empty {
@@ -2105,6 +2176,7 @@
 
 .card-list-table .list-title {
     -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
     -fx-font-size: 13px;
 }
 
@@ -2138,7 +2210,7 @@
     -fx-border-color: -sb-border;
     -fx-border-radius: 8;
     -fx-padding: 12;
-    -fx-pref-width: 520;
+    -fx-min-width: 420;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0, 0, 6);
 }
 
@@ -2163,9 +2235,38 @@
     -fx-text-fill: -sb-text;
 }
 
-.filter-field,
+.filter-field {
+    -fx-pref-width: 110;
+}
+
 .filter-operator {
-    -fx-pref-width: 140;
+    -fx-pref-width: 100;
+}
+
+.filter-rule .combo-box,
+.filter-rule .menu-button,
+.filter-rule .text-field {
+    -fx-font-size: 12px;
+    -fx-padding: 0;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+}
+
+.filter-rule .text-field {
+    -fx-padding: 0 8 0 8;
+}
+
+.filter-title {
+    -fx-font-family: "Roboto Medium";
+}
+
+.filter-panel .label.filter-title {
+    -fx-text-fill: -sb-text;
+}
+
+.filter-foot {
+    -fx-border-color: -sb-border transparent transparent transparent;
+    -fx-padding: 8 0 0 0;
 }
 
 .filter-options {
@@ -2174,14 +2275,13 @@
     -fx-background-radius: 6;
 }
 
-.filter-clear {
-    -fx-background-color: transparent;
-    -fx-text-fill: -sb-text-2;
-    -fx-font-size: 12px;
-}
-
+.filter-clear,
 .filter-clear:hover {
-    -fx-text-fill: -sb-text;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -sb-accent;
+    -fx-font-size: 12px;
+    -fx-padding: 0;
 }
 
 .filter-panel .label {

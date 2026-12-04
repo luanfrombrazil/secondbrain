@@ -88,7 +88,7 @@ class SavedViewsTest {
         ListRow row = ListBridge.row(track, card);
         assertEquals("Disponível", row.cells().get(ListBridge.STATE).text());
         assertEquals("2º", row.cells().get(ListBridge.SELECTION + "term").text());
-        assertEquals("50%", row.cells().get(ListBridge.PROGRESS).text());
+        assertEquals("1/2", row.cells().get(ListBridge.PROGRESS).text());
         assertEquals("1/2", row.cells().get(ListBridge.TASKS).text());
         assertTrue(row.cells().get(ListBridge.NEXT_DATE).text().startsWith("Prova · "));
         assertNull(row.cells().get(ListBridge.WORKS));

@@ -35,7 +35,7 @@ class CalendarBridgeTest {
         french.properties().add(DateProperty.onDay("", DAY));
         languages.cards().add(french);
 
-        List<CalendarEntry> all = CalendarBridge.entries(List.of(engineering, languages), Set.of(), DAY, DAY.plusDays(30));
+        List<CalendarEntry> all = CalendarBridge.entries(List.of(engineering, languages), Set.of(), (t, c) -> true, DAY, DAY.plusDays(30));
 
         assertEquals(List.of("Prova · Cálculo II", "Lista · Limites", "Lista · Limites", "Lista · Limites", "Francês"),
                 all.stream().map(CalendarEntry::label).toList());
@@ -45,7 +45,7 @@ class CalendarBridgeTest {
                 all.stream().filter(e -> e.cardId().equals("b")).map(CalendarEntry::day).toList());
 
         assertEquals(List.of("Prova · Cálculo II", "Lista · Limites", "Lista · Limites", "Lista · Limites"),
-                CalendarBridge.entries(List.of(engineering, languages), Set.of("l"), DAY, DAY.plusDays(30))
+                CalendarBridge.entries(List.of(engineering, languages), Set.of("l"), (t, c) -> true, DAY, DAY.plusDays(30))
                         .stream().map(CalendarEntry::label).toList());
     }
 
@@ -57,7 +57,7 @@ class CalendarBridgeTest {
         card.properties().add(DateProperty.at("Monitoria", DAY, java.time.LocalTime.of(18, 0)));
         track.cards().add(card);
 
-        List<CalendarEntry> all = CalendarBridge.entries(List.of(track), Set.of(), DAY, DAY);
+        List<CalendarEntry> all = CalendarBridge.entries(List.of(track), Set.of(), (t, c) -> true, DAY, DAY);
 
         assertEquals(java.time.LocalTime.of(15, 30), all.get(0).end());
         assertEquals(null, all.get(1).end());

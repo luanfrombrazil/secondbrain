@@ -268,6 +268,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
 
             @Override
+            public void createCard() {
+                createCardInList();
+            }
+
+            @Override
             public void columnsChanged(List<String> columns) {
                 changeView(LIST, view -> view.withOption("columns", List.copyOf(columns)));
             }
@@ -278,7 +283,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         });
         calendarView.setSource(this);
-        calendarView.setOnModeChange(this::saveSettings);
+        calendarView.setOnModeChange(() -> {
+            saveSettings();
+            changeView(CALENDAR, view -> view.withOption("mode", calendarView.mode().name()));
+        });
         overlay.setPickOnBounds(false);
         // The name field of a new card closes, and nothing is created, at any click outside it:
         // the canvas never takes the focus, so losing it is not enough.
@@ -419,6 +427,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final List<String> VIEWS = List.of("graph", "kanban", LIST, "calendar", SHELF);
     /** The views of a track, where the card editor and the filter belong. */
     private static final List<String> TRACK_VIEWS = List.of("graph", "kanban", LIST);
+    private static final String CALENDAR = "calendar";
 
     private static List<io.github.luanfrombrazil.secondbrain.shell.BarModule> modules() {
         var view = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.VIEW;
@@ -473,8 +482,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         leaveNote();
         openView = id;
         activeDoc = null;
-        if ("calendar".equals(id)) {
-            calendarView.refresh();
+        if (CALENDAR.equals(id)) {
+            refreshCalendar();
         } else if (SHELF.equals(id)) {
             scanLibrary();
         }
@@ -537,7 +546,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         boolean list = activeDoc == null && LIST.equals(openView);
         listTools.setVisible(list);
         listTools.setManaged(list);
-        boolean views = onTrack && editor != null;
+        boolean views = filteredModule() != null && editor != null;
         viewTools.setVisible(views);
         viewTools.setManaged(views);
         if (views) {
@@ -1709,7 +1718,40 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         Track track = editor.track();
         track.setDisplay(change.apply(track.display()));
+        keepGraphChoices(views("graph"));
         attempt(() -> vault.saveTrack(track));
+    }
+
+    /** The graph's view holds what the graph shows now, so another view of it can be different. */
+    private void keepGraphChoices(SavedViews saved) {
+        Track.Display display = editor.track().display();
+        Map<String, Object> data = new HashMap<>();
+        data.put("layout", display.layout());
+        data.put("backdrop", display.backdrop());
+        data.put("connections", display.connections());
+        data.put("links", display.links());
+        data.values().removeIf(java.util.Objects::isNull);
+        saved.update(saved.current().withOption("display", data));
+    }
+
+    /** Another view of the module was chosen: its choices come with it, besides its filter. */
+    private void viewChosen(String module) {
+        Track track = editor.track();
+        if ("graph".equals(module) && views(module).current().options().get("display") instanceof Map<?, ?> data) {
+            track.setDisplay(new Track.Display(data.get("layout") instanceof String l ? l : null,
+                    data.get("backdrop") instanceof String b ? b : null,
+                    data.get("connections") instanceof Boolean c ? c : null,
+                    data.get("links") instanceof Boolean l ? l : null));
+            Layout before = graphView.currentLayout();
+            applyDisplay(track);
+            if (graphView.currentLayout() != before) {
+                graphView.reorganize(graphView.currentLayout());
+            }
+        } else if (KANBAN.equals(module)) {
+            fillKanbanTools();
+        }
+        attempt(() -> vault.saveTrack(track));
+        applyView(module);
     }
 
     /** The track's display, field by field, or the default of the settings, or the app's own. */
@@ -1763,20 +1805,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (fillingKanbanTools || editor == null || grouping.getValue() == null || sorting.getValue() == null) {
             return;
         }
-        Map<String, Object> choice = new HashMap<>();
-        choice.put("group", grouping.getValue().key());
-        choice.put("sort", sorting.getValue().name());
-        choice.put("descending", descending.isSelected());
-        kanbanChoices.put(editor.track().id(), choice);
-        saveSettings();
-        showBoard();
+        changeView(KANBAN, view -> view.withOption("group", grouping.getValue().key())
+                .withOption("sort", sorting.getValue().name()).withOption("descending", descending.isSelected()));
     }
 
     /** Fills the board's controls with the open track's selections and its saved choice. */
     private void fillKanbanTools() {
         fillingKanbanTools = true;
         Track track = editor.track();
-        Map<String, Object> choice = kanbanChoices.getOrDefault(track.id(), Map.of());
+        // Kept in the view; before there were views, it was in the settings.
+        Map<String, Object> choice = views(KANBAN).current().options();
+        if (!choice.containsKey("group")) {
+            choice = kanbanChoices.getOrDefault(track.id(), Map.of());
+        }
         List<KanbanBridge.Grouping> options = new ArrayList<>(List.of(KanbanBridge.Grouping.STATE));
         track.selections().forEach(s -> options.add(KanbanBridge.Grouping.selection(s.id())));
         options.add(KanbanBridge.Grouping.TYPE);
@@ -1806,9 +1847,24 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         String first = switch (module) {
             case KANBAN -> "Kanban";
             case LIST -> "Lista";
+            case CALENDAR -> "Calendário";
             default -> "Grafo";
         };
         return SavedViews.of(editor.track(), module, first);
+    }
+
+    /** The module shown in the center, when it has views and a filter. */
+    private String filteredModule() {
+        return activeDoc == null && CALENDAR.equals(openView) ? CALENDAR : shownModule();
+    }
+
+    private void refreshCalendar() {
+        if (editor != null && views(CALENDAR).current().options().get("mode") instanceof String mode
+                && !mode.equals(calendarView.mode().name())) {
+            calendarView.setMode("WEEK".equals(mode) ? CalendarView.Mode.WEEK : CalendarView.Mode.MONTH);
+        } else {
+            calendarView.refresh();
+        }
     }
 
     /** The module shown in the center, when it is one of the track's views. */
@@ -1833,6 +1889,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         switch (module) {
             case KANBAN -> showBoard();
             case LIST -> showList();
+            case CALENDAR -> refreshCalendar();
             default -> fadeFiltered();
         }
         refreshViewTools();
@@ -1877,9 +1934,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void listTools() {
         Button columns = iconButton("list", "Colunas");
         columns.setOnAction(e -> listView.chooseColumns(columns));
-        Button create = iconButton("plus", "Novo card");
-        create.setOnAction(e -> createCardInList());
-        listTools.getChildren().setAll(columns, create);
+        listTools.getChildren().setAll(columns);
         listTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         listTools.setVisible(false);
         listTools.setManaged(false);
@@ -1914,7 +1969,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void refreshViewTools() {
-        String module = shownModule();
+        String module = filteredModule();
         if (module == null || editor == null) {
             return;
         }
@@ -1927,7 +1982,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** The saved views of the module: pick one, save the one shown as a new one, rename or delete it. */
     private void showViewsMenu() {
-        String module = shownModule();
+        String module = filteredModule();
         if (module == null) {
             return;
         }
@@ -1939,10 +1994,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             item.setToggleGroup(choices);
             item.setSelected(view.id().equals(saved.current().id()));
             item.setOnAction(a -> {
+                if ("graph".equals(module)) {
+                    keepGraphChoices(saved);
+                }
                 saved.select(view.id());
-                Track track = editor.track();
-                attempt(() -> vault.saveTrack(track));
-                applyView(module);
+                viewChosen(module);
             });
             items.add(item);
         }
@@ -1956,9 +2012,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         delete.setOnAction(a -> {
             SavedViews fresh = views(module);
             if (fresh.delete(fresh.current().id())) {
-                Track track = editor.track();
-                attempt(() -> vault.saveTrack(track));
-                applyView(module);
+                viewChosen(module);
             }
         });
         items.addAll(List.of(saveAs, rename, delete));
@@ -1973,7 +2027,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         };
         TextField field = renaming == null
                 ? io.github.luanfrombrazil.secondbrain.ui.InlineName.field("Nome da visualização", name -> {
-                    views(module).saveAs(name);
+                    SavedViews saved = views(module);
+                    if ("graph".equals(module)) {
+                        keepGraphChoices(saved);
+                    }
+                    saved.saveAs(name);
                     Track track = editor.track();
                     attempt(() -> vault.saveTrack(track));
                     applyView(module);
@@ -1994,19 +2052,23 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             filterPopup.hide();
             return;
         }
-        String module = shownModule();
+        String module = filteredModule();
         if (module == null || editor == null) {
             return;
         }
         io.github.luanfrombrazil.secondbrain.filter.FilterPanel panel = new io.github.luanfrombrazil.secondbrain.filter.FilterPanel(
                 FilterBridge.fields(editor.track()), views(module).current().filter(),
-                filter -> changeView(module, view -> view.withFilter(filter)));
+                filter -> changeView(module, view -> view.withFilter(filter)), () -> {
+                    filterPopup.hide();
+                    nameView(module, null);
+                });
         panel.getStylesheets().setAll(getScene() == null ? List.of() : getScene().getStylesheets());
         filterPopup = new javafx.stage.Popup();
         filterPopup.setAutoHide(true);
+        filterPopup.setAnchorLocation(javafx.stage.PopupWindow.AnchorLocation.CONTENT_TOP_RIGHT);
         filterPopup.getContent().setAll(panel);
         javafx.geometry.Bounds box = filterButton.localToScreen(filterButton.getBoundsInLocal());
-        filterPopup.show(filterButton, Math.max(0, box.getMaxX() - 520), box.getMaxY() + 6);
+        filterPopup.show(filterButton, box.getMaxX(), box.getMaxY() + 6);
     }
 
     /** For tests: the filter panel when it is open. */
@@ -3303,7 +3365,17 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public List<CalendarEntry> entries(java.time.LocalDate from, java.time.LocalDate to) {
-        return CalendarBridge.entries(vault.tracks(), hiddenCalendars, from, to);
+        return CalendarBridge.entries(vault.tracks(), hiddenCalendars, calendarFilter(), from, to);
+    }
+
+    /** The filter of the calendar's view is of the open track, and holds for the cards of all of them. */
+    private java.util.function.BiPredicate<Track, Card> calendarFilter() {
+        if (editor == null) {
+            return (track, card) -> true;
+        }
+        Filter.Group filter = views(CALENDAR).current().filter();
+        Track home = editor.track();
+        return (track, card) -> FilterBridge.accepts(filter, home, track, card);
     }
 
     @Override
@@ -3313,7 +3385,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public List<CalendarSource.Undated> undated() {
-        return editor == null ? List.of() : CalendarBridge.undated(editor.track(), editor.level());
+        return editor == null ? List.of() : CalendarBridge.undated(editor.track(), filtered(CALENDAR));
     }
 
     @Override

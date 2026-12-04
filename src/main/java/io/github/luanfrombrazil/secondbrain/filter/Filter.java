@@ -205,8 +205,8 @@ public final class Filter {
                 default -> false;
             };
             case Text text -> {
-                String have = text.text().toLowerCase(Locale.ROOT);
-                String want = wanted.isEmpty() ? "" : wanted.getFirst().toLowerCase(Locale.ROOT);
+                String have = plain(text.text());
+                String want = wanted.isEmpty() ? "" : plain(wanted.getFirst());
                 yield switch (rule.operator()) {
                     case CONTAINS -> have.contains(want);
                     case NOT_CONTAINS -> !have.contains(want);
@@ -265,6 +265,12 @@ public final class Filter {
             case Number number -> false;
             case Dates dates -> dates.days().isEmpty();
         };
+    }
+
+    /** Without accents or capitals: "calculo" finds Cálculo. */
+    private static String plain(String text) {
+        return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT);
     }
 
     private static boolean intersects(Collection<String> have, List<String> wanted) {

@@ -47,9 +47,12 @@ public final class FilterPanel extends VBox {
 
     private final List<Field> fields;
     private final Consumer<Filter.Group> changed;
+    private final Runnable saveAsView;
     private final EditedGroup root;
 
-    public FilterPanel(List<Field> fields, Filter.Group filter, Consumer<Filter.Group> changed) {
+    /** @param saveAsView keeps the rules as a view of their own */
+    public FilterPanel(List<Field> fields, Filter.Group filter, Consumer<Filter.Group> changed, Runnable saveAsView) {
+        this.saveAsView = saveAsView;
         this.fields = List.copyOf(fields);
         this.changed = changed;
         this.root = edited(filter);
@@ -64,7 +67,37 @@ public final class FilterPanel extends VBox {
     }
 
     private void draw() {
-        getChildren().setAll(groupBox(root, null));
+        Label title = new Label("Filtros");
+        title.getStyleClass().add("filter-title");
+        HBox head = new HBox(title, space());
+        head.setAlignment(Pos.CENTER_LEFT);
+        if (!root.items.isEmpty()) {
+            Button clear = new Button("Limpar");
+            clear.getStyleClass().add("filter-clear");
+            clear.setFocusTraversable(false);
+            clear.setOnAction(e -> {
+                root.items.clear();
+                root.join = Filter.Join.ALL;
+                draw();
+                emit();
+            });
+            head.getChildren().add(clear);
+        }
+        Button save = new Button("Salvar como visualização");
+        save.setOnAction(e -> saveAsView.run());
+        HBox foot = new HBox(space(), save);
+        foot.getStyleClass().add("filter-foot");
+        getChildren().setAll(head, groupBox(root, null), foot);
+        // The panel is as wide as its rules ask for.
+        if (getScene() != null && getScene().getWindow() != null) {
+            getScene().getWindow().sizeToScene();
+        }
+    }
+
+    private static Pane space() {
+        Pane space = new Pane();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        return space;
     }
 
     private void emit() {
@@ -95,9 +128,7 @@ public final class FilterPanel extends VBox {
                     group.negated = not.isSelected();
                     emit();
                 });
-                Pane space = new Pane();
-                HBox.setHgrow(space, Priority.ALWAYS);
-                head.getChildren().addAll(not, space, remove(() -> {
+                head.getChildren().addAll(not, space(), remove(() -> {
                     parent.items.remove(group);
                     draw();
                     emit();
@@ -126,19 +157,6 @@ public final class FilterPanel extends VBox {
                 emit();
             });
             adds.getChildren().add(addGroup);
-            if (!group.items.isEmpty()) {
-                Pane space = new Pane();
-                HBox.setHgrow(space, Priority.ALWAYS);
-                Button clear = new Button("Limpar");
-                clear.getStyleClass().add("filter-clear");
-                clear.setOnAction(e -> {
-                    group.items.clear();
-                    group.join = Filter.Join.ALL;
-                    draw();
-                    emit();
-                });
-                adds.getChildren().addAll(space, clear);
-            }
         }
         adds.setAlignment(Pos.CENTER_LEFT);
         box.getChildren().add(adds);
@@ -210,9 +228,7 @@ public final class FilterPanel extends VBox {
             HBox.setHgrow(value, Priority.ALWAYS);
             row.getChildren().add(value);
         } else {
-            Pane space = new Pane();
-            HBox.setHgrow(space, Priority.ALWAYS);
-            row.getChildren().add(space);
+            row.getChildren().add(space());
         }
         row.getChildren().add(remove(() -> {
             group.items.remove(rule);
