@@ -347,6 +347,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     }
                 });
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(moduleBar);
+        day = new DayBridge(vault, dayHost(), java.time.LocalDateTime.now());
+        getChildren().add(day.board());
         homeView = new io.github.luanfrombrazil.secondbrain.home.HomeView(homeActions());
         searchPanel = new io.github.luanfrombrazil.secondbrain.search.SearchPanel(
                 query -> SearchBridge.find(vault.tracks(), query, this::readNote), id -> {
@@ -394,6 +396,119 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         // The app opens on the start page (Início B), in a tab of its own.
         openHome();
         scanLibrary();
+    }
+
+    /** The Foco, the reminders and the inbox. */
+    private final DayBridge day;
+
+    DayBridge day() {
+        return day;
+    }
+
+    /** The notices sit in the corner, over whatever the window shows. */
+    @Override
+    protected void layoutChildren() {
+        super.layoutChildren();
+        if (day != null) {
+            javafx.scene.layout.Region board = day.board();
+            board.autosize();
+            board.relocate(getWidth() - board.getWidth() - 16, getHeight() - board.getHeight() - 16);
+        }
+    }
+
+    private DayBridge.Host dayHost() {
+        return new DayBridge.Host() {
+            @Override
+            public void ring(double progress, javafx.scene.paint.Color color) {
+                moduleBar.setRing(FOCUS, progress, color);
+            }
+
+            @Override
+            public void dialog(javafx.scene.Parent box) {
+                showDialog(box);
+            }
+
+            @Override
+            public void showWindow() {
+                if (getScene() != null && getScene().getWindow() instanceof Stage stage) {
+                    stage.show();
+                    stage.setIconified(false);
+                    stage.toFront();
+                    stage.requestFocus();
+                }
+            }
+
+            @Override
+            public boolean windowFocused() {
+                return getScene() != null && getScene().getWindow() != null && getScene().getWindow().isFocused();
+            }
+
+            @Override
+            public void openCard(String id) {
+                openCardNote(id);
+            }
+
+            @Override
+            public void moveCard(String id, Track to) {
+                moveCardToTrack(id, to);
+            }
+
+            @Override
+            public void changed() {
+                rebuildExplorer();
+                if (editor != null && editor.track() == vault.inbox()) {
+                    showLevel(false);
+                }
+                calendarView.refresh();
+            }
+
+            @Override
+            public void failed(IOException error) {
+                status.setText("Erro: " + error.getMessage());
+            }
+        };
+    }
+
+    private final javafx.stage.Popup dialog = new javafx.stage.Popup();
+    /** A dialog that came up with the window closed or minimized waits for it. */
+    private javafx.scene.Parent waitingDialog;
+
+    /** A box over the whole window, which goes dark; null takes it away. */
+    private void showDialog(javafx.scene.Parent box) {
+        dialog.hide();
+        waitingDialog = null;
+        if (box == null) {
+            return;
+        }
+        if (getScene() == null || !(getScene().getWindow() instanceof Stage stage) || !stage.isShowing() || stage.isIconified()) {
+            waitingDialog = box;
+            return;
+        }
+        StackPane shade = new StackPane(new javafx.scene.Group(box));
+        shade.getStyleClass().addAll("root", "library-search-shade");
+        shade.getStylesheets().setAll(getScene().getStylesheets());
+        shade.setPrefSize(getWidth(), getHeight());
+        dialog.setAutoFix(false);
+        dialog.getContent().setAll(shade);
+        javafx.geometry.Bounds bounds = localToScreen(getBoundsInLocal());
+        dialog.show(this, bounds.getMinX(), bounds.getMinY());
+    }
+
+    /** Once a second, while the app runs. */
+    void tick(java.time.LocalDateTime now) {
+        day.tick(now);
+        if (waitingDialog != null) {
+            showDialog(waitingDialog);
+        }
+    }
+
+    /** The note of today in the Diário, made the first time it is asked for. */
+    private void openTodayNote() {
+        attempt(() -> {
+            Card note = vault.diaryNote(java.time.LocalDate.now());
+            rebuildExplorer();
+            openCardNote(note.id());
+        });
     }
 
     /** For tests: whether a note and a card are open for editing. */
@@ -451,6 +566,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String EXPLORER = "explorer";
     private static final String SETTINGS = "settings";
     private static final String VAULT = "vault";
+    private static final String FOCUS = "focus";
     private static final String SHELF = "shelf";
     private static final List<String> VIEWS = List.of("graph", "kanban", LIST, "calendar", SHELF);
     /** The views of a track, where the card editor and the filter belong. */
@@ -468,6 +584,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(LIST, "Lista", "list", shift(KeyCode.I), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SHELF, "Estante", "shelf", shift(KeyCode.L), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(FOCUS, "Foco", "tomato", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SETTINGS, "Configurações", "sliders", null, action, true));
     }
@@ -485,6 +602,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     openSettings();
                 } else if (VAULT.equals(module.id())) {
                     vaultMenu();
+                } else if (FOCUS.equals(module.id())) {
+                    moduleBar.withButton(FOCUS, button -> day.focus().open(button, barOnRight));
                 }
             }
         }
@@ -1229,6 +1348,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             @Override
             public void newTrack() {
                 fromHome(MainView.this::createTrack);
+            }
+
+            @Override
+            public void today() {
+                fromHome(MainView.this::openTodayNote);
             }
 
             @Override
@@ -2441,7 +2565,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
         Button close = windowButton("close", "Fechar");
         close.getStyleClass().add("window-close");
-        close.setOnAction(e -> javafx.application.Platform.exit());
+        // As Alt F4: the app may prefer to stay in the tray.
+        close.setOnAction(e -> {
+            javafx.stage.Window window = close.getScene().getWindow();
+            javafx.stage.WindowEvent request = new javafx.stage.WindowEvent(window, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST);
+            window.fireEvent(request);
+        });
         HBox buttons = new HBox(0, minimize, maximize, close);
         buttons.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         buttons.setMinHeight(TITLE_BAR);
@@ -2726,7 +2855,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             // Right click on a track: Parâmetros › Preâmbulo and Tipos, and Apagar.
             cell.setOnContextMenuRequested(e -> {
                 Entry entry = cell.getItem();
-                if (entry == null || entry.track() == null) {
+                if (entry == null || entry.track() == null || entry.card() == null && entry.track() == vault.inbox()) {
                     return;
                 }
                 if (entry.card() != null) {
@@ -3057,7 +3186,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             add.getStyleClass().add("explorer-add");
             add.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             add.setOnAction(e -> createCardInTrack(entry.track(), add));
-            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("layers", 14), name, count, add);
+            row.getChildren().addAll(io.github.luanfrombrazil.secondbrain.ui.Icons.icon(
+                    entry.track() == vault.inbox() ? "vault" : "layers", 14), name, count, add);
         } else {
             // Shown under the mouse: opens this card expanded in the graph, up close.
             Button expand = iconButton("chevron-down", "Expandir no grafo");
@@ -3207,6 +3337,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
      * A card's inner notes are listed only when the user asks for it in the settings, or while
      * that card's inner graph is open, so a card does not look like a mere folder.
      */
+    /** The inbox comes first, while it has cards. */
+    private List<Track> tracksAndInbox() {
+        List<Track> all = new ArrayList<>(vault.tracks());
+        if (!vault.inbox().cards().isEmpty()) {
+            all.addFirst(vault.inbox());
+        }
+        return all;
+    }
+
     private void rebuildExplorer() {
         explorerLevel = editor == null ? null : editor.parent();
         openPath.clear();
@@ -3215,7 +3354,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         TreeItem<Entry> root = new TreeItem<>();
         String search = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(java.util.Locale.ROOT);
-        for (Track track : vault.tracks()) {
+        for (Track track : tracksAndInbox()) {
             TreeItem<Entry> item = new TreeItem<>(new Entry(track, null, null));
             item.setExpanded(true);
             addCards(item, track, null, track.cards(), search);
@@ -3490,7 +3629,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private java.util.Optional<Located> locate(String cardId) {
-        for (Track track : vault.tracks()) {
+        for (Track track : tracksAndInbox()) {
             Located found = locate(track, null, track.cards(), cardId);
             if (found != null) {
                 return java.util.Optional.of(found);
@@ -3529,7 +3668,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public List<CalendarEntry> entries(java.time.LocalDate from, java.time.LocalDate to) {
-        return CalendarBridge.entries(vault.tracks(), hiddenCalendars, calendarFilter(), from, to);
+        List<CalendarEntry> entries = new ArrayList<>(
+                CalendarBridge.entries(vault.tracks(), hiddenCalendars, calendarFilter(), from, to));
+        entries.addAll(day.entries(from, to));
+        return entries;
+    }
+
+    @Override
+    public void createReminder(String text, java.time.LocalDate day, java.time.LocalTime time) {
+        this.day.createReminder(text, day, time);
+    }
+
+    @Override
+    public void openToday() {
+        openTodayNote();
     }
 
     /** The filter of the calendar's view is of the open track, and holds for the cards of all of them. */
@@ -3566,6 +3718,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** Moves the whole date, or the whole series of a repeating one, by the days dragged. */
     @Override
     public void moveDate(String cardId, String dateUid, java.time.LocalDate from, java.time.LocalDate to) {
+        if (cardId.startsWith(DayBridge.REMINDER)) {
+            day.moveReminder(dateUid, to, null);
+            return;
+        }
         locate(cardId).ifPresent(found -> dateOf(found.card(), dateUid).ifPresent(date -> attempt(() -> {
             long days = java.time.temporal.ChronoUnit.DAYS.between(from, to);
             editorFor(found.track()).updateDate(found.card(), date.movedTo(date.day().plusDays(days)));
@@ -3575,6 +3731,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public void setDateTime(String cardId, String dateUid, java.time.LocalTime time) {
+        if (cardId.startsWith(DayBridge.REMINDER)) {
+            day.moveReminder(dateUid, null, time);
+            return;
+        }
         locate(cardId).ifPresent(found -> dateOf(found.card(), dateUid)
                 .filter(date -> !java.util.Objects.equals(date.time(), time))
                 .ifPresent(date -> attempt(() -> {
@@ -3617,6 +3777,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public void setDateEnd(String cardId, String dateUid, java.time.LocalTime end) {
+        if (cardId.startsWith(DayBridge.REMINDER)) {
+            calendarView.refresh();
+            return;
+        }
         locate(cardId).ifPresent(found -> dateOf(found.card(), dateUid)
                 .filter(date -> !java.util.Objects.equals(date.endTime(), end))
                 .ifPresent(date -> attempt(() -> {
@@ -3662,6 +3826,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** Opens the card's editor; a card of another level or track is opened where it lives. */
     @Override
     public void openCard(String id) {
+        if (id.startsWith(DayBridge.REMINDER)) {
+            day.openReminder(id.substring(DayBridge.REMINDER.length()));
+            return;
+        }
         if (vault.elements().containsKey(id)) {
             elementClicked(id);
             return;
@@ -3687,6 +3855,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         editor.level().stream().filter(c -> c.id().equals(id)).findFirst().ifPresent(card -> {
             cardEditor = new CardEditorPane(editor, card, new CardEditorPane.Host() {
+                @Override
+                public List<Track> moveTargets() {
+                    return vault.inbox().cards().contains(card) ? vault.tracks() : List.of();
+                }
+
+                @Override
+                public void moveTo(Track track) {
+                    moveCardToTrack(card.id(), track);
+                }
+
                 @Override
                 public void edited() {
                     afterEdit();
@@ -4163,6 +4341,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** Stops watching the folder. */
     void close() throws IOException {
         watcher.close();
+        day.close();
         closeNoteEditor();
         composer.close();
         readers.values().forEach(io.github.luanfrombrazil.secondbrain.reader.ReaderView::close);

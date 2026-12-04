@@ -21,6 +21,7 @@ public final class Card {
     private final List<Card> innerCards = new ArrayList<>();
     private double[] fixedPoint;
     private Integer column;
+    private java.time.LocalDateTime captured;
     private final Set<String> refusedSections = new LinkedHashSet<>();
     private NoteColor noteColor;
     private CardShape shape;
@@ -117,6 +118,15 @@ public final class Card {
 
     public void setNoteColor(NoteColor noteColor) {
         this.noteColor = noteColor;
+    }
+
+    /** When it was captured into the inbox, or null for a card made in a track. */
+    public java.time.LocalDateTime captured() {
+        return captured;
+    }
+
+    public void setCaptured(java.time.LocalDateTime captured) {
+        this.captured = captured;
     }
 
     /** The tape drawn when the card was created; a card from before that gets one from its id. */

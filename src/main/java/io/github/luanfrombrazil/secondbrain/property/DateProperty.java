@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,10 +28,47 @@ import java.util.UUID;
  * @param status       CONFIRMED, TENTATIVE or CANCELLED; the card's state never becomes this
  * @param lastModified LAST-MODIFIED: decides who wins a conflict
  * @param sequence     SEQUENCE: goes up each time the day or the time changes
+ * @param alarms       VALARM: how many minutes before the start each notice comes, negative for after it
  */
 public record DateProperty(String uid, String name, String description, LocalDateTime start, LocalDateTime end,
                            boolean allDay, String timeZone, String recurrence, String status, Instant lastModified,
-                           int sequence) implements Property {
+                           int sequence, List<Integer> alarms) implements Property {
+
+    private static final int DAY_MINUTES = 24 * 60;
+    /** The notices of an all-day date come at 9:00. */
+    private static final int MORNING = 9 * 60;
+
+    public DateProperty {
+        alarms = List.copyOf(alarms);
+    }
+
+    public DateProperty(String uid, String name, String description, LocalDateTime start, LocalDateTime end,
+                        boolean allDay, String timeZone, String recurrence, String status, Instant lastModified,
+                        int sequence) {
+        this(uid, name, description, start, end, allDay, timeZone, recurrence, status, lastModified, sequence, List.of());
+    }
+
+    public DateProperty withAlarms(Collection<Integer> minutes) {
+        return new DateProperty(uid, name, description, start, end, allDay, timeZone, recurrence, status, now(),
+                sequence, minutes.stream().distinct().sorted().toList());
+    }
+
+    /** The notices to choose from, for a date with a time or without one. */
+    public static List<Integer> alarmChoices(boolean allDay) {
+        return allDay ? List.of(-MORNING, DAY_MINUTES - MORNING, 2 * DAY_MINUTES - MORNING, 7 * DAY_MINUTES - MORNING)
+                : List.of(0, 5, 10, 30, 60, DAY_MINUTES);
+    }
+
+    /** The same notices for a date that gained or lost its time. */
+    private List<Integer> alarmsFor(boolean willBeAllDay) {
+        if (willBeAllDay == allDay) {
+            return alarms;
+        }
+        return alarms.stream().map(minutes -> {
+            int days = Math.ceilDiv(minutes, DAY_MINUTES);
+            return willBeAllDay ? Math.max(0, days) * DAY_MINUTES - MORNING : days * DAY_MINUTES;
+        }).distinct().toList();
+    }
 
     public static final String KIND = "date";
     public static final String CONFIRMED = "CONFIRMED";
@@ -61,7 +100,7 @@ public record DateProperty(String uid, String name, String description, LocalDat
         }
         LocalDateTime newEnd = endTime == null || !endTime.isAfter(start.toLocalTime()) ? null : day().atTime(endTime);
         return new DateProperty(uid, name, description, start, newEnd, false, timeZone, recurrence, status,
-                now(), sequence + 1);
+                now(), sequence + 1, alarms);
     }
 
     /** The time it ends on its own day, or null when it has no end there. */
@@ -89,7 +128,7 @@ public record DateProperty(String uid, String name, String description, LocalDat
 
     public DateProperty withName(String newName) {
         return new DateProperty(uid, newName, description, start, end, allDay, timeZone, recurrence, status,
-                now(), sequence);
+                now(), sequence, alarms);
     }
 
     /**
@@ -98,7 +137,7 @@ public record DateProperty(String uid, String name, String description, LocalDat
     public DateProperty movedTo(LocalDate day) {
         long days = ChronoUnit.DAYS.between(day(), day);
         return new DateProperty(uid, name, description, start.plusDays(days), end == null ? null : end.plusDays(days),
-                allDay, timeZone, recurrence, status, now(), sequence + 1);
+                allDay, timeZone, recurrence, status, now(), sequence + 1, alarms);
     }
 
     /**
@@ -108,17 +147,18 @@ public record DateProperty(String uid, String name, String description, LocalDat
         if (time == null) {
             return new DateProperty(uid, name, description, day().atStartOfDay(),
                     end == null ? null : end.toLocalDate().atStartOfDay(), true, null, recurrence, status,
-                    now(), sequence + 1);
+                    now(), sequence + 1, alarmsFor(true));
         }
         LocalDateTime newStart = day().atTime(time);
         LocalDateTime newEnd = end == null || allDay ? null : newStart.plus(Duration.between(start, end));
         return new DateProperty(uid, name, description, newStart, newEnd, false,
-                timeZone == null ? ZoneId.systemDefault().getId() : timeZone, recurrence, status, now(), sequence + 1);
+                timeZone == null ? ZoneId.systemDefault().getId() : timeZone, recurrence, status, now(), sequence + 1,
+                alarmsFor(false));
     }
 
     public DateProperty withRecurrence(String rule) {
         return new DateProperty(uid, name, description, start, end, allDay, timeZone,
-                rule == null || rule.isBlank() ? null : rule.strip(), status, now(), sequence + 1);
+                rule == null || rule.isBlank() ? null : rule.strip(), status, now(), sequence + 1, alarms);
     }
 
     private static Instant now() {
@@ -138,7 +178,9 @@ public record DateProperty(String uid, String name, String description, LocalDat
                 (String) data.get("recurrence"),
                 (String) data.getOrDefault("status", CONFIRMED),
                 data.get("lastModified") == null ? Instant.EPOCH : Instant.parse((String) data.get("lastModified")),
-                data.get("sequence") instanceof Number n ? n.intValue() : 0);
+                data.get("sequence") instanceof Number n ? n.intValue() : 0,
+                data.get("alarms") instanceof List<?> list ? list.stream().filter(Number.class::isInstance)
+                        .map(n -> ((Number) n).intValue()).toList() : List.of());
     }
 
     /** A day ("2026-11-20") or a day with a time ("2026-11-20T14:00"). */
@@ -177,6 +219,9 @@ public record DateProperty(String uid, String name, String description, LocalDat
         data.put("status", status);
         data.put("lastModified", lastModified.toString());
         data.put("sequence", sequence);
+        if (!alarms.isEmpty()) {
+            data.put("alarms", alarms);
+        }
         return data;
     }
 }

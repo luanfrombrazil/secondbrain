@@ -62,6 +62,7 @@ public final class CalendarView extends BorderPane {
     private final VBox side = new VBox(6);
     private CalendarSource source;
     private LocalDate shown = LocalDate.now();
+
     private Mode mode = Mode.MONTH;
     private Runnable onModeChange = () -> { };
 
@@ -134,7 +135,14 @@ public final class CalendarView extends BorderPane {
         next.getStyleClass().add("icon-button");
         next.setOnAction(e -> step(1));
         Button today = new Button("Hoje");
-        today.setOnAction(e -> showDay(LocalDate.now()));
+        today.setOnAction(e -> {
+            if (shown.equals(LocalDate.now())) {
+                source.openToday();
+            } else {
+                showDay(LocalDate.now());
+            }
+        });
+
         period.getStyleClass().add("calendar-period");
         ToggleGroup group = new ToggleGroup();
         month.setToggleGroup(group);
@@ -339,15 +347,26 @@ public final class CalendarView extends BorderPane {
         if (creator != null) {
             creator.hide();
         }
-        Label when = new Label("Novo card · " + day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        Label when = new Label(day.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                 + (hour == null ? " · dia todo" : " · " + hour + (end == null ? "" : " – " + end)));
         when.getStyleClass().add("row-detail");
+        ToggleButton card = new ToggleButton("Card");
+        ToggleButton reminder = new ToggleButton("Lembrete");
+        ToggleGroup kinds = new ToggleGroup();
+        card.setToggleGroup(kinds);
+        reminder.setToggleGroup(kinds);
+        card.setSelected(true);
+        kinds.selectedToggleProperty().addListener((o, was, now) -> {
+            if (now == null) {
+                was.setSelected(true);
+            }
+        });
         javafx.scene.control.TextField title = new javafx.scene.control.TextField();
-        title.setPromptText("Título do card");
+        title.setPromptText("Título");
         title.setPrefWidth(240);
         Label hint = new Label("Enter cria · Esc cancela");
         hint.getStyleClass().add("shortcut-hint");
-        VBox box = new VBox(8, when, title, hint);
+        VBox box = new VBox(8, new HBox(6, card, reminder), when, title, hint);
         box.getStyleClass().add("creator-popup");
         box.getStylesheets().addAll(getScene().getStylesheets());
         javafx.stage.Popup popup = new javafx.stage.Popup();
@@ -357,7 +376,9 @@ public final class CalendarView extends BorderPane {
             String text = title.getText().strip();
             popup.hide();
             if (!text.isEmpty()) {
-                if (end == null) {
+                if (reminder.isSelected()) {
+                    source.createReminder(text, day, hour);
+                } else if (end == null) {
                     source.createCard(text, day, hour);
                 } else {
                     source.createCard(text, day, hour, end);

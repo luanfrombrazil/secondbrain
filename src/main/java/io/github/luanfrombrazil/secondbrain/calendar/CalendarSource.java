@@ -47,6 +47,14 @@ public interface CalendarSource {
     default void setDateEnd(String cardId, String dateUid, LocalTime end) {
     }
 
+    /** A reminder of no card, made where a card would be. */
+    default void createReminder(String text, LocalDate day, LocalTime time) {
+    }
+
+    /** Hoje, with the day already shown: its note. */
+    default void openToday() {
+    }
+
     /** A double click on a date. */
     void openCard(String cardId);
 }

@@ -18,7 +18,7 @@ mvn javafx:run
 ```
 
 - A classe principal é `io.github.luanfrombrazil.secondbrain.app.SecondBrainApp`.
-- O plugin passa `--enable-native-access=javafx.graphics`, para o JavaFX usar acesso nativo sem aviso no Java 25.
+- O plugin passa `--enable-native-access` para o JavaFX e para o app, que usam acesso nativo sem aviso no Java 25. O app chama o `user32` do Windows direto, pela API de memória externa do Java, para o atalho global da caixa de entrada.
 - O projeto é um módulo Java (`module-info.java`): `io.github.luanfrombrazil.secondbrain`, que requer `javafx.controls` e exporta o pacote `app` para o `javafx.graphics`.
 - O visual vem de CSS, em `src/main/resources/.../app/secondbrain.css`.
 

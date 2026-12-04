@@ -1,21 +1,36 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
+import io.github.luanfrombrazil.secondbrain.desk.TrayDesk;
+import io.github.luanfrombrazil.secondbrain.desk.WindowsKeys;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import io.github.luanfrombrazil.secondbrain.vault.VaultInUseException;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Application;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.DataFormat;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
 /** Opens the last vault, or asks for one. */
@@ -28,6 +43,9 @@ public class SecondBrainApp extends Application {
     private Stage window;
     private Vault vault;
     private MainView mainView;
+    private TrayDesk tray;
+    private WindowsKeys keys;
+    private final Timeline clock = new Timeline();
 
     @Override
     public void start(Stage stage) {
@@ -42,6 +60,16 @@ public class SecondBrainApp extends Application {
         io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
         window.setTitle("SecondBrain");
         window.setScene(scene);
+        javafx.application.Platform.setImplicitExit(false);
+        // With a vault open, closing the window leaves the app in the tray, where its reminders go on.
+        window.setOnCloseRequest(e -> {
+            e.consume();
+            if (tray != null && mainView != null) {
+                window.hide();
+            } else {
+                javafx.application.Platform.exit();
+            }
+        });
         window.show();
 
         String last = preferences.get(LAST_VAULT, null);
@@ -92,15 +120,109 @@ public class SecondBrainApp extends Application {
             window.getScene().setRoot(mainView);
             window.setTitle("SecondBrain · " + folder.getFileName());
             preferences.put(LAST_VAULT, folder.toString());
+            stayInTray();
         } catch (VaultInUseException e) {
-            message.setText("Acervo em uso por outra instância.");
+            callOther(folder);
         } catch (IOException e) {
             message.setText("Não foi possível abrir o acervo: " + e.getMessage());
         }
     }
 
+    private void stayInTray() {
+        if (tray == null) {
+            tray = TrayDesk.install(this::showWindow, javafx.application.Platform::exit);
+        }
+        if (tray != null) {
+            mainView.day().setDesk(tray);
+        }
+        if (keys == null) {
+            keys = WindowsKeys.listen(this::capture);
+        }
+        clock.getKeyFrames().setAll(new KeyFrame(Duration.seconds(1), e -> {
+            mainView.tick(LocalDateTime.now());
+            if (vault.calledByOther()) {
+                showWindow();
+            }
+        }));
+        clock.setCycleCount(Animation.INDEFINITE);
+        clock.playFromStart();
+    }
+
+    private void showWindow() {
+        window.show();
+        window.setIconified(false);
+        window.toFront();
+        window.requestFocus();
+    }
+
+    /** The app already runs, maybe only in the tray: it shows its window, and this one goes away. */
+    private void callOther(Path folder) {
+        message.setText("Acervo em uso por outra instância.");
+        try {
+            Path call = Vault.callOther(folder);
+            PauseTransition wait = new PauseTransition(Duration.seconds(3));
+            wait.setOnFinished(e -> {
+                if (!call.toFile().delete()) {
+                    javafx.application.Platform.exit();
+                }
+            });
+            wait.play();
+        } catch (IOException e) {
+            message.setText("Acervo em uso por outra instância.");
+        }
+    }
+
+    /**
+     * The shortcut was pressed in some program. What is selected there is copied through the clipboard,
+     * which then gets back what it had.
+     */
+    private void capture(WindowsKeys pressed) {
+        Map<DataFormat, Object> before = onWindow(SecondBrainApp::clipboard);
+        boolean copied = pressed.copySelection();
+        javafx.application.Platform.runLater(() -> {
+            Clipboard clipboard = Clipboard.getSystemClipboard();
+            String text = clipboard.getString();
+            if (copied && before != null) {
+                clipboard.setContent(before);
+            }
+            mainView.day().openCapture(text, window.getScene().getStylesheets());
+        });
+    }
+
+    private static Map<DataFormat, Object> clipboard() {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        Map<DataFormat, Object> content = new HashMap<>();
+        for (DataFormat format : List.of(DataFormat.PLAIN_TEXT, DataFormat.HTML, DataFormat.RTF, DataFormat.URL,
+                DataFormat.IMAGE, DataFormat.FILES)) {
+            Object value = clipboard.hasContent(format) ? clipboard.getContent(format) : null;
+            if (value != null) {
+                content.put(format, value);
+            }
+        }
+        return content;
+    }
+
+    private static <T> T onWindow(Supplier<T> action) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        javafx.application.Platform.runLater(() -> {
+            try {
+                result.complete(action.get());
+            } catch (RuntimeException e) {
+                result.complete(null);
+            }
+        });
+        return result.join();
+    }
+
     @Override
     public void stop() throws IOException {
+        clock.stop();
+        if (keys != null) {
+            keys.close();
+        }
+        if (tray != null) {
+            tray.close();
+        }
         if (mainView != null) {
             mainView.close();
         }

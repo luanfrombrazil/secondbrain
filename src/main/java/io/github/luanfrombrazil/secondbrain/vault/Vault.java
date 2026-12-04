@@ -90,12 +90,63 @@ public final class Vault implements AutoCloseable {
     private static final List<String> TRACK_COLORS = List.of("#4f8fea", "#e7b53c", "#47b26b", "#8f7fd1",
             "#e0524d", "#5cc7bd", "#e8a25c", "#d66ba0");
 
+    /** The id of the inbox in the cards' files, and of the Diário among the tracks. */
+    private static final String INBOX = "inbox";
+    private static final String DIARY = "diary";
+    private static final int CAPTURED_TITLE = 60;
+    private final Track inbox = new Track(INBOX, "Caixa de entrada", "#9da0a8", "Caixa de entrada");
+
+    /** The cards with no track yet (D-89): it has no states and no types, and is not in {@link #tracks}. */
+    public Track inbox() {
+        return inbox;
+    }
+
+    /** A card in the inbox with that text: its first line is the title, and all of it goes to the note. */
+    public Card capture(String text, java.time.LocalDateTime when) throws IOException {
+        String whole = text.strip();
+        String title = whole.lines().findFirst().orElse("").replaceAll("[\\\\{}]", "").strip();
+        if (title.length() > CAPTURED_TITLE) {
+            int space = title.lastIndexOf(' ', CAPTURED_TITLE);
+            title = title.substring(0, space > CAPTURED_TITLE / 2 ? space : CAPTURED_TITLE) + "…";
+        }
+        Card card = createCard(inbox, null, title);
+        card.setCaptured(when.truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+        saveCard(inbox, card, null);
+        Files.writeString(notePath(card), NoteDocument.compose(inbox.preamble(), title,
+                "\\begin{document}\n\\maketitle\n\n" + TexText.escape(whole) + "\n\n\\end{document}"), StandardCharsets.UTF_8);
+        return card;
+    }
+
+    /** The note of that day in the Diário (D-90), made now when the day has none. */
+    public Card diaryNote(java.time.LocalDate day) throws IOException {
+        Track diary = tracks.stream().filter(track -> DIARY.equals(track.id())).findFirst().orElse(null);
+        if (diary == null) {
+            diary = createTrack(DIARY, "Diário");
+        }
+        for (Card card : diary.cards()) {
+            if (baseName(card).equals(day.toString()) || card.properties().stream().anyMatch(property ->
+                    property instanceof io.github.luanfrombrazil.secondbrain.property.DateProperty date
+                            && date.allDay() && date.name().isEmpty() && date.day().equals(day))) {
+                return card;
+            }
+        }
+        Card card = createCard(diary, null, day.format(java.time.format.DateTimeFormatter.ofPattern(
+                "d 'de' MMMM 'de' yyyy", java.util.Locale.of("pt", "BR"))), day.toString());
+        card.properties().add(io.github.luanfrombrazil.secondbrain.property.DateProperty.onDay("", day));
+        saveCard(diary, card, null);
+        return card;
+    }
+
     public Track createTrack(String name) throws IOException {
+        return createTrack(UUID.randomUUID().toString(), name);
+    }
+
+    private Track createTrack(String id, String name) throws IOException {
         String folder = Slug.unique(name, slug -> Files.exists(root.resolve(slug)));
         Files.createDirectories(root.resolve(folder));
         // Each track is a calendar with its own color, as the Google "Meus calendários" (5.7).
         String color = TRACK_COLORS.get(tracks.size() % TRACK_COLORS.size());
-        Track track = new Track(UUID.randomUUID().toString(), name, color, folder);
+        Track track = new Track(id, name, color, folder);
         track.states().add(new StateOption("blocked", "Bloqueado", "#e5484d", StateOption.Category.BLOCKED));
         track.states().add(new StateOption("available", "Disponível", "#b07d12", StateOption.Category.AVAILABLE));
         track.states().add(new StateOption("in-progress", "Em andamento", "#3574f0", StateOption.Category.IN_PROGRESS));
@@ -111,11 +162,15 @@ public final class Vault implements AutoCloseable {
      * @param parent the card whose inner graph receives the new one, or null for the track's root
      */
     public Card createCard(Track track, Card parent, String title) throws IOException {
+        return createCard(track, parent, title, title);
+    }
+
+    private Card createCard(Track track, Card parent, String title, String fileName) throws IOException {
         Path folder = parent == null
                 ? root.resolve(track.folder())
                 : root.resolve(withoutExtension(parent.notePath()));
         Files.createDirectories(folder);
-        String slug = Slug.unique(title, s -> Files.exists(folder.resolve(s + ".tex")));
+        String slug = Slug.unique(fileName, s -> Files.exists(folder.resolve(s + ".tex")));
         Path note = folder.resolve(slug + ".tex");
         Files.writeString(note, noteTemplate(track, title), StandardCharsets.UTF_8);
 
@@ -131,6 +186,9 @@ public final class Vault implements AutoCloseable {
     }
 
     public void saveTrack(Track track) throws IOException {
+        if (track == inbox) {
+            return;
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("version", VERSION);
         data.put("id", track.id());
@@ -197,6 +255,9 @@ public final class Vault implements AutoCloseable {
         }
         if (card.column() != null) {
             data.put("column", card.column());
+        }
+        if (card.captured() != null) {
+            data.put("captured", card.captured().toString());
         }
         List<Map<String, Object>> properties = new ArrayList<>();
         for (Property property : card.properties()) {
@@ -720,7 +781,7 @@ public final class Vault implements AutoCloseable {
     }
 
     private Path dataFile(String name) {
-        if (!name.matches("[a-z][a-z0-9-]*")) {
+        if (!name.matches("[a-z][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*")) {
             throw new IllegalArgumentException("Not a data file name: " + name);
         }
         return root.resolve(APP_FOLDER).resolve(name + ".yaml");
@@ -758,6 +819,26 @@ public final class Vault implements AutoCloseable {
         }
     }
 
+    /** Asks the app that has this vault open to show its window; it deletes the file when it does. */
+    public static Path callOther(Path root) throws IOException {
+        Path call = callFile(root);
+        Files.createDirectories(call.getParent());
+        Files.writeString(call, "");
+        return call;
+    }
+
+    public boolean calledByOther() {
+        try {
+            return Files.deleteIfExists(callFile(root));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static Path callFile(Path root) {
+        return root.resolve(APP_FOLDER).resolve("cache").resolve("show-window");
+    }
+
     @Override
     public void close() throws IOException {
         lock.release();
@@ -774,7 +855,7 @@ public final class Vault implements AutoCloseable {
                     point == null ? null : new double[]{((Number) point.get(0)).doubleValue(), ((Number) point.get(1)).doubleValue()});
             elements.put(element.id(), element);
         }
-        Map<String, Track> byId = new HashMap<>();
+        Map<String, Track> byId = new HashMap<>(Map.of(INBOX, inbox));
         for (Path file : yamlFiles("tracks")) {
             Track track = readTrack(YamlFiles.read(file));
             tracks.add(track);
@@ -877,6 +958,9 @@ public final class Vault implements AutoCloseable {
         }
         if (data.get("column") instanceof Number column) {
             card.setColumn(column.intValue());
+        }
+        if (data.get("captured") instanceof String captured) {
+            card.setCaptured(java.time.LocalDateTime.parse(captured));
         }
         for (Map<String, Object> entry : (List<Map<String, Object>>) data.getOrDefault("properties", List.of())) {
             Properties.fromData((String) entry.get("kind"), entry).ifPresent(card.properties()::add);

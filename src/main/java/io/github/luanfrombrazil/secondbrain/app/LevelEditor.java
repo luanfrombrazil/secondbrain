@@ -394,6 +394,11 @@ public final class LevelEditor {
 
     /** States by category, types and selections by name: what the other track calls the same thing. */
     private void adoptTrackValues(Card card, Track to) {
+        if (track.states().isEmpty() && card.property(StateProperty.class).isEmpty()) {
+            // Out of the inbox, which has no states.
+            to.firstOption(io.github.luanfrombrazil.secondbrain.track.StateOption.Category.AVAILABLE)
+                    .ifPresent(option -> card.properties().add(new StateProperty(option.id())));
+        }
         card.property(StateProperty.class).ifPresent(state -> {
             var category = track.option(state.optionId()).map(io.github.luanfrombrazil.secondbrain.track.StateOption::category);
             var target = to.option(state.optionId()).or(() -> category.flatMap(to::firstOption));

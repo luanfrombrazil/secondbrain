@@ -4,6 +4,7 @@ import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.card.CardShape;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
 import io.github.luanfrombrazil.secondbrain.card.NoteColor;
+import io.github.luanfrombrazil.secondbrain.property.AlarmText;
 import io.github.luanfrombrazil.secondbrain.property.DateProperty;
 import io.github.luanfrombrazil.secondbrain.property.ProgressProperty;
 import io.github.luanfrombrazil.secondbrain.property.Property;
@@ -60,6 +61,14 @@ final class CardEditorPane extends BorderPane {
     /** What the panel asks of the main screen. */
     interface Host {
         void edited();
+
+        /** The tracks a card of the inbox can go to; none for a card that already has one. */
+        default List<Track> moveTargets() {
+            return List.of();
+        }
+
+        default void moveTo(Track track) {
+        }
 
         void showError(IOException error);
 
@@ -294,6 +303,13 @@ final class CardEditorPane extends BorderPane {
                 }
             });
         }
+        List<Track> targets = host.moveTargets();
+        if (!targets.isEmpty()) {
+            List<Choice> places = new ArrayList<>(List.of(new Choice(null, "Mover para trilha")));
+            targets.forEach(target -> places.add(new Choice(target.id(), target.name())));
+            chips.getChildren().add(chip(places, null, id -> targets.stream().filter(t -> t.id().equals(id)).findFirst()
+                    .ifPresent(target -> javafx.application.Platform.runLater(() -> host.moveTo(target)))));
+        }
         chips.getChildren().add(typeChip[0]);
         // The shape is the card's own (D-105): the chip changes this card alone. A card with an
         // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.
@@ -394,6 +410,39 @@ final class CardEditorPane extends BorderPane {
         return section;
     }
 
+    /** The notices of a date, each with its ×, and the button that adds one. */
+    private Node alarms(DateProperty date) {
+        VBox rows = new VBox(4);
+        for (int minutes : date.alarms()) {
+            Label text = new Label(AlarmText.describe(minutes, date.allDay()), Icons.icon("clock", 14));
+            text.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            HBox row = new HBox(6, text, removeButton(() -> apply(() -> editor.updateDate(card, date.withAlarms(
+                    date.alarms().stream().filter(m -> m != minutes).toList())))));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("editor-row");
+            rows.getChildren().add(row);
+        }
+        Button add = addButton("Adicionar aviso");
+        add.setOnAction(e -> {
+            javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+            for (int minutes : DateProperty.alarmChoices(date.allDay())) {
+                if (!date.alarms().contains(minutes)) {
+                    javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(AlarmText.describe(minutes, date.allDay()));
+                    item.setOnAction(a -> {
+                        List<Integer> all = new ArrayList<>(date.alarms());
+                        all.add(minutes);
+                        apply(() -> editor.updateDate(card, date.withAlarms(all)));
+                    });
+                    menu.getItems().add(item);
+                }
+            }
+            menu.show(add, javafx.geometry.Side.BOTTOM, 0, 2);
+        });
+        rows.getChildren().add(add);
+        return rows;
+    }
+
     private Node dateFields(DateProperty date) {
         TextField name = new TextField(date.name());
         name.setPromptText("Nome (prova, entrega...)");
@@ -422,6 +471,7 @@ final class CardEditorPane extends BorderPane {
         when.setAlignment(Pos.CENTER_LEFT);
         VBox fields = new VBox(6, name, when);
         fields.getChildren().addAll(repetition(date));
+        fields.getChildren().add(alarms(date));
         fields.getStyleClass().add("date-fields");
         return fields;
     }

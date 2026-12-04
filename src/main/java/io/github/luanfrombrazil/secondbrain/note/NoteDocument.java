@@ -90,8 +90,19 @@ public final class NoteDocument {
         if (source.contains("\\includegraphics") && !TexEdits.loadsGraphicx(preamble) && !TexEdits.loadsGraphicx(source)) {
             start += "\\usepackage{graphicx}\n";
         }
-        return start + references(preamble, source) + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + title + "}\n\\author{}\n"
+        return start + references(preamble, source) + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + titleInTex(title) + "}\n\\author{}\n"
                 + overrides(source) + "\n" + SOURCE_MARK;
+    }
+
+    /** A title may hold LaTeX, such as $x^2$, but a loose % or & in it would break the note. */
+    static String titleInTex(String title) {
+        String tex = title.replaceAll("(?<!\\\\)([%&#])", "\\\\$1");
+        long dollars = tex.replace("\\$", "").chars().filter(c -> c == '$').count();
+        if (dollars > 0 && dollars % 2 == 0 || tex.contains("\\(")) {
+            return tex;
+        }
+        return tex.replaceAll("(?<!\\\\)\\$", "\\\\\\$").replaceAll("(?<!\\\\)_", "\\\\_")
+                .replaceAll("(?<!\\\\)\\^", "\\\\^{}");
     }
 
     /** Copies the note's own commands to the header, so they count wherever they were written. */

@@ -70,6 +70,9 @@ public final class HomeView extends ScrollPane {
 
         void commands();
 
+        /** The note of the day in the Diário. */
+        void today();
+
         void openCard(String id);
 
         void openBook(String id);
@@ -85,6 +88,7 @@ public final class HomeView extends ScrollPane {
         setHbarPolicy(ScrollBarPolicy.NEVER);
         HBox shortcuts = new HBox(8,
                 shortcut("document", "Nova nota", "Ctrl N", actions::newNote),
+                shortcut("calendar", "Hoje", null, actions::today),
                 shortcut("vault", "Nova trilha", "Ctrl Shift N", actions::newTrack),
                 shortcut("search", "Ir para arquivo", "Ctrl Space", actions::goToFile),
                 shortcut("command", "Comandos", "Ctrl P", actions::commands));
@@ -108,10 +112,14 @@ public final class HomeView extends ScrollPane {
     }
 
     private Node shortcut(String icon, String name, String keys, Runnable action) {
-        Label key = new Label(keys);
-        key.getStyleClass().add("key-hint");
         Label text = new Label(name);
-        HBox content = new HBox(8, Icons.icon(icon, 16), text, key);
+        HBox content = new HBox(8, Icons.icon(icon, 16), text);
+        content.setMinHeight(20);
+        if (keys != null) {
+            Label key = new Label(keys);
+            key.getStyleClass().add("key-hint");
+            content.getChildren().add(key);
+        }
         content.setAlignment(Pos.CENTER_LEFT);
         Button button = new Button();
         button.setGraphic(content);

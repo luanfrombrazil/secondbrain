@@ -712,6 +712,8 @@ classDiagram
 - **Journal (futuro):** as sessões e as respostas guardadas são a base de um journal com métricas ao longo do tempo (minutos por dia, sequência de dias, média de produtividade). Por isso as respostas ficam com o texto e o tipo da pergunta da época, para uma pergunta editada depois não mudar o passado (proposta).
 - **Onde fica:** `.secondbrain/focus/settings.yaml` e as sessões em `.secondbrain/focus/sessions/<ano>-<mês>.yaml` (proposta).
 
+**Como ficou no app (dezembro de 2026):** a última parte da sessão fica com os minutos que sobram (65 min dá 25, 5, 25, 5 e 5). A sessão vai até 240 min, quatro voltas do relógio. Sessões encerradas antes do fim guardam o que foi feito; as de menos de 1 minuto não são guardadas. O tempo com o computador suspenso não conta.
+
 **Caixa de entrada (D-89).** Um lugar para cards soltos, sem trilha, para anotar rápido sem escolher onde. Depois o usuário move cada card para uma trilha (arrastando no explorador ou pelo editor do card).
 
 - **Atalho do sistema:** funciona em qualquer programa do Windows, mesmo com o app minimizado (o app continua rodando na bandeja, ver D-91).
@@ -720,10 +722,14 @@ classDiagram
 - **Título e texto:** o título é a primeira linha (cortada), e o texto inteiro vai para o corpo da nota `.tex`, com os caracteres especiais do LaTeX escapados (proposta). A data da captura fica registrada no card.
 - **No disco:** uma pasta `Caixa de entrada/` na raiz do acervo, que não é trilha e não tem estados nem tipos; no explorador aparece no topo, acima das trilhas (proposta).
 
+- **Como ficou no app:** o atalho é **Ctrl Alt Espaço**. O texto selecionado é copiado com Ctrl Insert, porque Ctrl C interromperia um programa rodando no terminal, e a área de transferência volta ao que era. Shift Enter quebra linha. A caixa aparece no explorador enquanto tem cards, e o editor de um card dela tem **Mover para trilha**.
+
 **Nota diária (D-90).** Uma trilha especial **Diário**, com um card por dia, ligada ao calendário. A caixa de entrada e o Diário são coisas separadas: capturar não escreve na nota do dia.
 
 - **Criada só quando usada:** a nota de hoje nasce quando o usuário clica em **Hoje** (tela inicial ou calendário) ou começa a escrever nela. Dias sem uso não têm nota.
 - Cada nota diária é um card com uma Data de dia inteiro naquele dia, então aparece no calendário como qualquer outra Data. O nome do arquivo é a data (`2026-11-29.tex`) (proposta).
+
+- **Como ficou no app:** a tela inicial tem o botão **Hoje**. No calendário, o botão Hoje volta ao dia atual e, se o dia atual já está na tela, abre a nota dele. O título é a data por extenso.
 
 **Lembretes e notificações (D-91).** Seguem o `VALARM` do iCalendar.
 
@@ -737,6 +743,7 @@ classDiagram
 - **Dois jeitos:** avisos dentro de uma **Data** de card, ou **lembretes soltos**, sem card, que também aparecem no calendário. O lembrete solto é a exceção à regra "Data é o único jeito de pôr algo no calendário".
 - **Notificação nativa do Windows:** ao fechar a janela o app fica na bandeja do sistema e avisa mesmo minimizado. Clicar na notificação abre o card (ou o lembrete).
 - **Silêncio no Foco:** durante um bloco de foco os avisos esperam a próxima pausa, como no Focus Sessions.
+- **Como ficou no app:** cada aviso aparece num quadro no canto da janela, com os botões (Abrir card ou Concluir, e Adiar 10 min), e também como notificação do Windows quando a janela não está em uso. A notificação do Windows não tem botões; clicar nela abre o card ou o lembrete. Os avisos de uma Data de dia inteiro saem às 9:00. O que venceu com o app fechado, até 24 horas antes, aparece quando ele abre. O lembrete solto é criado no calendário, na mesma caixinha do novo card. Fechar a janela deixa o app na bandeja; **Sair**, no menu do ícone, encerra. Abrir o app de novo mostra a janela do que já está rodando.
 - **Onde fica:** os avisos ficam na Data, no YAML do card; os lembretes soltos em `.secondbrain/reminders.yaml` (proposta).
 
 ### 2.4 Como o modelo aparece no disco

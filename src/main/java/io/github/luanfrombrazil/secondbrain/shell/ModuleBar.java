@@ -20,8 +20,12 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.ArcType;
+import javafx.scene.shape.Circle;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,6 +70,7 @@ public final class ModuleBar extends VBox {
     private final VBox top = new VBox();
     private final VBox bottom = new VBox();
     private final Host host;
+    private final Map<String, Ring> rings = new HashMap<>();
     private String active;
     private boolean onRight;
     private boolean panelRight;
@@ -94,6 +99,34 @@ public final class ModuleBar extends VBox {
     public void setActive(String id) {
         active = id;
         buttons.forEach((key, button) -> paint(key, button));
+    }
+
+    private record Ring(double progress, Color color) {
+    }
+
+    /** A ring around the icon of a module, filled from 0 to 1; a negative number takes it away. */
+    public void setRing(String id, double progress, Color color) {
+        Ring before = progress < 0 ? rings.remove(id) : rings.put(id, new Ring(progress, color));
+        if (buttons.containsKey(id) && (before != null || progress >= 0)) {
+            paint(id, buttons.get(id));
+        }
+    }
+
+    private static Node[] ring(Ring ring) {
+        Circle track = new Circle(13, null);
+        track.setStroke(Color.web("#43454a"));
+        track.setStrokeWidth(2);
+        Arc done = new Arc(0, 0, 13, 13, 90, -360 * Math.min(1, ring.progress()));
+        done.setType(ArcType.OPEN);
+        done.setFill(null);
+        done.setStroke(ring.color());
+        done.setStrokeWidth(2);
+        // The arc alone would be centered by what it covers so far, not by its circle.
+        Pane arc = new Pane(done);
+        done.setCenterX(14);
+        done.setCenterY(14);
+        arc.setMaxSize(28, 28);
+        return new Node[]{track, arc};
     }
 
     public String active() {
@@ -168,7 +201,11 @@ public final class ModuleBar extends VBox {
         Region mark = new Region();
         mark.getStyleClass().add("module-mark");
         mark.setVisible(open);
-        StackPane graphic = new StackPane(Icons.icon(module.icon(), ICON, open ? ACTIVE : IDLE), mark);
+        Ring ring = rings.get(id);
+        StackPane graphic = new StackPane(Icons.icon(module.icon(), ICON, open || ring != null ? ACTIVE : IDLE), mark);
+        if (ring != null) {
+            graphic.getChildren().addAll(0, List.of(ring(ring)));
+        }
         StackPane.setAlignment(mark, onRight ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
         graphic.setMinSize(WIDTH, 40);
         graphic.setPrefSize(WIDTH, 40);
