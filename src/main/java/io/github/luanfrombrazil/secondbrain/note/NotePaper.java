@@ -92,6 +92,11 @@ public final class NotePaper extends BorderPane {
         setOpen(false);
     }
 
+    /** A double click on the paper, to open the note where that point was written (5.9). */
+    public void setOnPoint(PdfView.PointHandler handler) {
+        pdf.setOnPoint(handler);
+    }
+
     private void setOpen(boolean value) {
         open = value;
         // "<" only on the strip; open, the paper is narrowed by its edge.

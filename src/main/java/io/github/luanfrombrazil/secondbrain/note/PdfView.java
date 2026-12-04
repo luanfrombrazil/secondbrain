@@ -98,6 +98,8 @@ public final class PdfView extends BorderPane {
     private final LinkedHashSet<Integer> kept = new LinkedHashSet<>();
     /** The view left the window and let its document go. */
     private boolean released;
+    private PointHandler onPoint;
+    private List<SyncTex.Area> marked = List.of();
 
     public PdfView() {
         pages.setAlignment(Pos.TOP_CENTER);
@@ -109,6 +111,7 @@ public final class PdfView extends BorderPane {
             }
         });
         scroll.vvalueProperty().addListener((o, a, b) -> drawVisible());
+        pages.setOnMouseClicked(this::pointed);
 
         Button out = smallButton(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("minus", 14), "Diminuir");
         out.setOnAction(e -> setManualZoom(zoom / ZOOM_STEP));
@@ -171,6 +174,73 @@ public final class PdfView extends BorderPane {
         return button;
     }
 
+    /** A point of a page, in PDF points from its top left; pages start at 0. */
+    public interface PointHandler {
+        void at(int page, double x, double y);
+    }
+
+    /** A double click on the paper. */
+    public void setOnPoint(PointHandler handler) {
+        onPoint = handler;
+    }
+
+    /** Marks these lines of the paper and brings them to the middle; none takes the mark away. */
+    public void mark(List<SyncTex.Area> areas) {
+        marked = List.copyOf(areas);
+        drawMarks();
+        if (!marked.isEmpty() && marked.getFirst().page() < pages.getChildren().size()) {
+            SyncTex.Area first = marked.getFirst();
+            double unit = DPI / 72 * zoom;
+            double top = pages.getChildren().get(first.page()).getBoundsInParent().getMinY() + first.y() * unit;
+            double view = scroll.getViewportBounds().getHeight();
+            double from = scroll.getVvalue() * Math.max(0, pages.getHeight() - view);
+            // What is already on screen does not move.
+            if (top < from + 20 || top + first.height() * unit > from + view - 20) {
+                scroll.setVvalue(Math.clamp((top - view / 2) / Math.max(1, pages.getHeight() - view), 0, 1));
+            }
+        }
+    }
+
+
+    private void drawMarks() {
+        double unit = DPI / 72 * zoom;
+        for (int i = 0; i < pages.getChildren().size(); i++) {
+            StackPane sheet = (StackPane) pages.getChildren().get(i);
+            sheet.getChildren().removeIf(n -> n.getStyleClass().contains("pdf-marks"));
+            javafx.scene.layout.Pane layer = new javafx.scene.layout.Pane();
+            layer.getStyleClass().add("pdf-marks");
+            layer.setMouseTransparent(true);
+            for (SyncTex.Area area : marked) {
+                if (area.page() == i) {
+                    javafx.scene.shape.Rectangle mark = new javafx.scene.shape.Rectangle((area.x() - 3) * unit,
+                            (area.y() - 2) * unit, (area.width() + 6) * unit, (area.height() + 4) * unit);
+                    mark.getStyleClass().add("pdf-mark");
+                    layer.getChildren().add(mark);
+                }
+            }
+            if (!layer.getChildren().isEmpty()) {
+                sheet.getChildren().add(layer);
+            }
+        }
+    }
+
+    private void pointed(javafx.scene.input.MouseEvent e) {
+        if (onPoint == null || e.getButton() != javafx.scene.input.MouseButton.PRIMARY || e.getClickCount() != 2) {
+            return;
+        }
+        for (int i = 0; i < pages.getChildren().size(); i++) {
+            javafx.scene.Node sheet = pages.getChildren().get(i);
+            javafx.geometry.Point2D at = sheet.sceneToLocal(e.getSceneX(), e.getSceneY());
+            if (at.getX() >= 0 && at.getY() >= 0 && at.getX() <= sheet.getLayoutBounds().getWidth()
+                    && at.getY() <= sheet.getLayoutBounds().getHeight()) {
+                double unit = DPI / 72 * zoom;
+                onPoint.at(i, at.getX() / unit, at.getY() / unit);
+                e.consume();
+                return;
+            }
+        }
+    }
+
     public void setToolbarVisible(boolean visible) {
         toolbar.setVisible(visible);
         toolbar.setManaged(visible);
@@ -196,6 +266,8 @@ public final class PdfView extends BorderPane {
      */
     public void show(Path pdf) {
         current = pdf;
+        marked = List.of();
+        drawMarks();
         long request = ++generation;
         PAINTER.submit(() -> {
             if (request != generation) {
@@ -315,6 +387,7 @@ public final class PdfView extends BorderPane {
         view.setSmooth(true);
         view.setFitWidth(sizes.get(index)[0] * zoom);
         sheet.getChildren().setAll(view);
+        drawMarks();
         drawnFor.set(index, request);
         kept.remove(index);
         kept.add(index);
@@ -380,6 +453,7 @@ public final class PdfView extends BorderPane {
                 view.setFitWidth(width);
             }
         }
+        drawMarks();
         updateZoomLabel();
         Platform.runLater(this::drawVisible);
     }

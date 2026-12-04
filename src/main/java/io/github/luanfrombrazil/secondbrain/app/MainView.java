@@ -3270,7 +3270,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             workspace.setRight(null);
             return;
         }
-        workspace.setRight(new NotePaper(vault.pdfPath(card), () -> openNoteEditor(card)));
+        NotePaper paper = new NotePaper(vault.pdfPath(card), () -> openNoteEditor(card));
+        paper.setOnPoint((page, x, y) -> {
+            openNoteEditor(card);
+            if (noteEditor != null) {
+                // Once the note has its place on screen, so the line can come to the middle.
+                NoteEditorPane opened = noteEditor;
+                javafx.application.Platform.runLater(() -> opened.showSource(page, x, y));
+            }
+        });
+        workspace.setRight(paper);
     }
 
     /** A checkbox on the card: the same edit as in the card editor, so it can be undone and the state follows. */

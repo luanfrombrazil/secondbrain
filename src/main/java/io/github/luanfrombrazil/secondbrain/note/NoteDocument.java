@@ -42,6 +42,13 @@ public final class NoteDocument {
         return (int) header(preamble, title, source).chars().filter(c -> c == '\n').count();
     }
 
+    /** The same for a whole file, such as the one a PDF was compiled from. */
+    public static int headerLines(String file) {
+        int mark = file.indexOf(SOURCE_MARK);
+        int begin = mark >= 0 ? mark + SOURCE_MARK.length() : Math.max(0, file.indexOf(BEGIN));
+        return (int) file.substring(0, begin).chars().filter(c -> c == '\n').count();
+    }
+
     private static String header(String preamble, String title, String source) {
         String start = preamble.endsWith("\n") ? preamble : preamble + "\n";
         // A figure needs graphicx: added here when neither the preamble nor the note loads it.

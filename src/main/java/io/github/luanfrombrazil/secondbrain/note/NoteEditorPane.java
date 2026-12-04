@@ -133,6 +133,13 @@ public final class NoteEditorPane extends BorderPane {
         code.getStyleClass().add("tex-code");
         code.setContextMenu(textMenu());
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::continueList);
+        code.setLineHighlighterFill(javafx.scene.paint.Color.web("#2e436e", 0.45));
+        code.setOnMouseClicked(e -> {
+            if (e.isShortcutDown() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                showOnPaper(code.getCurrentParagraph());
+            }
+        });
+        pdf.setOnPoint(this::showSource);
 
         code.textProperty().addListener((o, a, text) -> {
             code.setStyleSpans(0, TexHighlighter.styles(text));
@@ -610,6 +617,69 @@ public final class NoteEditorPane extends BorderPane {
         } catch (IOException e) {
             status.setText("Erro ao salvar: " + e.getMessage());
         }
+    }
+
+    /**
+     * Puts the cursor on the line of the note that made this point of the paper, and marks both.
+     * Without the compiler's map, such as in an old PDF, the note stays as it is.
+     */
+    public void showSource(int page, double x, double y) {
+        Optional<SyncTex.Source> source = syncTex().flatMap(map -> map.source(page, x, y));
+        if (source.isEmpty()) {
+            return;
+        }
+        List<String> compiled = compiledLines();
+        int line = TexEdits.sameLine(compiled, source.get().line() - 1 - compiledHeader, currentLines());
+        code.moveTo(line, 0);
+        code.showParagraphAtCenter(line);
+        code.setLineHighlighterOn(true);
+        code.requestFocus();
+        pdf.mark(syncTex().map(map -> map.areas(source.get().file(), source.get().line())).orElse(List.of()));
+    }
+
+    /** Ctrl and a click in the text: the paper shows where that line is. */
+    private void showOnPaper(int paragraph) {
+        List<String> compiled = compiledLines();
+        int line = TexEdits.sameLine(currentLines(), paragraph, compiled) + 1 + compiledHeader;
+        code.setLineHighlighterOn(true);
+        pdf.mark(syncTex().map(map -> map.areas(texFile.get().getFileName().toString(), line)).orElse(List.of()));
+    }
+
+    private SyncTex syncTex;
+    private java.nio.file.attribute.FileTime syncTexTime;
+    private int compiledHeader;
+
+    /** The compiler's map, read again when the PDF is another one. */
+    private Optional<SyncTex> syncTex() {
+        try {
+            java.nio.file.attribute.FileTime time = Files.getLastModifiedTime(pdfPath());
+            if (!time.equals(syncTexTime)) {
+                syncTexTime = time;
+                syncTex = SyncTex.beside(pdfPath()).orElse(null);
+            }
+        } catch (IOException e) {
+            syncTex = null;
+        }
+        return Optional.ofNullable(syncTex);
+    }
+
+    /** The lines of the note as the PDF was compiled, without what the app puts before them. */
+    private List<String> compiledLines() {
+        for (Path file : List.of(TectonicCompiler.textOf(pdfPath()), cacheFolder.resolve(texFile.get().getFileName()))) {
+            try {
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                compiledHeader = NoteDocument.headerLines(text);
+                return text.lines().skip(compiledHeader).toList();
+            } catch (IOException e) {
+                // an older compilation left only its copy of the note
+            }
+        }
+        compiledHeader = NoteDocument.headerLines(preamble.get(), title.get(), code.getText());
+        return currentLines();
+    }
+
+    private List<String> currentLines() {
+        return List.of(code.getText().split("\n", -1));
     }
 
     private void saveAndCompile() {

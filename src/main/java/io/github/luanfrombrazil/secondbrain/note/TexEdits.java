@@ -47,6 +47,26 @@ public final class TexEdits {
     private static final Pattern GRAPHICX = Pattern.compile(
             "(?m)^[^%\\n]*\\\\usepackage\\s*(?:\\[[^]]*])?\\s*\\{[^}]*\\bgraphicx\\b[^}]*}");
 
+    /**
+     * Where a line of one version of a text is in another: the closest line that says the same, or
+     * the same place when it was rewritten.
+     */
+    static int sameLine(java.util.List<String> from, int line, java.util.List<String> to) {
+        int place = Math.clamp(line, 0, Math.max(0, to.size() - 1));
+        if (line < 0 || line >= from.size()) {
+            return place;
+        }
+        String text = from.get(line).strip();
+        for (int away = 0; !text.isEmpty() && away < to.size(); away++) {
+            for (int at : new int[]{line + away, line - away}) {
+                if (at >= 0 && at < to.size() && to.get(at).strip().equals(text)) {
+                    return at;
+                }
+            }
+        }
+        return place;
+    }
+
     private TexEdits() {
     }
 

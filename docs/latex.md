@@ -67,7 +67,7 @@ O arquivo de uma nota no disco:
   - link, comentário, rótulo (`\label`/`\ref`), citação (`\cite`), figura e tabela;
   - lista.
 - **Destaque de sintaxe:** comandos em laranja, ambientes em verde-azulado, matemática em verde e argumentos em claro.
-- **Sincronia (SyncTeX):** a linha do cursor no `.tex` aparece realçada no trecho correspondente do PDF, e clicar no PDF leva à linha certa.
+- **Sincronia (SyncTeX):** um clique duplo no PDF leva à linha certa do `.tex`, e Ctrl + clique numa linha do `.tex` realça o trecho correspondente no PDF.
 - **Proposta:** um comando `/` no editor que insere LaTeX padrão (`\item`, `\cite`, `\href`) ou abre a busca.
 
 ## Compilação

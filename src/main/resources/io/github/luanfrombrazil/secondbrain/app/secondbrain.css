@@ -2140,6 +2140,10 @@
     -fx-fill: -sb-done;
 }
 
+.pdf-mark {
+    -fx-fill: rgba(53, 116, 240, 0.16);
+}
+
 .columns-panel {
     -fx-background-color: -sb-raised;
     -fx-background-radius: 8;

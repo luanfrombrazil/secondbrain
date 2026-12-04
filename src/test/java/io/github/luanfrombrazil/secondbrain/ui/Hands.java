@@ -36,6 +36,7 @@ public final class Hands {
 
     private final Deque<Runnable> steps = new ArrayDeque<>();
     private final CompletableFuture<Void> done = new CompletableFuture<>();
+    private static boolean control;
     private Robot robot;
     private Stage stage;
 
@@ -86,11 +87,12 @@ public final class Hands {
 
     /** The headless mouse says every click asks for a menu, and table headings ignore those. */
     private static void plainClick(MouseEvent e) {
-        if (e.isPopupTrigger() && e.getButton() == MouseButton.PRIMARY && (e.getEventType() == MouseEvent.MOUSE_PRESSED
-                || e.getEventType() == MouseEvent.MOUSE_RELEASED)) {
+        boolean button = e.getEventType() == MouseEvent.MOUSE_PRESSED || e.getEventType() == MouseEvent.MOUSE_RELEASED;
+        if (e.isPopupTrigger() && e.getButton() == MouseButton.PRIMARY && button
+                || control && !e.isControlDown() && (button || e.getEventType() == MouseEvent.MOUSE_CLICKED)) {
             e.consume();
             javafx.event.Event.fireEvent(e.getTarget(), new MouseEvent(e.getEventType(), e.getSceneX(), e.getSceneY(),
-                    e.getScreenX(), e.getScreenY(), e.getButton(), e.getClickCount(), e.isShiftDown(), e.isControlDown(),
+                    e.getScreenX(), e.getScreenY(), e.getButton(), e.getClickCount(), e.isShiftDown(), e.isControlDown() || control,
                     e.isAltDown(), e.isMetaDown(), e.isPrimaryButtonDown(), e.isMiddleButtonDown(), e.isSecondaryButtonDown(),
                     e.isSynthesized(), false, e.isStillSincePress(), e.getPickResult()));
         }
@@ -159,6 +161,7 @@ public final class Hands {
 
     public void key(KeyCode... keys) {
         then(() -> {
+            stage.requestFocus();
             for (KeyCode key : keys) {
                 robot.keyPress(key);
             }
@@ -167,6 +170,11 @@ public final class Hands {
             }
         });
         pause(8);
+    }
+
+    /** The clicks that follow are made with Ctrl held, which the headless keyboard cannot do. */
+    public void holdControl(boolean held) {
+        then(() -> control = held);
     }
 
     /** Writes in the field that has the focus. */

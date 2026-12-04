@@ -121,9 +121,17 @@ public final class TectonicCompiler {
         String output = log.toString();
         String name = texFile.getFileName().toString().replaceFirst("\\.tex$", "") + ".pdf";
         Path pdf = outputFolder.resolve(name);
-        return process.exitValue() == 0 && Files.exists(pdf)
-                ? new Result(pdf, List.of(), output)
-                : new Result(null, parseProblems(output), output);
+        if (process.exitValue() != 0 || !Files.exists(pdf)) {
+            return new Result(null, parseProblems(output), output);
+        }
+        // The next compilation may fail with another text; this one is the paper's.
+        Files.writeString(textOf(pdf), content, StandardCharsets.UTF_8);
+        return new Result(pdf, List.of(), output);
+    }
+
+    /** The text a PDF came from, kept beside it: the lines SyncTeX names are of this text. */
+    public static Path textOf(Path pdf) {
+        return pdf.resolveSibling(pdf.getFileName().toString().replaceFirst("\\.pdf$", "") + ".compiled");
     }
 
     /** The errors in Tectonic's output: TeX ones with their line first, then the general ones. */
