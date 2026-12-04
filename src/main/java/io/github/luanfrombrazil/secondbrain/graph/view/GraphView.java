@@ -473,6 +473,44 @@ public final class GraphView extends Region {
         dirty = true;
     }
 
+    /** The cards being picked, in order, and who hears of the clicks on cards meanwhile; null the rest of the time. */
+    List<String> picked = List.of();
+    private java.util.function.Consumer<String> picker;
+
+    /** While there is a picker, a click on a card only picks it: it does not open, select or connect anything. */
+    public void pickCards(java.util.function.Consumer<String> handler) {
+        picker = handler;
+        picked = List.of();
+        multiSelected.clear();
+        selected = null;
+        dirty = true;
+    }
+
+    boolean picking() {
+        return picker != null;
+    }
+
+    /** Numbers the cards picked. */
+    public void showPicked(List<String> ids) {
+        picked = List.copyOf(ids);
+        selected = picked.isEmpty() ? null : picked.getLast();
+        dirty = true;
+    }
+
+    /** The middle of a card, in the coordinates of this view. */
+    public javafx.geometry.Point2D cardOnScreen(String id) {
+        Visual v = visuals.get(id);
+        return new javafx.geometry.Point2D(camera.screenX(v.x), camera.screenY(v.y));
+    }
+
+    public List<String> picked() {
+        return picked;
+    }
+
+    public Graph graph() {
+        return graph;
+    }
+
     public java.util.Set<String> faded() {
         return faded;
     }
@@ -793,6 +831,10 @@ public final class GraphView extends Region {
             pressX = lastX = e.getX();
             pressY = lastY = e.getY();
             dragged = false;
+            moving = null;
+            if (picker != null) {
+                return;
+            }
             connectingFrom = switch (e.getButton()) {
                 case PRIMARY -> renderer.handleAt(this, camera, e.getX(), e.getY());
                 case SECONDARY -> renderer.cardAt(this, camera, e.getX(), e.getY());
@@ -810,7 +852,7 @@ public final class GraphView extends Region {
             }
         } else if (e.getEventType() == MouseEvent.MOUSE_RELEASED) {
             // A right click on the empty space, without dragging, opens the menu to create a card there.
-            if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
+            if (picker == null && e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
                     && renderer.cardAt(this, camera, e.getX(), e.getY()) == null) {
                 showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
             } else if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom != null) {
@@ -872,6 +914,13 @@ public final class GraphView extends Region {
             dirty = true;
         } else if (e.getEventType() == MouseEvent.MOUSE_CLICKED
                 && e.getButton() == MouseButton.PRIMARY && !dragged) {
+            if (picker != null) {
+                String card = e.getClickCount() == 1 ? renderer.cardAt(this, camera, e.getX(), e.getY()) : null;
+                if (card != null) {
+                    picker.accept(card);
+                }
+                return;
+            }
             GraphRenderer.Control control = renderer.controlAt(e.getX(), e.getY());
             // The miniature of the inner graph: a double click opens that graph; one click selects the card.
             // The first click slides the card to the center, so the second is judged by where the first was.

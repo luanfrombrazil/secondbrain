@@ -121,6 +121,25 @@ class ListAndFilterMouseTest {
         hands.then(() -> choose(hands, 2, "Concluído"));
         hands.pause(20);
         hands.capture("fase6-grafo.png");
+        // Two saved views of the graph, each with its own layout.
+        hands.then(view::toggleFilter);
+        hands.pause(10);
+        String[] first = new String[1];
+        hands.then(() -> first[0] = view.graphView().currentLayout().name());
+        hands.click(() -> hands.find(".views-button"));
+        hands.click(() -> hands.find("Salvar como visualização"));
+        hands.type("Outra");
+        hands.key(KeyCode.ENTER);
+        hands.then(() -> view.chooseLayout(view.layoutsForTest().stream()
+                .filter(l -> !l.name().equals(first[0])).toList().getLast()));
+        hands.pause(20);
+        hands.click(() -> hands.find(".views-button"));
+        hands.click(() -> hands.find("Grafo"));
+        hands.check(() -> view.graphView().currentLayout().name().equals(first[0]),
+                () -> "layout " + view.graphView().currentLayout().name());
+        hands.click(() -> hands.find(".views-button"));
+        hands.click(() -> hands.find("Outra"));
+        hands.check(() -> !view.graphView().currentLayout().name().equals(first[0]), () -> "the layout did not come back");
     }
 
     private static Node row(Hands hands, String name) {

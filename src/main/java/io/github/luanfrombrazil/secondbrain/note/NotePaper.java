@@ -49,6 +49,13 @@ public final class NotePaper extends BorderPane {
         return paper;
     }
 
+    /** A PDF made from several notes: it comes open, since it was asked for. */
+    public static NotePaper document(Path pdfFile, Runnable openOutside, Runnable close) {
+        NotePaper paper = file(pdfFile, openOutside, null, close);
+        paper.setOpen(true);
+        return paper;
+    }
+
     private NotePaper(Path pdfFile, Button actionButton, Runnable onAction, Runnable onClose) {
         action = actionButton;
         action.setOnAction(e -> onAction.run());

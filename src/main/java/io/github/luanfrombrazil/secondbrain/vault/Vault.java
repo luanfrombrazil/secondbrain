@@ -629,6 +629,11 @@ public final class Vault implements AutoCloseable {
         return last;
     }
 
+    /** The .bib of a track (D-56), beside the track's own file; it may not exist yet. */
+    public Path bibFile(Track track) {
+        return trackFile(track.id()).resolveSibling(track.id() + ".bib");
+    }
+
     /** Where this card's compiled PDF lives. It only leaves the cache on export (D-53). */
     public Path cacheFolder(Card card) {
         return root.resolve(APP_FOLDER).resolve("cache").resolve(card.id());

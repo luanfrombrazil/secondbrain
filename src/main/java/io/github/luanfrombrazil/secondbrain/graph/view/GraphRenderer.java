@@ -156,10 +156,30 @@ public final class GraphRenderer {
             drawExpanded(t, g, c, card, t.visuals.get(card.id()));
         }
         drawLifted(t, g, c);
-        drawHandles(t, g, c);
+        drawNumbers(t, g, c);
+        if (!t.picking()) {
+            drawHandles(t, g, c);
+        }
         drawConnectionInProgress(t, g, c);
         drawTooltip(t, g, c);
         return drawn;
+    }
+
+    /** The order of the cards being picked, on the corner of each one. */
+    private void drawNumbers(GraphView t, GraphicsContext g, Camera c) {
+        for (int i = 0; i < t.picked.size(); i++) {
+            GraphView.Visual v = t.visuals.get(t.picked.get(i));
+            if (v == null) {
+                continue;
+            }
+            String number = String.valueOf(i + 1);
+            double width = 10 + 8 * number.length();
+            double x = c.screenX(v.x - (t.level == ZoomLevel.FARTHEST ? 0 : Node.WIDTH / 2)) - width / 2;
+            double y = c.screenY(v.y - (t.level == ZoomLevel.FARTHEST ? 0 : Node.HEIGHT / 2)) - 9;
+            g.setFill(COLOR_SELECTION);
+            g.fillRoundRect(x, y, width, 16, 16, 16);
+            text(g, number, x + (width - 7 * number.length()) / 2, y + 8, width, 11, true, Color.WHITE, VPos.CENTER);
+        }
     }
 
     /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */

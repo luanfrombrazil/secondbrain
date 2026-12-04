@@ -171,25 +171,9 @@ final class ShelfBridge {
         }
     }
 
-    /**
-     * The BibTeX key of a work: the surname of its first author and the year, as in stewart2013.
-     * "James Stewart", "Stewart, James" and "Vaswani et al." give stewart, stewart and vaswani.
-     */
+    /** The BibTeX key of a work: the surname of its first author and the year, as in stewart2013. */
     static String citeKey(LibraryItem item) {
-        String surname = item.author() == null ? "anon" : surname(item.author());
-        String plain = java.text.Normalizer.normalize(surname, java.text.Normalizer.Form.NFD);
-        String key = (plain + (item.year() == null ? "" : item.year())).toLowerCase(java.util.Locale.ROOT)
-                .replaceAll("[^a-z0-9]", "");
-        return key.isEmpty() ? "item" : key;
-    }
-
-    private static String surname(String authors) {
-        String first = authors.split("(?i)\\s+and\\s+|;|&")[0].replaceAll("(?i)\\bet\\s+al\\.?", "").strip();
-        if (first.contains(",")) {
-            return first.substring(0, first.indexOf(',')).strip();
-        }
-        String[] words = first.split("\\s+");
-        return words[words.length - 1];
+        return io.github.luanfrombrazil.secondbrain.bibliography.BibFile.citeKey(item.author(), item.year());
     }
 
     /** A plain @article entry from what the file says about itself. */

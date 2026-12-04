@@ -430,6 +430,20 @@ public final class NoteEditorPane extends BorderPane {
 
     private Supplier<Path> imagePicker = this::chooseImage;
     private Supplier<List<Citation>> citations = List::of;
+    private java.util.function.Consumer<Citation> cited = citation -> {
+    };
+    private java.util.function.BiConsumer<String, Path> bibliography = (source, folder) -> {
+    };
+
+    /** A work was picked in Inserir citação. */
+    public void setOnCited(java.util.function.Consumer<Citation> handler) {
+        cited = handler;
+    }
+
+    /** Called before each compilation with the text and the folder where its .bib goes. */
+    public void setBibliography(java.util.function.BiConsumer<String, Path> writer) {
+        bibliography = writer;
+    }
 
     /** Where the pictures of Inserir figura come from; by default, a file dialog. */
     public void setImagePicker(Supplier<Path> picker) {
@@ -514,6 +528,7 @@ public final class NoteEditorPane extends BorderPane {
             item.setOnAction(e -> {
                 var selection = code.getSelection();
                 apply(TexEdits.cite(code.getText(), selection.getStart(), selection.getEnd(), citation.key()));
+                cited.accept(citation);
             });
             menu.getItems().add(item);
         }
@@ -637,6 +652,15 @@ public final class NoteEditorPane extends BorderPane {
         pdf.mark(syncTex().map(map -> map.areas(source.get().file(), source.get().line())).orElse(List.of()));
     }
 
+    /** Puts the cursor on a line of the note, the first one being 1. */
+    public void showLine(int number) {
+        int line = Math.clamp(number - 1, 0, lineCount() - 1);
+        code.moveTo(line, 0);
+        code.showParagraphAtCenter(line);
+        code.setLineHighlighterOn(true);
+        code.requestFocus();
+    }
+
     /** Ctrl and a click in the text: the paper shows where that line is. */
     private void showOnPaper(int paragraph) {
         List<String> compiled = compiledLines();
@@ -701,6 +725,7 @@ public final class NoteEditorPane extends BorderPane {
         status.setText("Compilando…");
         long request = latestCompile.incrementAndGet();
         String content = NoteDocument.compose(preamble.get(), title.get(), code.getText());
+        bibliography.accept(code.getText(), cacheFolder);
         Thread.ofVirtual().start(() -> {
             TectonicCompiler.Result result;
             try {

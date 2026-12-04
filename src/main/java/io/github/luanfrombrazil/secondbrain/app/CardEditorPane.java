@@ -25,6 +25,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
@@ -97,6 +98,10 @@ final class CardEditorPane extends BorderPane {
         /** Whether the work's file is still in the Biblioteca; a missing one shows as a ghost. */
         default boolean workFound(String key) {
             return true;
+        }
+
+        /** Buscar livro, for this card, with what was typed. */
+        default void searchLibrary(Card card, String text) {
         }
 
         /** A work of the bibliography: it opens in the reader. */
@@ -774,9 +779,10 @@ final class CardEditorPane extends BorderPane {
                     break;
                 }
             }
-            if (matches.getItems().isEmpty()) {
-                matches.hide();
-            } else if (!matches.isShowing() && field.getScene() != null) {
+            MenuItem search = new MenuItem("Buscar livro", Icons.icon("search", 14));
+            search.setOnAction(e -> host.searchLibrary(card, field.getText().strip()));
+            matches.getItems().add(search);
+            if (!matches.isShowing() && field.getScene() != null) {
                 matches.show(field, javafx.geometry.Side.BOTTOM, 0, 2);
             }
         };

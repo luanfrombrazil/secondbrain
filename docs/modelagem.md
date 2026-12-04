@@ -1130,8 +1130,9 @@ Regras que valem para todas as linhas:
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Escolher o caminho** | Clicar nos cards em ordem, ou num card e depois noutro (o app pega o caminho de conexões entre eles). Cada card escolhido ganha um número. | Seção 4.2. |
-| **Painel Compor documento** | Título, as partes em ordem (alça para reordenar, × para tirar) e três opções: **Cada nota vira um `\section`**, **Incluir notas dos grafos internos** e **Bibliografia unificada no fim**. | O resultado é só um PDF, mostrado ao lado e salvo onde o usuário quiser. Não vira card nem elemento do grafo, e nada fica em `.secondbrain/`. |
+| **Compor documento** | Abre o painel, pelo menu do olho do grafo ou por Comandos. Os cards já selecionados entram na ordem das conexões. | Enquanto o painel está aberto, um clique num card só o escolhe. Esc ou × fecham. |
+| **Escolher o caminho** | Clicar nos cards em ordem, ou num card e depois noutro (o app pega o caminho de conexões entre eles). Cada card escolhido ganha um número, e clicar de novo o tira. | Seção 4.2. |
+| **Painel Compor documento** | Título, as partes em ordem (alça para reordenar, × para tirar) e três opções: **Cada nota vira um `\section`**, **Incluir notas dos grafos internos** e **Bibliografia unificada no fim**. | O resultado é só um PDF, mostrado ao lado e salvo onde o usuário quiser. Não vira card nem elemento do grafo, e nada fica em `.secondbrain/`. Com a bibliografia unificada desligada, cada nota termina com a sua lista. Um erro diz a nota e a linha. |
 
 ### 5.5 Kanban
 
@@ -1206,7 +1207,8 @@ Regras que valem para todas as linhas:
 | **Editar o preâmbulo da trilha** | Abre a tela do preâmbulo (`\documentclass`, `\usepackage`, comandos). | O editor da nota mostra de `\begin{document}` a `\end{document}`; o preâmbulo não inclui `\begin{document}`. Ao salvar, o app grava o arquivo completo: preâmbulo da trilha, `\title` do título do card, `\author` e a nota (D-78). Mudar o preâmbulo vale para cada nota na próxima gravação. |
 | **Zoom no papel** | − e + na barra do papel, ou Ctrl e a roda do mouse, reduzem e aumentam o PDF. | De 25% a 300%, começando em 70%. O zoom não muda o PDF, só a tela. |
 | **Salvar PDF** | Grava uma cópia do PDF compilado onde o usuário escolher. | O PDF de trabalho fica no cache de `.secondbrain/` (D-53). |
-| **Buscar livro** | Busca e adiciona livros (na Biblioteca e online). | Uma Biblioteca só, em `.secondbrain/library/`, para todas as trilhas e grafos internos (D-85, D-96). |
+| **Buscar livro** | Busca por título, autor, ISBN ou DOI na Biblioteca e online. Aberta pela Bibliografia de um card, a obra escolhida entra nele. | Uma Biblioteca só, em `.secondbrain/library/`, para todas as trilhas e grafos internos (D-85, D-96). Uma obra achada online não tem arquivo: fica em `.secondbrain/references.yaml`, e um clique nela abre a página na web. A Estante só mostra o que tem arquivo. |
+| **Compilar uma nota com `\cite`** | O `.bib` da trilha recebe as obras citadas e as da Bibliografia dos cards, e a nota termina com a lista de referências. | O app só acrescenta entradas: o que o usuário editar no `.bib` fica. Uma nota ou preâmbulo com bibliografia própria não muda. |
 
 ### 5.10 Configurações
 

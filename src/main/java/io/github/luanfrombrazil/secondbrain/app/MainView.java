@@ -235,6 +235,30 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (brought > 0) {
             System.err.println(brought + " arquivo(s) das trilhas foram para a Biblioteca.");
         }
+        bibliography = new BibliographyBridge(vault, () -> libraryFolder == null ? List.of()
+                : libraryItems.stream().map(item -> BibliographyBridge.reference(item, libraryFolder)).toList());
+        composer = new Composer(vault, graphView, graphArea, bibliography, new Composer.Host() {
+            @Override
+            public void show(java.nio.file.Path pdf, io.github.luanfrombrazil.secondbrain.note.PdfView.PointHandler point) {
+                NotePaper paper = NotePaper.document(pdf, () -> openOutside(pdf), () -> workspace.setRight(null));
+                paper.setOnPoint(point);
+                workspace.setRight(paper);
+            }
+
+            @Override
+            public void openNote(Card card, int line) {
+                openNoteEditor(card);
+                if (noteEditor != null) {
+                    NoteEditorPane opened = noteEditor;
+                    javafx.application.Platform.runLater(() -> opened.showLine(line));
+                }
+            }
+
+            @Override
+            public void ended() {
+                fadeFiltered();
+            }
+        });
         reading.putAll(vault.readData(READING));
         kinds.putAll(vault.readData(KINDS));
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
@@ -384,6 +408,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     TreeView<?> explorer() {
         return explorer;
+    }
+
+    List<Layout> layoutsForTest() {
+        return layouts;
     }
 
     GraphView graphView() {
@@ -1248,6 +1276,119 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         searchPanel.focusField();
     }
 
+    private final BibliographyBridge bibliography;
+    private final Composer composer;
+
+    /** Compor documento, from the cards selected in the graph. */
+    void composeDocument() {
+        if (editor == null) {
+            return;
+        }
+        List<String> selected = selectedCards();
+        showView("graph");
+        closeCardEditor();
+        workspace.setRight(null);
+        composer.start(editor.track(), editor.level(),
+                editor.parent() == null ? editor.track().name() : editor.parent().title(), selected);
+    }
+
+    private static io.github.luanfrombrazil.secondbrain.bibliography.BookSource bookSource =
+            new io.github.luanfrombrazil.secondbrain.bibliography.OnlineBooks();
+
+    /** For tests: what answers instead of the network. */
+    static void useBookSource(io.github.luanfrombrazil.secondbrain.bibliography.BookSource source) {
+        bookSource = source;
+    }
+
+    private final javafx.stage.Popup librarySearch = new javafx.stage.Popup();
+
+    /** Buscar livro: for a card, what is picked joins its bibliography; with no card, it opens. */
+    void searchLibrary(Card card, String text) {
+        if (getScene() == null || editor == null) {
+            return;
+        }
+        io.github.luanfrombrazil.secondbrain.bibliography.LibrarySearch panel =
+                new io.github.luanfrombrazil.secondbrain.bibliography.LibrarySearch(
+                        card == null ? editor.track().name() : card.title(), text,
+                        new io.github.luanfrombrazil.secondbrain.bibliography.LibrarySearch.Host() {
+            @Override
+            public List<io.github.luanfrombrazil.secondbrain.bibliography.LibrarySearch.Row> works() {
+                Map<String, Integer> uses = bibliography.uses();
+                var mine = card == null ? null : card.property(
+                        io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class).orElse(null);
+                return bibliography.works().stream()
+                        .map(work -> new io.github.luanfrombrazil.secondbrain.bibliography.LibrarySearch.Row(work,
+                                uses.getOrDefault(work.id(), 0), mine != null && mine.has(work.id()),
+                                covers.containsKey(work.id()) ? covers.get(work.id()).toUri().toString() : null))
+                        .toList();
+            }
+
+            @Override
+            public List<io.github.luanfrombrazil.secondbrain.bibliography.Reference> online(String query) throws IOException {
+                return bookSource.find(query);
+            }
+
+            @Override
+            public void pick(io.github.luanfrombrazil.secondbrain.bibliography.Reference work) {
+                librarySearch.hide();
+                if (card == null) {
+                    openWork(work.id());
+                } else {
+                    link(work);
+                }
+            }
+
+            @Override
+            public void add(io.github.luanfrombrazil.secondbrain.bibliography.Reference work) {
+                attempt(() -> bibliography.add(work));
+                if (card != null) {
+                    link(work);
+                }
+            }
+
+            private void link(io.github.luanfrombrazil.secondbrain.bibliography.Reference work) {
+                attempt(() -> {
+                    editor.addWork(card, new io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work(
+                            work.id(), work.title(), work.author(), false));
+                    afterEdit();
+                });
+                if (cardEditor != null && cardEditor.card() == card) {
+                    cardEditor.refresh();
+                }
+            }
+
+            @Override
+            public void remove(io.github.luanfrombrazil.secondbrain.bibliography.Reference work) {
+                attempt(() -> bibliography.remove(work.id()));
+                if (cardEditor != null) {
+                    cardEditor.refresh();
+                }
+            }
+
+            @Override
+            public void close() {
+                librarySearch.hide();
+            }
+        });
+        // Over the whole window, which goes dark; a click outside the box closes it.
+        StackPane shade = new StackPane(panel);
+        shade.getStyleClass().addAll("root", "library-search-shade");
+        shade.getStylesheets().setAll(getScene().getStylesheets());
+        shade.setPrefSize(getWidth(), getHeight());
+        StackPane.setAlignment(panel, javafx.geometry.Pos.TOP_CENTER);
+        StackPane.setMargin(panel, new Insets(90, 0, 0, 0));
+        shade.setOnMouseClicked(e -> {
+            if (e.getTarget() == shade) {
+                librarySearch.hide();
+            }
+        });
+        librarySearch.setAutoHide(true);
+        librarySearch.getContent().setAll(shade);
+        javafx.geometry.Bounds box = localToScreen(getBoundsInLocal());
+        librarySearch.show(this, box.getMinX(), box.getMinY());
+        panel.focusField();
+    }
+
     /** Comandos: every action of the app in one menu. */
     private void showCommands(javafx.scene.Node near) {
         List<javafx.scene.control.MenuItem> items = new ArrayList<>(List.of(heading("Comandos")));
@@ -1259,6 +1400,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 items.add(command("Abrir " + module.name(), module.shortcut() == null ? ""
                         : module.shortcut().getDisplayText().replace('+', ' '), () -> openModule(module)));
             }
+        }
+        if (editor != null) {
+            items.add(command("Buscar livro", "", () -> searchLibrary(null, "")));
+            items.add(command("Compor documento", "", this::composeDocument));
         }
         items.add(command("Preâmbulo da trilha", "", this::editPreamble));
         items.add(command("Configurações", "", this::openSettings));
@@ -1908,6 +2053,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             graphView.setFaded(java.util.Set.of());
             return;
         }
+        if (composer.active()) {
+            composer.fade();
+            return;
+        }
         java.util.Set<String> kept = filtered("graph").stream().map(Card::id).collect(java.util.stream.Collectors.toSet());
         graphView.setFaded(editor.level().stream().map(Card::id).filter(id -> !kept.contains(id))
                 .collect(java.util.stream.Collectors.toSet()));
@@ -2222,6 +2371,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             item.setOnAction(a -> chooseBackdrop(option));
             items.add(item);
         }
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        javafx.scene.control.MenuItem compose = new javafx.scene.control.MenuItem("Compor documento");
+        compose.setDisable(editor == null);
+        compose.setOnAction(a -> composeDocument());
+        items.add(compose);
         return items;
     }
 
@@ -3003,6 +3157,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void showLevel(boolean fresh) {
         TrackGraphBridge.View data = TrackGraphBridge.build(editor.track(), editor.level(), this::readNote, placedFiles());
         if (fresh) {
+            composer.stop();
             graphView.show(data.graph(), data.cards(), fileNotes());
         } else {
             graphView.refresh(data.graph(), data.cards(), fileNotes());
@@ -3588,6 +3743,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public void searchLibrary(Card card, String text) {
+                    MainView.this.searchLibrary(card, text);
+                }
+
+                @Override
                 public void openWork(String key) {
                     MainView.this.openWork(key);
                 }
@@ -3635,6 +3795,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             noteEditor.setCitations(() -> citations(card));
+            Track track = editor.track();
+            noteEditor.setOnCited(citation -> attempt(() -> bibliography.write(track, java.util.Set.of(citation.key()))));
+            noteEditor.setBibliography((source, folder) -> attempt(() -> bibliography.prepare(track, source, folder)));
             // As in the screens: while writing, the graph gives way to the editor and the preview.
             // The note gives way first: the explorer and the card editor keep their width.
             noteEditor.setMinWidth(0);
@@ -3910,18 +4073,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> linked = new ArrayList<>();
         List<io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> others = new ArrayList<>();
         Map<String, io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation> byKey = new HashMap<>();
-        for (var item : libraryItems) {
-            String detail = java.util.stream.Stream.of(item.author(), item.year()).filter(java.util.Objects::nonNull)
+        Map<String, io.github.luanfrombrazil.secondbrain.bibliography.Reference> works = new java.util.LinkedHashMap<>();
+        attempt(() -> works.putAll(bibliography.keys(editor.track())));
+        works.forEach((key, work) -> {
+            String detail = java.util.stream.Stream.of(work.author(), work.year()).filter(java.util.Objects::nonNull)
                     .collect(java.util.stream.Collectors.joining(", "));
-            boolean mine = ofCard.contains(item.key(libraryFolder));
+            boolean mine = ofCard.contains(work.id());
             var citation = new io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.Citation(
-                    ShelfBridge.citeKey(item), item.title(), detail.isEmpty() ? null : detail, mine);
+                    key, work.title(), detail.isEmpty() ? null : detail, mine);
             if (mine) {
-                byKey.put(item.key(libraryFolder), citation);
+                byKey.put(work.id(), citation);
             } else {
                 others.add(citation);
             }
-        }
+        });
         // The card's works in the order of its bibliography.
         for (String key : ofCard) {
             if (byKey.containsKey(key)) {
@@ -3937,9 +4102,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (libraryFolder == null) {
             return List.of();
         }
-        return libraryItems.stream()
-                .map(item -> new io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work(
-                        item.key(libraryFolder), item.title(), item.author(), false))
+        return bibliography.works().stream()
+                .map(work -> new io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work(
+                        work.id(), work.title(), work.author(), false))
                 .sorted(java.util.Comparator.comparing(
                         io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work::title,
                         String.CASE_INSENSITIVE_ORDER))
@@ -3948,7 +4113,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** A work of a card's bibliography, in the reader; one not read by the scan yet opens by its file. */
     void openWork(String key) {
-        if (libraryItem(key).isPresent()) {
+        var online = bibliography.added(key);
+        if (online != null) {
+            if (online.url() != null) {
+                openLink(online.url());
+            }
+        } else if (libraryItem(key).isPresent()) {
             openBook(key);
         } else if (workFound(key)) {
             openInReader(libraryFolder.resolve(key));
@@ -3957,7 +4127,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Whether a work's file is still in the Biblioteca (D-85: a missing one is a ghost). */
     boolean workFound(String key) {
-        return libraryFolder != null && Files.exists(libraryFolder.resolve(key));
+        return bibliography.added(key) != null || libraryFolder != null && Files.exists(libraryFolder.resolve(key));
     }
 
     /** The other cards of the open level, named by file name, or by path when the name repeats. */
@@ -3994,6 +4164,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     void close() throws IOException {
         watcher.close();
         closeNoteEditor();
+        composer.close();
         readers.values().forEach(io.github.luanfrombrazil.secondbrain.reader.ReaderView::close);
         if (readingPause.getStatus() == javafx.animation.Animation.Status.RUNNING) {
             readingPause.stop();
@@ -4070,6 +4241,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             return;
         }
         if (moduleBar.handleKey(event) || appShortcut(event)) {
+            return;
+        }
+        if (event.getCode() == KeyCode.ESCAPE && composer.active()) {
+            composer.stop();
+            event.consume();
             return;
         }
         // Keys typed in a text, the note in LaTeX included, belong to the text: Delete erases a letter there,

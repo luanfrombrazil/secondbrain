@@ -122,6 +122,27 @@ public final class Graph {
                 && !reaches(target, source);
     }
 
+    /** The shortest way along the connections, both ends in it; empty when there is none. */
+    public List<String> path(String from, String to) {
+        Map<String, String> cameFrom = new HashMap<>();
+        ArrayDeque<String> pending = new ArrayDeque<>(List.of(from));
+        cameFrom.put(from, null);
+        while (!pending.isEmpty() && !cameFrom.containsKey(to)) {
+            String id = pending.pop();
+            for (String next : dependents.get(id)) {
+                if (!cameFrom.containsKey(next)) {
+                    cameFrom.put(next, id);
+                    pending.add(next);
+                }
+            }
+        }
+        List<String> path = new ArrayList<>();
+        for (String id = cameFrom.containsKey(to) ? to : null; id != null; id = cameFrom.get(id)) {
+            path.addFirst(id);
+        }
+        return path;
+    }
+
     private boolean reaches(String from, String to) {
         Set<String> seen = new HashSet<>();
         ArrayDeque<String> pending = new ArrayDeque<>(List.of(from));

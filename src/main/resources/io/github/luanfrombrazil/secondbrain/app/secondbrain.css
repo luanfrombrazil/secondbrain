@@ -2291,3 +2291,193 @@
 .filter-panel .label {
     -fx-text-fill: -sb-text-2;
 }
+
+/* A check box drawn as a switch. */
+.check-box.switch .box {
+    -fx-background-color: -sb-hover;
+    -fx-border-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 2 14 2 2;
+}
+
+.check-box.switch .mark {
+    -fx-background-color: white;
+    -fx-background-radius: 6;
+    -fx-shape: "M 0 6 A 6 6 0 1 1 12 6 A 6 6 0 1 1 0 6 Z";
+    -fx-padding: 6;
+}
+
+.check-box.switch:selected .box {
+    -fx-background-color: -sb-accent;
+    -fx-border-color: transparent;
+    -fx-padding: 2 2 2 14;
+}
+
+/* Compor documento, over a corner of the graph. */
+.compose-panel {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 10;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 10;
+    -fx-padding: 14 16 16 16;
+    -fx-spacing: 10;
+    -fx-pref-width: 340;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 24, 0.1, 0, 8);
+}
+
+.compose-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 15px;
+}
+
+.compose-panel .label.compose-label {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.compose-panel .label.compose-option {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.compose-panel .label.compose-status {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.compose-panel .scroll-pane,
+.compose-panel .scroll-pane > .viewport,
+.compose-panel .scroll-pane > .viewport > * {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.compose-row {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 6;
+    -fx-min-height: 32;
+    -fx-max-height: 32;
+    -fx-padding: 0 4 0 8;
+}
+
+.compose-row .label {
+    -fx-font-size: 12px;
+}
+
+.compose-row .label.compose-number {
+    -fx-text-fill: -sb-text-3;
+}
+
+/* Buscar livro. */
+.library-search-shade {
+    -fx-background-color: rgba(0, 0, 0, 0.5);
+}
+
+.library-search {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 10;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 10;
+    -fx-pref-width: 760;
+    -fx-max-width: 760;
+    -fx-pref-height: 414;
+    -fx-max-height: 414;
+    -fx-padding: 0 0 6 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 30, 0.15, 0, 10);
+}
+
+.library-search-head {
+    -fx-padding: 14 12 8 20;
+}
+
+.library-search .label.library-search-title {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 16px;
+}
+
+.library-search .label.library-search-detail,
+.library-search .label.library-search-heading {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.library-search .label.library-search-heading {
+    -fx-font-family: "Roboto Medium";
+    -fx-padding: 14 20 4 20;
+}
+
+.library-search .label.library-search-note {
+    -fx-text-fill: -sb-text-3;
+    -fx-padding: 6 20 6 20;
+}
+
+.library-search-field {
+    -fx-background-color: -sb-deep;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 6;
+    -fx-padding: 0 8 0 12;
+    -fx-min-height: 34;
+}
+
+.library-search > .library-search-field {
+    -fx-background-insets: 0 20 0 20;
+    -fx-border-insets: 0 20 0 20;
+    -fx-padding: 0 8 0 12;
+}
+
+.library-search-field .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.library-search .scroll-pane,
+.library-search .scroll-pane > .viewport,
+.library-search .scroll-pane > .viewport > * {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.library-search-row {
+    -fx-padding: 8 20 8 20;
+    -fx-min-height: 62;
+}
+
+.library-search-mine {
+    -fx-cursor: hand;
+}
+
+.library-search-mine:hover {
+    -fx-background-color: -sb-raised;
+}
+
+.library-search-cover {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border;
+    -fx-min-width: 28;
+    -fx-max-width: 28;
+    -fx-min-height: 40;
+    -fx-max-height: 40;
+}
+
+.library-search .label.library-search-about {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.library-search .label.library-search-uses {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 10;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 11px;
+    -fx-padding: 3 8 3 8;
+}
+
+.library-search-remove {
+    -fx-opacity: 0;
+}
+
+.library-search-mine:hover .library-search-remove {
+    -fx-opacity: 1;
+}

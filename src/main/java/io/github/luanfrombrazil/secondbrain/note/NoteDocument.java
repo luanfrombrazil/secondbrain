@@ -1,5 +1,7 @@
 package io.github.luanfrombrazil.secondbrain.note;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,7 +19,40 @@ public final class NoteDocument {
     private static final String SOURCE_MARK = "% note\n";
     private static final Pattern OVERRIDE = Pattern.compile("(?m)^(?:[^%\\n]*?)(\\\\(?:title|author|date)\\{)");
 
+    private static final Pattern CITE =
+            Pattern.compile("\\\\(?:no)?cite[a-zA-Z]*\\*?\\s*(?:\\[[^\\]]*]\\s*)*\\{([^}]*)}");
+    private static final Pattern OWN_BIBLIOGRAPHY =
+            Pattern.compile("\\\\bibliography\\{|\\\\printbibliography|\\{thebibliography}|\\{biblatex}");
+
+    /** The name of the .bib the app puts beside a note that cites; a copy of the track's. */
+    public static final String BIBLIOGRAPHY = "bibliografia";
+
     private NoteDocument() {
+    }
+
+    /** The keys cited in the text, in order. */
+    public static Set<String> cited(String source) {
+        Set<String> keys = new LinkedHashSet<>();
+        Matcher matcher = CITE.matcher(source);
+        while (matcher.find()) {
+            for (String key : matcher.group(1).split(",")) {
+                if (!key.isBlank() && !key.strip().equals("*")) {
+                    keys.add(key.strip());
+                }
+            }
+        }
+        return keys;
+    }
+
+    /** A note that cites ends with its list of references, unless it or the preamble makes one. */
+    private static String references(String preamble, String source) {
+        if (cited(source).isEmpty() || OWN_BIBLIOGRAPHY.matcher(preamble + source).find()) {
+            return "";
+        }
+        // abntex2cite chooses the style by itself; natbib needs one of its own.
+        String style = preamble.contains("abntex2cite") ? "" : preamble.contains("natbib") ? "plainnat" : "plain";
+        return "\\AtEndDocument{\\IfFileExists{" + BIBLIOGRAPHY + ".bib}{"
+                + (style.isEmpty() ? "" : "\\bibliographystyle{" + style + "}") + "\\bibliography{" + BIBLIOGRAPHY + "}}{}}\n";
     }
 
     public static String compose(String preamble, String title, String source) {
@@ -55,7 +90,7 @@ public final class NoteDocument {
         if (source.contains("\\includegraphics") && !TexEdits.loadsGraphicx(preamble) && !TexEdits.loadsGraphicx(source)) {
             start += "\\usepackage{graphicx}\n";
         }
-        return start + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + title + "}\n\\author{}\n"
+        return start + references(preamble, source) + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + title + "}\n\\author{}\n"
                 + overrides(source) + "\n" + SOURCE_MARK;
     }
 
@@ -72,7 +107,7 @@ public final class NoteDocument {
         return found.toString();
     }
 
-    private static int closingBrace(String text, int from) {
+    static int closingBrace(String text, int from) {
         int depth = 1;
         for (int i = from; i < text.length(); i++) {
             char c = text.charAt(i);
