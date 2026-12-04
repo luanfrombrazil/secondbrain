@@ -895,6 +895,18 @@ public final class GraphView extends Region {
             if (onTitle != null) {
                 control = null;
             }
+            if (control != null && control.kind() == GraphRenderer.Control.Kind.PLAY) {
+                // The play button is in the middle of the card, where a double click to open it lands:
+                // the video waits a little, and that double click opens the card instead.
+                playWait.stop();
+                if (e.getClickCount() == 1) {
+                    GraphRenderer.Control play = control;
+                    playWait.setOnFinished(f -> use(play));
+                    playWait.playFromStart();
+                    return;
+                }
+                control = null;
+            }
             if (control != null) {
                 use(control);
                 dirty = true;
@@ -972,6 +984,8 @@ public final class GraphView extends Region {
 
     /** How long a second click waits before it counts as "rename" rather than the start of a double click. */
     private final javafx.animation.PauseTransition renameWait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(520));
+
+    private final javafx.animation.PauseTransition playWait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(350));
 
     /** The title of the card is edited where it is drawn. */
     private void startRename(String id) {
@@ -1056,6 +1070,17 @@ public final class GraphView extends Region {
             case REVEAL -> {
                 if (!revealed.remove(id)) {
                     revealed.add(id);
+                }
+            }
+            case PLAY -> {
+                if (editor != null && cards.get(id) != null
+                        && cards.get(id).look() instanceof io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Video video) {
+                    editor.openLink(video.link());
+                }
+            }
+            case DONE -> {
+                if (editor != null) {
+                    editor.doneToggled(id);
                 }
             }
             case LINK -> {

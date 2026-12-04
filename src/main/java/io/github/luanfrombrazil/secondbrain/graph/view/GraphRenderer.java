@@ -164,7 +164,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK }
+        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK, PLAY, DONE }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;

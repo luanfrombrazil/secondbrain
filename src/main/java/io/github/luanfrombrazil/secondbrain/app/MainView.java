@@ -2263,8 +2263,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** The shapes a type can give its new cards, in the order of the card editor's chip. */
     private static final List<io.github.luanfrombrazil.secondbrain.card.CardShape> TYPE_SHAPES = List.of(
             io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, io.github.luanfrombrazil.secondbrain.card.CardShape.TOPIC,
-            io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE);
-    private static final List<String> TYPE_SHAPE_NAMES = List.of("Módulo", "Assunto", "Atividade", "Nota");
+            io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE,
+            io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO);
+    private static final List<String> TYPE_SHAPE_NAMES = List.of("Módulo", "Assunto", "Atividade", "Nota", "Vídeo");
 
     /**
      * The types of a track: for each, the shape and the initial properties its new cards start
@@ -2760,7 +2761,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
             items.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(type.id(), type.name(), type.shownIcon()));
         }
+        if (offersVideo(track)) {
+            items.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(LevelEditor.NEW_VIDEO, "Vídeo", "video"));
+        }
         return items;
+    }
+
+    /** Novo has a Vídeo of its own unless the track has a type with that name. */
+    private static boolean offersVideo(Track track) {
+        return track.types().stream().noneMatch(type -> "Vídeo".equalsIgnoreCase(type.name().strip()));
     }
 
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
@@ -3084,6 +3093,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
                 icons.put(type.id(), type.shownIcon());
             }
+            icons.put(LevelEditor.NEW_VIDEO, "video");
         }
         return icons;
     }
@@ -3094,6 +3104,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (editor != null) {
             for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
                 kinds.put(type.id(), type.name());
+            }
+            if (offersVideo(editor.track())) {
+                kinds.put(LevelEditor.NEW_VIDEO, "Vídeo");
             }
         }
         return kinds;
@@ -3209,6 +3222,15 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     editorFor(where.track()).setTaskDone(where.card(), index, !tasks.tasks().get(index).done());
                     afterEdit();
                 })));
+    }
+
+    /** The check of a Vídeo card: done, or back to where it was; the cards that depend on it follow. */
+    @Override
+    public void doneToggled(String cardId) {
+        locate(cardId).ifPresent(where -> attempt(() -> {
+            editorFor(where.track()).setDone(where.card(), !TrackGraphBridge.isDone(where.track(), where.card()));
+            afterEdit();
+        }));
     }
 
     /** A card dragged to another snap column in the dependency layout (D-83). */
@@ -3620,6 +3642,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         java.nio.file.Path thumbnails = vault.cacheFolder("videos");
         videoFetcher = new io.github.luanfrombrazil.secondbrain.video.VideoFetcher(videoSource, thumbnails);
         TrackGraphBridge.setThumbnails(thumbnails);
+        TrackGraphBridge.setPictureReady(() -> graphView.markDirty());
         TrackGraphBridge.setWorkFound(this::workFound);
         videoRetry.setCycleCount(javafx.animation.Animation.INDEFINITE);
         videoRetry.play();
@@ -3671,8 +3694,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
+    private static java.util.function.Consumer<String> browser;
+
+    /** For tests: what gets the links instead of the browser of the system. */
+    static void useBrowser(java.util.function.Consumer<String> opened) {
+        browser = opened;
+    }
+
     @Override
     public void openLink(String url) {
+        if (browser != null) {
+            browser.accept(url);
+            return;
+        }
         if (url.startsWith(TrackGraphBridge.WORK_LINK)) {
             openWork(url.substring(TrackGraphBridge.WORK_LINK.length()));
             return;

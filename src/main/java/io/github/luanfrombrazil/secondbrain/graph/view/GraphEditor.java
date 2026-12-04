@@ -62,6 +62,10 @@ public interface GraphEditor {
     default void taskToggled(String cardId, int index) {
     }
 
+    /** A click on the check of a card: it is marked done, or no longer. */
+    default void doneToggled(String cardId) {
+    }
+
     /** Ctrl and a click changed the set of selected cards. */
     default void selectionChanged(java.util.Set<String> ids) {
     }

@@ -10,6 +10,7 @@ import io.github.luanfrombrazil.secondbrain.property.Properties;
 import io.github.luanfrombrazil.secondbrain.property.Property;
 import io.github.luanfrombrazil.secondbrain.property.SelectionProperty;
 import io.github.luanfrombrazil.secondbrain.property.StateProperty;
+import io.github.luanfrombrazil.secondbrain.track.StateOption;
 import io.github.luanfrombrazil.secondbrain.property.TasksProperty;
 import io.github.luanfrombrazil.secondbrain.property.TasksProperty.Task;
 import io.github.luanfrombrazil.secondbrain.property.TextProperty;
@@ -93,7 +94,7 @@ public final class LevelEditor {
      * Novo › with a type: the card is born with the type's shape and initial properties, in one
      * step that one Ctrl Z undoes.
      *
-     * @param typeId the type to start from, or null for a blank card
+     * @param typeId the type to start from, {@link #NEW_VIDEO}, or null for a blank card
      */
     public Card createCard(String title, double[] fixedPoint, String typeId) throws IOException {
         CardType type = typeId == null ? null
@@ -108,6 +109,8 @@ public final class LevelEditor {
                         created[0].setFixedPoint(fixedPoint);
                         if (type != null) {
                             applyType(created[0], type, type.id());
+                        } else if (NEW_VIDEO.equals(typeId)) {
+                            created[0].setShape(CardShape.VIDEO);
                         }
                         vault.saveCard(track, created[0], owner);
                     } else {
@@ -118,6 +121,9 @@ public final class LevelEditor {
                 snapshot(), null));
         return created[0];
     }
+
+    /** Novo › Vídeo: not a type, only a blank card with that shape. */
+    static final String NEW_VIDEO = "shape:video";
 
     /** Files dropped on a card: added to the vault and linked to the card by hand. */
     public void addFiles(Card card, List<java.nio.file.Path> files, boolean move) throws IOException {
@@ -544,6 +550,30 @@ public final class LevelEditor {
                 c.properties().add(new StateProperty(optionId));
             }
         }, true);
+    }
+
+    /**
+     * Marks the card done, or no longer: it goes back to the state it had, and the rules of the
+     * prerequisites run for it and for the cards that depend on it.
+     */
+    public void setDone(Card card, boolean done) throws IOException {
+        StateProperty now = card.property(StateProperty.class).orElse(null);
+        String before = now == null ? null : done ? now.optionId() : now.previousOptionId();
+        // A block is not a state to go back to: the rules put it again if there is still a reason.
+        boolean free = before != null && track.option(before).map(StateOption::category)
+                .filter(c -> c == StateOption.Category.AVAILABLE || c == StateOption.Category.IN_PROGRESS).isPresent();
+        String available = track.firstOption(StateOption.Category.AVAILABLE).map(StateOption::id).orElse(null);
+        String next = done ? track.firstOption(StateOption.Category.DONE).map(StateOption::id).orElse(null)
+                : free ? before : available;
+        if (next == null) {
+            return;
+        }
+        editCard(card, c -> {
+            StateProperty state = new StateProperty(next);
+            state.setPreviousOptionId(done && free ? before : null);
+            c.properties().removeIf(StateProperty.class::isInstance);
+            c.properties().add(state);
+        }, false);
     }
 
     public void setProgressShown(Card card, boolean shown) throws IOException {

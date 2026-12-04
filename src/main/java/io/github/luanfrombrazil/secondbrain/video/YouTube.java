@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 public final class YouTube {
 
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{11}");
+    private static final Pattern LENGTH = Pattern.compile("\"lengthSeconds\"\\s*:\\s*\"([0-9]{1,7})\"");
     private static final Pattern PUBLISHED = Pattern.compile(
             "(?:\"(?:datePublished|uploadDate|publishDate)\"\\s*:\\s*\"|itemprop=\"(?:datePublished|uploadDate)\"\\s+content=\")"
                     + "(\\d{4}-\\d{2}-\\d{2})");
@@ -79,6 +80,17 @@ public final class YouTube {
         return new VideoSource.Info(data.get("title").toString(),
                 data.get("author_name") == null ? null : data.get("author_name").toString(), published,
                 data.get("thumbnail_url") == null ? null : data.get("thumbnail_url").toString());
+    }
+
+    /** How long the video of the watch page is, such as "3:33" or "1:02:05", or null (a live one has no length). */
+    public static String durationIn(String page) {
+        Matcher matcher = LENGTH.matcher(page);
+        int seconds = matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
+        if (seconds == 0) {
+            return null;
+        }
+        return seconds < 3600 ? String.format("%d:%02d", seconds / 60, seconds % 60)
+                : String.format("%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
     }
 
     /** The day of datePublished or uploadDate in the watch page, or null. */

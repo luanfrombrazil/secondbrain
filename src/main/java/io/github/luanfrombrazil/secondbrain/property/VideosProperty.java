@@ -16,8 +16,13 @@ public final class VideosProperty implements Property {
     /**
      * @param published the day it was published, as yyyy-MM-dd, or null
      * @param thumbnail the file of the thumbnail in the cache, or null
+     * @param duration  how long it is, such as "12:34", or null
      */
-    public record Video(String url, String title, String channel, String published, String thumbnail) {
+    public record Video(String url, String title, String channel, String published, String thumbnail, String duration) {
+
+        public Video(String url, String title, String channel, String published, String thumbnail) {
+            this(url, title, channel, published, thumbnail, null);
+        }
 
         public Video(String url) {
             this(url, null, null, null, null);
@@ -40,7 +45,8 @@ public final class VideosProperty implements Property {
                 continue;
             }
             property.videos.add(new Video(url.toString(), text(item.get("title")), text(item.get("channel")),
-                    text(item.get("published")), text(item.get("thumbnail"))));
+                    text(item.get("published")), text(item.get("thumbnail")),
+                    text(item.get("duration"))));
         }
         return property;
     }
@@ -68,6 +74,7 @@ public final class VideosProperty implements Property {
             put(item, "channel", video.channel());
             put(item, "published", video.published());
             put(item, "thumbnail", video.thumbnail());
+            put(item, "duration", video.duration());
             items.add(item);
         }
         return Map.of("items", items);

@@ -80,6 +80,9 @@ class VideoTest {
             }
         };
         VideoFetcher fetcher = new VideoFetcher(fake, cache, Runnable::run);
+        assertEquals("3:33", YouTube.durationIn("{\"lengthSeconds\":\"213\"}"));
+        assertEquals("1:02:05", YouTube.durationIn("\"lengthSeconds\":\"3725\""));
+        assertEquals(null, YouTube.durationIn("\"lengthSeconds\":\"0\""));
         VideosProperty.Video link = new VideosProperty.Video("https://youtu.be/dQw4w9WgXcQ");
         online[0] = false;
         assertTrue(fetcher.complete(link).get(5, TimeUnit.SECONDS).isEmpty());

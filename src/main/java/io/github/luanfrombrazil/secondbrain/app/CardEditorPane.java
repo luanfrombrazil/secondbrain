@@ -123,7 +123,7 @@ final class CardEditorPane extends BorderPane {
     /** The shapes the user may give a card or a type (D-82, D-105); deck, flashcard and file belong to the app. */
     private static final List<Choice> SHAPES = List.of(new Choice("container", "Forma: Módulo"),
             new Choice("topic", "Forma: Assunto"), new Choice("task", "Forma: Atividade"),
-            new Choice("note", "Forma: Nota"));
+            new Choice("note", "Forma: Nota"), new Choice("video", "Forma: Vídeo"));
     /** In the order of {@link NoteColor}. */
     private static final List<String> NOTE_COLOR_NAMES = List.of("Amarelo", "Rosa", "Verde", "Azul", "Lilás");
 

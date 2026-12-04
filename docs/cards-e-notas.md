@@ -15,7 +15,7 @@ O nome e o ícone são compartilhados pelos cards do tipo. As propriedades, não
 - **Trocar o tipo** muda só o nome e o ícone. As propriedades do card continuam as mesmas.
 - **Editar um tipo** vale só para os cards criados depois. Os que já existem não mudam.
 - **Apagar um tipo** tira o tipo dos seus cards, que guardam a forma e as propriedades que já têm. Fica em **Tipos da trilha**, na lixeira de cada tipo.
-- **Novo ›** no clique direito do grafo e o **+** da trilha no explorador mostram **Card** e um item para cada tipo da trilha: o card já nasce com a forma e as propriedades do tipo.
+- **Novo ›** no clique direito do grafo e o **+** da trilha no explorador mostram **Card** e um item para cada tipo da trilha: o card já nasce com a forma e as propriedades do tipo. Há também **Vídeo**, um card em branco com essa forma; no **+**, o menu só aparece quando a trilha tem tipos.
 
 Exemplos:
 
@@ -36,11 +36,12 @@ A **forma é de cada card** (D-105). O tipo só dá a forma inicial: o card cria
 | **Assunto** | O card comum, com a faixa de estado. |
 | **Atividade** | Ingresso: canhoto com o dia do prazo, picote, subtarefas e contagem regressiva. Concluída, o canhoto mostra ✓ e o título fica riscado. |
 | **Nota** | Papel de vidro na cor escolhida pelo usuário, com o grafo aparecendo por trás, preso com fita translúcida. |
+| **Vídeo** | Miniatura do primeiro vídeo do card ocupando o card, com o play e a duração, um check para marcar como concluído e, embaixo, uma faixa escura com o título e o canal. O play abre o navegador. |
 | **Baralho** | Capa própria, anel com as cartas do dia e as contagens de novas, aprendendo e revisão; a borda das cartas aparece embaixo. |
 | **Flashcard** | Lombada à esquerda na cor do baralho; pergunta em cima e resposta borrada embaixo até revelar. As notas da revisão (De novo, Difícil, Bom, Fácil) ficam na tela de revisão, fora do card. Só aparece dentro do baralho. |
 | **Arquivo** | Cabeçalho com nome e extensão e, embaixo, a miniatura: página atual do PDF, capa do EPUB ou a própria imagem. |
 
-Baralho, Flashcard e Arquivo são formas do próprio app. As outras quatro o usuário escolhe para os seus tipos.
+Baralho, Flashcard e Arquivo são formas do próprio app. As outras cinco o usuário escolhe para os seus cards e tipos.
 
 **Módulo é o nome da forma, não do tipo.** O tipo continua com o nome que a trilha quiser: Disciplina numa grade de faculdade, Etapa num roteiro, Módulo num curso, Projeto num trabalho. Qualquer tipo pode usar a forma Módulo. Não confundir com os módulos da barra lateral (D-84), que são visualizações do app.
 

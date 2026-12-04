@@ -127,7 +127,41 @@ final class TrackGraphBridge {
             case TASK -> new Look.Task(due(card), isDone(track, card));
             case NOTE -> new Look.Note(card.noteColor() == null ? null : Color.web(card.noteColor().hex()),
                     Look.Tape.valueOf(card.tape().name()), card.tapeAngle());
+            case VIDEO -> video(track, card);
         };
+    }
+
+    /** The first video of the card; without one, only the card's title. */
+    private static Look.Video video(Track track, Card card) {
+        boolean done = isDone(track, card);
+        return card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class)
+                .flatMap(videos -> videos.videos().stream().findFirst())
+                .map(video -> new Look.Video(video.title(), video.channel(), video.duration(), picture(video),
+                        video.url(), done))
+                .orElse(new Look.Video(null, null, null, null, null, done));
+    }
+
+    private static final Map<String, javafx.scene.image.Image> PICTURES = new java.util.HashMap<>();
+    private static Runnable pictureReady = () -> {
+    };
+
+    /** Called when a thumbnail has loaded, so the graph is drawn again. */
+    static void setPictureReady(Runnable listener) {
+        pictureReady = listener;
+    }
+
+    /** The thumbnail in the cache, loaded once and in the background. */
+    private static javafx.scene.image.Image picture(io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video video) {
+        String uri = thumbnailUri(video);
+        return uri == null ? null : PICTURES.computeIfAbsent(uri, address -> {
+            javafx.scene.image.Image image = new javafx.scene.image.Image(address, 480, 0, true, true, true);
+            image.progressProperty().addListener((o, a, b) -> {
+                if (b.doubleValue() >= 1) {
+                    pictureReady.run();
+                }
+            });
+            return image;
+        });
     }
 
     /**
@@ -242,7 +276,7 @@ final class TrackGraphBridge {
                 .orElse(days.isEmpty() ? null : days.getLast());
     }
 
-    private static boolean isDone(Track track, Card card) {
+    static boolean isDone(Track track, Card card) {
         return card.property(StateProperty.class).flatMap(state -> track.option(state.optionId()))
                 .filter(option -> option.category() == StateOption.Category.DONE).isPresent();
     }

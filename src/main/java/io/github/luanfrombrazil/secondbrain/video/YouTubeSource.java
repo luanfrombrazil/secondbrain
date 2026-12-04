@@ -23,14 +23,15 @@ public final class YouTubeSource implements VideoSource {
             throw new IOException("Not a YouTube video: " + url);
         }
         String json = new String(get(YouTube.oEmbedUrl(url)), StandardCharsets.UTF_8);
-        LocalDate published = null;
+        String page = "";
         try {
-            published = YouTube.publishedIn(new String(get(YouTube.pageUrl(url)), StandardCharsets.UTF_8));
+            page = new String(get(YouTube.pageUrl(url)), StandardCharsets.UTF_8);
         } catch (IOException ignored) {
-            // the date is a bonus: the video keeps its title and channel without it
+            // the date and the length are a bonus: the video keeps its title and channel without them
         }
         try {
-            return YouTube.fromOEmbed(json, published);
+            Info info = YouTube.fromOEmbed(json, YouTube.publishedIn(page));
+            return new Info(info.title(), info.channel(), info.published(), info.thumbnailUrl(), YouTube.durationIn(page));
         } catch (RuntimeException e) {
             throw new IOException("Unexpected answer for " + url, e);
         }

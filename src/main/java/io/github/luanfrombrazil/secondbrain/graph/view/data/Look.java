@@ -94,6 +94,26 @@ public sealed interface Look {
     /** Where the tape holds the note. */
     enum Tape { CENTER, OFFSET, TWO_CORNERS, ONE_CORNER }
 
+    /**
+     * The card of a video, as on YouTube.
+     *
+     * @param title     the title of the video, or null to show the card's
+     * @param channel   or null
+     * @param duration  such as "12:34", or null
+     * @param thumbnail its picture, maybe still loading, or null
+     * @param link      what the play button opens, or null without a video
+     * @param done      whether the card is finished
+     */
+    record Video(String title, String channel, String duration, Image thumbnail, String link, boolean done)
+            implements Look {
+
+        /** The picture once it can be drawn, or null. */
+        public Image ready() {
+            return thumbnail != null && thumbnail.getProgress() >= 1 && !thumbnail.isError()
+                    && thumbnail.getWidth() > 0 ? thumbnail : null;
+        }
+    }
+
     /** A deck of flashcards: its cover, a ring with today's cards and the counts. */
     record Deck(int newCards, int learning, int review, int cards) implements Look {
 

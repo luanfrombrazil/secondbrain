@@ -7,7 +7,7 @@ import java.util.Locale;
  * Deck, flashcard and file are shapes of the app itself, so they are not offered here.
  */
 public enum CardShape {
-    CONTAINER, TOPIC, TASK, NOTE;
+    CONTAINER, TOPIC, TASK, NOTE, VIDEO;
 
     /** The name written in the vault, such as {@code container}. */
     public String key() {
