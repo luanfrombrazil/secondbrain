@@ -384,7 +384,7 @@ public final class GraphRenderer {
 
     private void drawConnectionInProgress(GraphView t, GraphicsContext g, Camera c) {
         GraphView.Visual from = t.connectingFrom == null ? null : t.visuals.get(t.connectingFrom);
-        if (from == null) {
+        if (from == null || !t.linking) {
             return;
         }
         boolean invalid = t.dropTarget != null && !t.graph.canConnect(t.connectingFrom, t.dropTarget)
@@ -406,6 +406,30 @@ public final class GraphRenderer {
             g.setLineWidth(2.5);
             g.strokeRoundRect(c.screenX(to.x) - w / 2, c.screenY(to.y) - h / 2, w, h, corner, corner);
         }
+    }
+
+    /** Whether the screen point is on the card or less than the margin, in screen pixels, away from its edge. */
+    boolean around(GraphView t, Camera c, String id, double screenX, double screenY, double margin) {
+        CardData card = t.cards.get(id);
+        GraphView.Visual v = t.visuals.get(id);
+        if (card == null || v == null) {
+            return false;
+        }
+        if (t.level == ZoomLevel.FARTHEST) {
+            return Math.hypot(c.screenX(v.x) - screenX, c.screenY(v.y) - screenY) <= dotRadius(card) + 3 + margin;
+        }
+        double width = Node.WIDTH;
+        double height = Node.HEIGHT;
+        if (showsExpanded(t, card)) {
+            double[] open = openSize(card);
+            width = open[0];
+            height = open[1];
+        }
+        double left = c.screenX(v.x - Node.WIDTH / 2);
+        double top = c.screenY(v.y - Node.HEIGHT / 2);
+        double right = c.screenX(v.x - Node.WIDTH / 2 + width);
+        double bottom = c.screenY(v.y - Node.HEIGHT / 2 + height);
+        return screenX >= left - margin && screenX <= right + margin && screenY >= top - margin && screenY <= bottom + margin;
     }
 
     /** The card under the screen point, or null. */

@@ -37,6 +37,8 @@ public final class GraphView extends Region {
     private static final double CARD_SPEED = 7;
     private static final double LEVEL_TRANSITION_SECONDS = 0.18;
     private static final double MIN_DRAG = 4;
+    /** How far, in pixels on the screen, the mouse goes past the edge of a card before a right drag draws its arrow. */
+    static final double LINK_MARGIN = 14;
     private static final double FOCUS_SECONDS = 0.3;
     private static final int MAX_CARDS_TO_FADE = 400;
 
@@ -89,6 +91,11 @@ public final class GraphView extends Region {
     private boolean frameWhenSettled;
     private boolean frameAfterLayout;
     String connectingFrom;
+    /** The arrow of a connection is drawn: in a right drag, only once the mouse is out of the card and its margin. */
+    boolean linking;
+    /** The arrow of this right drag was drawn at some point: letting go on the card is then no longer a click. */
+    private boolean linked;
+    private boolean rightDrag;
     private GraphEditor editor;
     String dropTarget;
     /** The card being dragged to another snap column (D-83), drawn lifted while it moves. */
@@ -840,6 +847,9 @@ public final class GraphView extends Region {
                 case SECONDARY -> renderer.cardAt(this, camera, e.getX(), e.getY());
                 default -> null;
             };
+            rightDrag = e.getButton() == MouseButton.SECONDARY;
+            linking = connectingFrom != null && !rightDrag;
+            linked = linking;
             moving = null;
             if (connectingFrom == null && e.getButton() == MouseButton.PRIMARY && layout instanceof ColumnLayout) {
                 String card = renderer.cardAt(this, camera, e.getX(), e.getY());
@@ -855,7 +865,7 @@ public final class GraphView extends Region {
             if (picker == null && e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
                     && renderer.cardAt(this, camera, e.getX(), e.getY()) == null) {
                 showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
-            } else if (e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom != null) {
+            } else if (e.getButton() == MouseButton.SECONDARY && !linked && connectingFrom != null) {
                 // A right click on a card, without dragging a connection out of it, opens its menu.
                 showCardMenu(connectingFrom, e.getScreenX(), e.getScreenY());
                 connectingFrom = null;
@@ -879,14 +889,20 @@ public final class GraphView extends Region {
                 dropTarget = null;
                 dirty = true;
             }
+            linking = false;
+            linked = false;
         } else if (e.getEventType() == MouseEvent.MOUSE_DRAGGED) {
             if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > MIN_DRAG) {
                 dragged = true;
                 renameWait.stop();
             }
             if (connectingFrom != null) {
+                if (rightDrag) {
+                    linking = !renderer.around(this, camera, connectingFrom, e.getX(), e.getY(), LINK_MARGIN);
+                    linked |= linking;
+                }
                 String under = renderer.cardAt(this, camera, e.getX(), e.getY());
-                dropTarget = connectingFrom.equals(under) ? null : under;
+                dropTarget = !linking || connectingFrom.equals(under) ? null : under;
                 dirty = true;
             } else if (moving != null) {
                 if (dragged) {
