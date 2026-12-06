@@ -3500,7 +3500,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             Card source = cardIn(sourceId);
             Card target = cardIn(targetId);
             if (source != null && target != null) {
-                if (editor.connect(sourceId, targetId)) {
+                // The same drag again, either way, offers to undo the link.
+                if (editor.linked(sourceId, targetId)) {
+                    if (confirm("Desfazer o link entre “" + source.title() + "” e “" + target.title() + "”?", "Desfazer")
+                            && editor.disconnect(sourceId, targetId)) {
+                        afterEdit();
+                    }
+                } else if (editor.connect(sourceId, targetId)) {
                     afterEdit();
                 }
             } else if (source != null || target != null) {

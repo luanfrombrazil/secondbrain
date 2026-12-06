@@ -99,6 +99,29 @@ class LevelEditorTest {
         assertEquals(Set.of(a.id()), dependenciesOnDisk(b));
     }
 
+    @Test
+    void theSameLinkAgainUndoesItEitherWay() throws IOException {
+        Card a = editor.createCard("A", null);
+        Card b = editor.createCard("B", null);
+        assertFalse(editor.linked(a.id(), b.id()));
+        assertFalse(editor.disconnect(a.id(), b.id()));
+        assertTrue(editor.connect(a.id(), b.id()));
+        assertTrue(editor.linked(a.id(), b.id()));
+        assertTrue(editor.linked(b.id(), a.id()));
+
+        assertTrue(editor.disconnect(a.id(), b.id()));
+        assertEquals("available", state(b));
+        assertFalse(Files.readString(root.resolve(".secondbrain/cards/" + b.id() + ".yaml")).contains(a.id()));
+
+        assertTrue(editor.connect(a.id(), b.id()));
+        // From B to A: the link A -> B goes too, instead of being refused as a cycle.
+        assertTrue(editor.disconnect(b.id(), a.id()));
+        assertEquals("available", state(b));
+        assertTrue(editor.undo());
+        assertEquals("blocked", state(b));
+        assertTrue(b.dependencies().contains(a.id()));
+    }
+
     private Integer columnOnDisk(Card card) throws IOException {
         vault.close();
         vault = Vault.open(root);

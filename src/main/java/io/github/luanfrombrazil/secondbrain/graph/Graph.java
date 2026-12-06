@@ -122,6 +122,11 @@ public final class Graph {
                 && !reaches(target, source);
     }
 
+    /** Whether one of the two already depends directly on the other: a drag between them undoes the link. */
+    public boolean connected(String a, String b) {
+        return dependencies.get(a).contains(b) || dependencies.get(b).contains(a);
+    }
+
     /** The shortest way along the connections, both ends in it; empty when there is none. */
     public List<String> path(String from, String to) {
         Map<String, String> cameFrom = new HashMap<>();

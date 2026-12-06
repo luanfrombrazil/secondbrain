@@ -387,7 +387,8 @@ public final class GraphRenderer {
         if (from == null) {
             return;
         }
-        boolean invalid = t.dropTarget != null && !t.graph.canConnect(t.connectingFrom, t.dropTarget);
+        boolean invalid = t.dropTarget != null && !t.graph.canConnect(t.connectingFrom, t.dropTarget)
+                && !t.graph.connected(t.connectingFrom, t.dropTarget);
         Color color = invalid ? COLOR_BLOCKED : COLOR_HIGHLIGHT;
         double x1 = c.screenX(from.x + Node.WIDTH / 2);
         double y1 = c.screenY(from.y);

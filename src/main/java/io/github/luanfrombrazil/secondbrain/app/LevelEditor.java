@@ -264,6 +264,42 @@ public final class LevelEditor {
         return true;
     }
 
+    /** Whether one of the two cards of the level depends directly on the other. */
+    public boolean linked(String a, String b) {
+        Card first = find(level(), a);
+        Card second = find(level(), b);
+        return first != null && second != null
+                && (second.dependencies().contains(a) || first.dependencies().contains(b));
+    }
+
+    /**
+     * Undoes the dependency between the two cards, whichever way it goes; the states follow, and
+     * Ctrl Z brings it back.
+     *
+     * @return false when there was none
+     */
+    public boolean disconnect(String a, String b) throws IOException {
+        if (!linked(a, b)) {
+            return false;
+        }
+        Card first = find(level(), a);
+        Card second = find(level(), b);
+        Card dependent = second.dependencies().contains(a) ? second : first;
+        Card prerequisite = dependent == second ? first : second;
+        List<Card> touched = List.of(dependent);
+        perform(new Edit(
+                () -> {
+                    Connections.disconnect(prerequisite, dependent);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    dependent.dependencies().add(prerequisite.id());
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
+        return true;
+    }
+
     /** The column the user dragged the card to in the dependency layout; null lets the layout choose (D-83). */
     public void setColumn(Card card, Integer column) throws IOException {
         Integer before = card.column();

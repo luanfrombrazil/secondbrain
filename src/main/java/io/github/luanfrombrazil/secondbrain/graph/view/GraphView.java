@@ -871,7 +871,8 @@ public final class GraphView extends Region {
                 dirty = true;
             }
             if (connectingFrom != null) {
-                if (dropTarget != null && graph.canConnect(connectingFrom, dropTarget)) {
+                if (dropTarget != null && (graph.canConnect(connectingFrom, dropTarget)
+                        || editor != null && graph.connected(connectingFrom, dropTarget))) {
                     connectOrDelegate(connectingFrom, dropTarget);
                 }
                 connectingFrom = null;
