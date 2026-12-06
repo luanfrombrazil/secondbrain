@@ -266,6 +266,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         io.github.luanfrombrazil.secondbrain.note.NoteDocument.setAuthor(saved.get(NOTE_AUTHOR) instanceof String author ? author : "");
         io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.setEngine(
                 io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.Engine.of(saved.get(LATEX_ENGINE)));
+        io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.setVimOn(Boolean.TRUE.equals(saved.get(VIM)));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(DEFAULT_DISPLAY) instanceof Map<?, ?> shown) {
@@ -1237,6 +1238,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String SHORTCUTS = "shortcuts";
     private static final String NOTE_AUTHOR = "note-author";
     private static final String LATEX_ENGINE = "latex-engine";
+    private static final String VIM = "vim";
     private static final String ARTICLE_STYLE = "reader-article-style";
     /** The articles have a page style of their own; the other choices are the same for every document. */
     private io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style articleStyle =
@@ -1757,6 +1759,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             pages.put(SettingsWindow.STATES, () -> trackPage(this::statesPage));
             pages.put(SettingsWindow.LATEX, () -> new VBox(14, SettingsPages.latexPage(this::saveSettings),
                     SettingsPages.heading("Preâmbulo da trilha"), trackPage(this::latexPage)));
+            pages.put(SettingsWindow.EDITOR, this::editorPage);
             pages.put(SettingsWindow.DEFAULT_VIEW, this::defaultViewPage);
             pages.put(SettingsWindow.GRAPH, () -> GraphSettingsWindow.pane(layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting));
@@ -1801,6 +1804,20 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
         });
         return new VBox(14, choice, page.apply(track));
+    }
+
+    /** Editor: the Vim mode of the note editor. */
+    private javafx.scene.Node editorPage() {
+        CheckBox vim = new CheckBox();
+        vim.setSelected(NoteEditorPane.vimOn());
+        vim.setOnAction(e -> {
+            NoteEditorPane.setVimOn(vim.isSelected());
+            if (noteEditor != null) {
+                noteEditor.vimChanged();
+            }
+            saveSettings();
+        });
+        return new VBox(0, SettingsPages.row("Modo Vim", vim));
     }
 
     /** Geral: the vault, the format and author of the notes, what a dropped file does, the orphan notes. */
@@ -4880,6 +4897,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(SHORTCUTS, Shortcuts.toData());
             settings.put(NOTE_AUTHOR, io.github.luanfrombrazil.secondbrain.note.NoteDocument.author());
             settings.put(LATEX_ENGINE, io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.engine().name());
+            settings.put(VIM, io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.vimOn());
             if (externalLibrary != null) {
                 settings.put(Vault.EXTERNAL_LIBRARY, externalLibrary.toString());
             }

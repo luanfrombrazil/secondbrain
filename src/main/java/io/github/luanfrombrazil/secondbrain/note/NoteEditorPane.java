@@ -293,6 +293,7 @@ public final class NoteEditorPane extends BorderPane {
     public NoteEditorPane(Supplier<Path> texFile, Path cacheFolder, Supplier<String> preamble, Supplier<String> title,
                           Supplier<List<NoteLinks.Target>> linkTargets, Runnable onClose) throws IOException {
         this.texFile = texFile;
+        this.closer = onClose;
         this.linkTargets = linkTargets;
         this.preamble = preamble;
         this.title = title;
@@ -436,8 +437,11 @@ public final class NoteEditorPane extends BorderPane {
         tools.setAlignment(Pos.CENTER_LEFT);
         tools.getStyleClass().add("note-toolbar");
 
-        editorColumn = new VBox(tabs, tools, codeScroll);
+        vimStatus.getStyleClass().add("vim-status");
+        vimStatus.setMaxWidth(Double.MAX_VALUE);
+        editorColumn = new VBox(tabs, tools, codeScroll, vimStatus);
         VBox.setVgrow(codeScroll, Priority.ALWAYS);
+        installVim();
         editorColumn.getStyleClass().add("note-editor");
 
         // The state of the compilation floats over the paper, at its top left.
@@ -457,6 +461,183 @@ public final class NoteEditorPane extends BorderPane {
         if (Files.exists(existing)) {
             pdf.show(existing);
         }
+    }
+
+    // Modo Vim (D-108)
+
+    /** Whether the notes open in the Vim mode: Configurações › Editor. */
+    private static volatile boolean vimOn;
+
+    public static boolean vimOn() {
+        return vimOn;
+    }
+
+    public static void setVimOn(boolean on) {
+        vimOn = on;
+    }
+
+    private final Label vimStatus = new Label();
+    private final Runnable closer;
+    private Vim vim;
+
+    /**
+     * The keys go to the Vim engine before the editor sees them; in the insert mode only Esc is
+     * taken, and only when the autocomplete list is not open, so the editor works as always.
+     */
+    private void installVim() {
+        vim = new Vim(new Vim.Host() {
+            @Override
+            public String text() {
+                return code.getText();
+            }
+
+            @Override
+            public int caret() {
+                return code.getCaretPosition();
+            }
+
+            @Override
+            public void moveTo(int position) {
+                code.moveTo(Math.max(0, Math.min(position, code.getLength())));
+                code.requestFollowCaret();
+            }
+
+            @Override
+            public void select(int anchor, int caret) {
+                code.selectRange(anchor, caret);
+                code.requestFollowCaret();
+            }
+
+            @Override
+            public void replace(int start, int end, String text) {
+                code.replaceText(start, end, text);
+            }
+
+            @Override
+            public void undo() {
+                code.undo();
+            }
+
+            @Override
+            public void redo() {
+                code.redo();
+            }
+
+            @Override
+            public void breakUndo() {
+                code.getUndoManager().preventMerge();
+            }
+
+            @Override
+            public String clipboard() {
+                javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                return clipboard.hasString() ? clipboard.getString() : null;
+            }
+
+            @Override
+            public void setClipboard(String text) {
+                javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+                content.putString(text);
+                javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+            }
+
+            @Override
+            public void command(String command) {
+                switch (command) {
+                    case "w" -> saveAndCompile();
+                    case "q", "q!" -> {
+                        saveNow();
+                        closer.run();
+                    }
+                    case "wq", "x" -> {
+                        saveAndCompile();
+                        closer.run();
+                    }
+                    default -> status.setText("Comando desconhecido: " + command);
+                }
+            }
+
+            @Override
+            public void shown(Vim.Mode mode, String text) {
+                vimStatus.setText(text);
+                code.pseudoClassStateChanged(VIM_BLOCK, mode != Vim.Mode.INSERT);
+            }
+        });
+        addEventFilter(KeyEvent.KEY_PRESSED, this::vimPressed);
+        addEventFilter(KeyEvent.KEY_TYPED, this::vimTyped);
+        vimChanged();
+    }
+
+    private static final javafx.css.PseudoClass VIM_BLOCK = javafx.css.PseudoClass.getPseudoClass("vim-block");
+
+    /** The setting changed: the status bar shows or hides, and the editor starts in the normal mode. */
+    public void vimChanged() {
+        vimStatus.setVisible(vimOn);
+        vimStatus.setManaged(vimOn);
+        if (vimOn) {
+            vim.reset();
+        } else {
+            code.pseudoClassStateChanged(VIM_BLOCK, false);
+        }
+    }
+
+    Vim vim() {
+        return vim;
+    }
+
+    private void vimPressed(KeyEvent e) {
+        if (!vimOn || !code.isFocused()) {
+            return;
+        }
+        String key = switch (e.getCode()) {
+            case ESCAPE -> "<Esc>";
+            case ENTER -> "<CR>";
+            case BACK_SPACE -> "<BS>";
+            default -> null;
+        };
+        if (e.isShortcutDown() && e.getCode() == javafx.scene.input.KeyCode.R && !e.isShiftDown()) {
+            key = "<C-r>";
+        }
+        if (vim.mode() == Vim.Mode.INSERT) {
+            // Esc closes the autocomplete first; Enter and Backspace stay the editor's, only noted for ".".
+            if ("<Esc>".equals(key) && (completer.showing() || suggestions.isShowing())) {
+                return;
+            }
+            if (key != null && vim.key(key)) {
+                e.consume();
+            }
+            return;
+        }
+        if (key != null) {
+            vim.key(key);
+            e.consume();
+        } else if (!e.isShortcutDown() && !e.isAltDown()
+                && (e.getCode() == javafx.scene.input.KeyCode.TAB || e.getCode() == javafx.scene.input.KeyCode.DELETE)) {
+            // Outside the insert mode the text changes only through Vim.
+            if (e.getCode() == javafx.scene.input.KeyCode.DELETE) {
+                vim.key("x");
+            }
+            e.consume();
+        }
+    }
+
+    private void vimTyped(KeyEvent e) {
+        if (!vimOn || !code.isFocused()) {
+            return;
+        }
+        String typed = e.getCharacter();
+        boolean printable = typed != null && typed.length() == 1 && typed.charAt(0) >= ' ' && typed.charAt(0) != 127
+                && !e.isShortcutDown();
+        if (vim.mode() == Vim.Mode.INSERT) {
+            if (printable) {
+                vim.key(typed);
+            }
+            return;
+        }
+        if (printable) {
+            vim.key(typed);
+        }
+        e.consume();
     }
 
     private HBox findBar;

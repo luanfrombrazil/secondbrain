@@ -28,6 +28,7 @@ final class SettingsWindow {
     static final String TYPES = "Tipos de card";
     static final String STATES = "Estados e seleções";
     static final String LATEX = "LaTeX";
+    static final String EDITOR = "Editor";
     static final String DEFAULT_VIEW = "Visualização padrão";
     static final String GRAPH = "Grafo";
     static final String CALENDAR = "Calendário";
@@ -37,7 +38,7 @@ final class SettingsWindow {
     static final String SHORTCUTS = "Atalhos";
 
     /** The categories, in the order of the modelagem. */
-    static final List<String> CATEGORIES = List.of(GENERAL, TYPES, STATES, LATEX, DEFAULT_VIEW, GRAPH,
+    static final List<String> CATEGORIES = List.of(GENERAL, TYPES, STATES, LATEX, EDITOR, DEFAULT_VIEW, GRAPH,
             CALENDAR, MODULES, LIBRARY, APPEARANCE, SHORTCUTS);
 
     private final Stage stage = new Stage();

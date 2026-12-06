@@ -358,6 +358,21 @@
     -fx-stroke: -sb-text;
 }
 
+.tex-code:vim-block .caret {
+    -fx-stroke: -sb-accent;
+    -fx-stroke-width: 7;
+    -fx-opacity: 0.6;
+}
+
+.vim-status {
+    -fx-background-color: -sb-panel;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 11px;
+    -fx-padding: 3 12 3 12;
+    -fx-max-width: infinity;
+}
+
 .tex-code .tex-command {
     -fx-fill: #e8a25c;
 }
