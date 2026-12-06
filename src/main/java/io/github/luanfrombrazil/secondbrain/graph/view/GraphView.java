@@ -296,6 +296,9 @@ public final class GraphView extends Region {
         if (spaceMenu != null) {
             spaceMenu.hide();
         }
+        if (editor != null && editor.spaceMenu(camera.worldX(x), camera.worldY(y), x, y, screenX, screenY)) {
+            return;
+        }
         List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> kinds = new ArrayList<>();
         if (editor != null) {
             java.util.Map<String, String> icons = editor.cardKindIcons();
@@ -318,6 +321,19 @@ public final class GraphView extends Region {
             spaceMenu.hide();
         }
         renameWait.stop();
+        // A right click on a card outside the selection picks that card alone, as in Windows.
+        if (!isSelected(id)) {
+            multiSelected.clear();
+            selected = id;
+            if (editor != null) {
+                editor.cardSelected(id);
+                editor.selectionChanged(selection());
+            }
+            dirty = true;
+        }
+        if (editor != null && editor.cardMenu(id, selection(), screenX, screenY)) {
+            return;
+        }
         javafx.scene.control.MenuItem open = new javafx.scene.control.MenuItem("Abrir");
         open.setOnAction(a -> {
             if (editor != null) {
@@ -607,6 +623,47 @@ public final class GraphView extends Region {
 
     public Canvas canvas() {
         return canvas;
+    }
+
+    /** Ajustar à tela (Ctrl 0): the camera flies until every card fits. */
+    public void fit() {
+        followed = null;
+        frameTargets();
+        dirty = true;
+    }
+
+    /** Renomear (F2): the title of the card opens for typing where it is drawn. */
+    public void rename(String id) {
+        if (visuals.containsKey(id)) {
+            startRename(id);
+        }
+    }
+
+    /** Selecionar tudo (Ctrl A). */
+    public void selectAll() {
+        setSelection(List.copyOf(visuals.keySet()));
+        if (editor != null) {
+            editor.selectionChanged(selection());
+        }
+    }
+
+    /** Where the card is on the screen, for a menu opened with the keyboard; null when it is not drawn. */
+    public javafx.geometry.Point2D screenPoint(String id) {
+        Visual v = visuals.get(id);
+        if (v == null) {
+            return null;
+        }
+        return localToScreen(camera.screenX(v.x), camera.screenY(v.y));
+    }
+
+    /** Opens the menu of the selected card, as a right click on it would (Shift F10). */
+    public boolean showSelectedMenu() {
+        javafx.geometry.Point2D point = selected == null ? null : screenPoint(selected);
+        if (point == null) {
+            return false;
+        }
+        showCardMenu(selected, point.getX(), point.getY());
+        return true;
     }
 
     public void frameImmediately() {

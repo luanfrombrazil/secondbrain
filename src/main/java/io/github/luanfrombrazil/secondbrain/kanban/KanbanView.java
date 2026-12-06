@@ -198,6 +198,14 @@ public final class KanbanView extends ScrollPane {
             node.getStyleClass().add("selected");
         }
         cardNodes.put(card.id(), node);
+        node.setOnContextMenuRequested(e -> {
+            if (editor != null) {
+                select(card.id());
+                editor.cardSelected(card.id());
+                editor.cardMenu(card.id(), e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
         node.setOnMouseClicked(e -> {
             if (e.getButton() != MouseButton.PRIMARY || editor == null) {
                 return;

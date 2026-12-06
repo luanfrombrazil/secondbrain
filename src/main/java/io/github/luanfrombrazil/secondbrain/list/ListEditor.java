@@ -19,4 +19,8 @@ public interface ListEditor {
 
     /** A click on a heading: the column it sorts by, and whether downwards; null for none. */
     void sortChanged(String column, boolean descending);
+
+    /** A right click on a row: the menu of its card (menus de contexto, 6). */
+    default void cardMenu(String cardId, double screenX, double screenY) {
+    }
 }

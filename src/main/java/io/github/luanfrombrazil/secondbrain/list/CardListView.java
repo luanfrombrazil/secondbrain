@@ -68,6 +68,13 @@ public final class CardListView extends StackPane {
         table.setPlaceholder(new Label("Nenhum card"));
         table.setRowFactory(view -> {
             TableRow<ListRow> row = new TableRow<>();
+            row.setOnContextMenuRequested(e -> {
+                if (row.getItem() != null && editor != null) {
+                    table.getSelectionModel().select(row.getItem());
+                    editor.cardMenu(row.getItem().id(), e.getScreenX(), e.getScreenY());
+                    e.consume();
+                }
+            });
             row.setOnMouseClicked(e -> {
                 if (row.getItem() != null && e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2
                         && editor != null) {

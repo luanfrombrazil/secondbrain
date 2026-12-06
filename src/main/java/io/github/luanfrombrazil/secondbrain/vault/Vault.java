@@ -738,6 +738,33 @@ public final class Vault implements AutoCloseable {
         saveCard(to, card, null);
     }
 
+    /**
+     * Moves a card to another level of the same track, such as into the inner graph of another
+     * card: its note goes to that level's folder.
+     *
+     * @param from the card whose inner graph has it now, or null for the root
+     * @param to   the card whose inner graph receives it, or null for the root
+     */
+    public void moveCardWithin(Track track, Card from, Card card, Card to) throws IOException {
+        if (!card.innerCards().isEmpty() || card == to) {
+            throw new IOException("Card cannot move there: " + card.id());
+        }
+        Path folder = to == null ? root.resolve(track.folder()) : root.resolve(withoutExtension(to.notePath()));
+        Files.createDirectories(folder);
+        Path note = root.resolve(card.notePath());
+        if (!note.getParent().toAbsolutePath().normalize().equals(folder.toAbsolutePath().normalize())) {
+            String slug = Slug.unique(baseName(card), s -> Files.exists(folder.resolve(s + ".tex")));
+            Path target = folder.resolve(slug + ".tex");
+            if (Files.exists(note)) {
+                Files.move(note, target);
+            }
+            card.setNotePath(root.relativize(target).toString().replace('\\', '/'));
+        }
+        level(track, from).remove(card);
+        level(track, to).add(card);
+        saveCard(track, card, to);
+    }
+
     /** Puts a deleted card back, with its note. */
     public void restoreCard(Track track, Card parent, Card card, byte[] noteContent) throws IOException {
         Path note = root.resolve(card.notePath());

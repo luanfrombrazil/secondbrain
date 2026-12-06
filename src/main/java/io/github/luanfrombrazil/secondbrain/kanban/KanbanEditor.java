@@ -17,4 +17,8 @@ public interface KanbanEditor {
 
     /** A double click on a card, or Enter on the selected one: the card and its note open, as in the graph. */
     void editCard(String cardId);
+
+    /** A right click on a card: its menu (menus de contexto, 5.1). */
+    default void cardMenu(String cardId, double screenX, double screenY) {
+    }
 }

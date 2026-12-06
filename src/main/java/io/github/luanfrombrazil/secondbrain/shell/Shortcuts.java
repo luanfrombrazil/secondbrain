@@ -41,6 +41,19 @@ public final class Shortcuts {
     public static final String DELETE = "delete";
     public static final String COMPILE = "compile";
     public static final String REFORMAT = "reformat";
+    public static final String OPEN_NOTE = "open-note";
+    public static final String RENAME = "rename";
+    public static final String DUPLICATE = "duplicate";
+    public static final String CUT = "cut";
+    public static final String PASTE = "paste";
+    public static final String SHOW_IN_FOLDER = "show-in-folder";
+    public static final String COPY_PATH = "copy-path";
+    public static final String CONTEXT_MENU = "context-menu";
+    public static final String SELECT_ALL = "select-all";
+    public static final String LEVEL_UP = "level-up";
+    public static final String FIT = "fit";
+    public static final String BOLD = "bold";
+    public static final String ITALIC = "italic";
 
     /** The shortcut of a module of the bar: this and its id. */
     public static final String MODULE = "module.";
@@ -48,6 +61,8 @@ public final class Shortcuts {
     private static final String GENERAL = "Geral";
     private static final String MODULES = "Módulos";
     private static final String NOTE = "Nota";
+    private static final String CARDS = "Cards";
+    private static final String GRAPH = "Grafo";
 
     private static final Map<String, Action> ACTIONS = new LinkedHashMap<>();
     private static final Map<String, KeyCombination> CHOSEN = new HashMap<>();
@@ -66,6 +81,19 @@ public final class Shortcuts {
         define(OPEN_CARD, "Abrir o card selecionado", GENERAL, new KeyCodeCombination(KeyCode.ENTER));
         define(CLOSE_EDITOR, "Fechar o editor do card", GENERAL, new KeyCodeCombination(KeyCode.ESCAPE));
         define(DELETE, "Excluir", GENERAL, new KeyCodeCombination(KeyCode.DELETE));
+        define(OPEN_NOTE, "Abrir a nota do card", CARDS, ctrl(KeyCode.ENTER));
+        define(RENAME, "Renomear", CARDS, new KeyCodeCombination(KeyCode.F2));
+        define(DUPLICATE, "Duplicar", CARDS, ctrl(KeyCode.D));
+        define(CUT, "Recortar", CARDS, ctrl(KeyCode.X));
+        define(PASTE, "Colar", CARDS, ctrl(KeyCode.V));
+        define(SHOW_IN_FOLDER, "Mostrar na pasta do Windows", CARDS,
+                new KeyCodeCombination(KeyCode.R, KeyCombination.SHIFT_DOWN, KeyCombination.ALT_DOWN));
+        define(COPY_PATH, "Copiar caminho", CARDS,
+                new KeyCodeCombination(KeyCode.C, KeyCombination.SHIFT_DOWN, KeyCombination.ALT_DOWN));
+        define(CONTEXT_MENU, "Menu do item selecionado", CARDS, new KeyCodeCombination(KeyCode.F10, KeyCombination.SHIFT_DOWN));
+        define(SELECT_ALL, "Selecionar tudo", GRAPH, ctrl(KeyCode.A));
+        define(LEVEL_UP, "Voltar ao nível de cima", GRAPH, new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN));
+        define(FIT, "Ajustar à tela", GRAPH, ctrl(KeyCode.DIGIT0));
         define(MODULE + "explorer", "Explorador", MODULES, ctrlShift(KeyCode.E));
         define(MODULE + "graph", "Grafo", MODULES, ctrlShift(KeyCode.G));
         define(MODULE + "kanban", "Kanban", MODULES, ctrlShift(KeyCode.K));
@@ -74,6 +102,8 @@ public final class Shortcuts {
         define(MODULE + "shelf", "Estante", MODULES, ctrlShift(KeyCode.L));
         define(COMPILE, "Compilar a nota", NOTE, ctrl(KeyCode.S));
         define(REFORMAT, "Indentar a nota inteira", NOTE, ctrlShift(KeyCode.F));
+        define(BOLD, "Negrito", NOTE, ctrl(KeyCode.B));
+        define(ITALIC, "Itálico", NOTE, ctrl(KeyCode.I));
     }
 
     private Shortcuts() {

@@ -1,0 +1,580 @@
+package io.github.luanfrombrazil.secondbrain.app;
+
+import io.github.luanfrombrazil.secondbrain.card.Card;
+import io.github.luanfrombrazil.secondbrain.card.CardShape;
+import io.github.luanfrombrazil.secondbrain.card.CardType;
+import io.github.luanfrombrazil.secondbrain.card.NoteColor;
+import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
+import io.github.luanfrombrazil.secondbrain.kanban.KanbanColumn;
+import io.github.luanfrombrazil.secondbrain.property.StateProperty;
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
+import io.github.luanfrombrazil.secondbrain.track.StateOption;
+import io.github.luanfrombrazil.secondbrain.track.Track;
+import io.github.luanfrombrazil.secondbrain.ui.Menus;
+import io.github.luanfrombrazil.secondbrain.vault.FileElement;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The right-click menus of the cards, in the graph, the explorer, the kanban and the list
+ * (docs/interno/menus-de-contexto.md). The same action is the same item everywhere, with the
+ * same shortcut; Excluir always comes last.
+ */
+final class ContextMenus {
+
+    private static final List<String> NOTE_COLOR_NAMES = List.of("Amarelo", "Rosa", "Verde", "Azul", "Lilás");
+
+    private final MainView main;
+    /** The cards cut with Recortar, waiting for Colar; empty when none. */
+    private final List<String> cut = new ArrayList<>();
+    private ContextMenu open;
+
+    ContextMenus(MainView main) {
+        this.main = main;
+    }
+
+    boolean hasCut() {
+        return !cut.isEmpty();
+    }
+
+    // Graph
+
+    /** 1.1, 1.2: a card, several cards, or a file of the graph. */
+    void graphCard(String id, Set<String> selection, Node owner, double screenX, double screenY) {
+        List<String> ids = selection.contains(id) ? List.copyOf(selection) : List.of(id);
+        if (main.vault().elements().containsKey(id) && ids.size() == 1) {
+            show(fileItems(id), owner, screenX, screenY);
+            return;
+        }
+        List<Card> cards = cards(ids);
+        if (cards.isEmpty()) {
+            return;
+        }
+        show(ids.size() > 1 ? manyItems(cards) : graphCardItems(cards.getFirst()), owner, screenX, screenY);
+    }
+
+    private List<MenuItem> graphCardItems(Card card) {
+        String id = card.id();
+        LevelEditor editor = main.levelEditor();
+        Track track = editor.track();
+        CardShape shape = TrackGraphBridge.shape(track, card);
+        boolean inner = !card.innerCards().isEmpty();
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.main("Abrir", Shortcuts.OPEN_CARD, () -> main.editCard(id)));
+        items.add(Menus.item("Abrir nota", Shortcuts.OPEN_NOTE, () -> main.openCardNote(id)));
+        items.add(Menus.item(inner ? "Abrir grafo interno" : "Criar grafo interno", () -> main.openInnerGraph(id)));
+        items.add(Menus.line());
+        List<MenuItem> fresh = new ArrayList<>();
+        fresh.add(Menus.item("Card dependente", () -> createConnected(card, null, true)));
+        fresh.add(Menus.item("Card pré-requisito", () -> createConnected(card, null, false)));
+        if (!track.types().isEmpty()) {
+            fresh.add(Menus.line());
+            for (CardType type : track.types()) {
+                fresh.add(Menus.item(type.name(), () -> createConnected(card, type.id(), true)));
+            }
+        }
+        items.add(Menus.sub("Novo", fresh));
+        items.add(Menus.line());
+        items.add(stateMenu(List.of(card)));
+        items.add(typeMenu(List.of(card)));
+        items.add(shapeMenu(List.of(card)));
+        if (shape == CardShape.NOTE) {
+            items.add(noteColorMenu(card));
+        }
+        items.add(Menus.sub("Adicionar", List.of(
+                Menus.item("Tarefa", () -> {
+                    main.edit(() -> editor.addTasks(card));
+                    main.openCard(id);
+                }),
+                Menus.item("Data", () -> main.openCard(id)),
+                Menus.item("Bibliografia", () -> main.openCard(id)),
+                Menus.item("Vídeo", () -> main.openCard(id)))));
+        items.add(Menus.line());
+        items.add(Menus.disabled(Menus.item("Recortar", Shortcuts.CUT, () -> cut(List.of(id))), inner));
+        items.add(Menus.item("Renomear", Shortcuts.RENAME, () -> main.graphView().rename(id)));
+        items.add(Menus.disabled(Menus.item("Duplicar", Shortcuts.DUPLICATE, () -> duplicate(List.of(id))), inner));
+        items.add(Menus.item("Copiar referência", () -> MainView.copyText(reference(card))));
+        items.add(Menus.line());
+        items.add(Menus.sub("Selecionar", List.of(
+                Menus.item("Pré-requisitos", () -> select(prerequisites(card, false))),
+                Menus.item("Dependentes", () -> select(dependents(card, false))),
+                Menus.item("Cadeia inteira", () -> {
+                    Set<String> chain = new LinkedHashSet<>(prerequisites(card, true));
+                    chain.add(id);
+                    chain.addAll(dependents(card, true));
+                    select(chain);
+                }))));
+        items.add(Menus.line());
+        items.addAll(placeItems(card));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir", Shortcuts.DELETE, () -> main.deleteSelected(List.of(id))));
+        return items;
+    }
+
+    /** Several cards picked together: what can be done to all of them at once. */
+    private List<MenuItem> manyItems(List<Card> cards) {
+        List<String> ids = cards.stream().map(Card::id).toList();
+        List<MenuItem> items = new ArrayList<>();
+        items.add(stateMenu(cards));
+        items.add(typeMenu(cards));
+        items.add(shapeMenu(cards));
+        items.add(Menus.line());
+        items.add(Menus.item("Agrupar num Módulo novo", () -> group(cards)));
+        items.add(Menus.item("Recortar", Shortcuts.CUT, () -> cut(ids)));
+        items.add(Menus.item("Duplicar", Shortcuts.DUPLICATE, () -> duplicate(ids)));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir " + cards.size() + " cards", Shortcuts.DELETE, () -> main.deleteSelected(ids)));
+        return items;
+    }
+
+    /** 1.2: a PDF, a picture or another file placed in the graph. */
+    private List<MenuItem> fileItems(String id) {
+        FileElement element = main.vault().elements().get(id);
+        Path file = main.vault().location(element);
+        boolean there = java.nio.file.Files.exists(file);
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.disabled(Menus.main("Abrir", Shortcuts.OPEN_CARD, () -> main.elementClicked(id)), !there));
+        items.add(Menus.disabled(Menus.item("Abrir com o programa padrão", () -> main.openOutside(file)), !there));
+        items.add(Menus.line());
+        items.add(Menus.disabled(Menus.item("Mostrar na pasta do Windows", Shortcuts.SHOW_IN_FOLDER,
+                () -> main.showInFolder(file)), !there));
+        items.add(Menus.item("Copiar caminho", Shortcuts.COPY_PATH, () -> MainView.copyText(file.toString())));
+        items.add(Menus.line());
+        items.add(Menus.item("Tirar do grafo", Shortcuts.DELETE, () -> main.deleteSelected(List.of(id))));
+        return items;
+    }
+
+    /** 1.4: the empty space of the graph. */
+    void graphSpace(double worldX, double worldY, double x, double y, Node owner, double screenX, double screenY) {
+        LevelEditor editor = main.levelEditor();
+        if (editor == null) {
+            return;
+        }
+        Track track = editor.track();
+        List<MenuItem> fresh = new ArrayList<>();
+        fresh.add(Menus.item("Card", () -> main.createCardAt(worldX, worldY, x, y, null)));
+        if (!main.cardKinds().isEmpty()) {
+            fresh.add(Menus.line());
+            main.cardKinds().forEach((kindId, name) ->
+                    fresh.add(Menus.item(name, () -> main.createCardAt(worldX, worldY, x, y, kindId))));
+        }
+        List<MenuItem> layouts = new ArrayList<>();
+        Layout current = main.graphView().currentLayout();
+        for (Layout layout : main.layouts()) {
+            layouts.add(Menus.choice(layout.name(), layout == current, () -> main.chooseLayout(layout)));
+        }
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.sub("Novo", fresh));
+        items.add(Menus.disabled(Menus.item("Colar", Shortcuts.PASTE, this::paste), cut.isEmpty()));
+        items.add(Menus.line());
+        items.add(Menus.sub("Disposição", layouts));
+        items.add(Menus.sub("Exibição", List.of(
+                Menus.choice("Conexões", main.showsConnections(), () -> main.setShowsConnections(!main.showsConnections())),
+                Menus.choice("Links", main.showsLinks(), () -> main.setShowsLinks(!main.showsLinks())))));
+        items.add(Menus.item("Ajustar à tela", Shortcuts.FIT, () -> main.graphView().fit()));
+        items.add(Menus.item("Selecionar tudo", Shortcuts.SELECT_ALL, () -> main.graphView().selectAll()));
+        items.add(Menus.line());
+        MenuItem up = Menus.item("Voltar ao nível de cima", Shortcuts.LEVEL_UP, main::levelUp);
+        up.setVisible(editor.parent() != null);
+        items.add(up);
+        items.add(Menus.item("Preâmbulo da trilha", () -> main.editPreamble(track)));
+        show(items, owner, screenX, screenY);
+    }
+
+    // Explorer
+
+    /** 2.2: a card in the explorer; its level opens before anything changes it. */
+    void explorerCard(String id, Node owner, double screenX, double screenY) {
+        if (!main.goToLevelOf(id)) {
+            return;
+        }
+        Card card = cards(List.of(id)).stream().findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        boolean inner = !card.innerCards().isEmpty();
+        Track track = main.levelEditor().track();
+        List<MenuItem> fresh = new ArrayList<>();
+        fresh.add(Menus.item("Card dependente", () -> createConnected(card, null, true)));
+        if (!track.types().isEmpty()) {
+            fresh.add(Menus.line());
+            for (CardType type : track.types()) {
+                fresh.add(Menus.item(type.name(), () -> createConnected(card, type.id(), true)));
+            }
+        }
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.main("Abrir", Shortcuts.OPEN_CARD, () -> main.editCard(id)));
+        items.add(Menus.item("Abrir nota", Shortcuts.OPEN_NOTE, () -> main.openCardNote(id)));
+        items.add(Menus.item("Mostrar no grafo", () -> showInGraph(id)));
+        items.add(Menus.line());
+        items.add(Menus.sub("Novo", fresh));
+        items.add(Menus.line());
+        items.add(Menus.disabled(Menus.item("Recortar", Shortcuts.CUT, () -> cut(List.of(id))), inner));
+        items.add(Menus.item("Renomear", Shortcuts.RENAME, () -> main.showNewCard(card, MainView.NewCardPlace.EXPLORER)));
+        items.add(Menus.disabled(Menus.item("Duplicar", Shortcuts.DUPLICATE, () -> duplicate(List.of(id))), inner));
+        items.add(stateMenu(List.of(card)));
+        items.add(Menus.line());
+        items.addAll(placeItems(card));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir", Shortcuts.DELETE, () -> main.deleteSelected(List.of(id))));
+        show(items, owner, screenX, screenY);
+    }
+
+    /** 2.1: a track in the explorer. */
+    void explorerTrack(Track track, Node owner, double screenX, double screenY) {
+        List<MenuItem> fresh = new ArrayList<>();
+        fresh.add(Menus.item("Card", () -> main.createCardInTrack(track, (String) null)));
+        List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> kinds = MainView.newMenuTypes(track);
+        if (!kinds.isEmpty()) {
+            fresh.add(Menus.line());
+            kinds.forEach(kind -> fresh.add(Menus.item(kind.name(), () -> main.createCardInTrack(track, kind.id()))));
+        }
+        List<MenuItem> views = new ArrayList<>();
+        for (String[] view : List.of(new String[]{"graph", "Grafo"}, new String[]{"kanban", "Kanban"},
+                new String[]{"list", "Lista"}, new String[]{"calendar", "Calendário"})) {
+            views.add(Menus.item(view[1], () -> {
+                main.run(() -> {
+                    if (main.levelEditor() == null || main.levelEditor().track() != track) {
+                        main.openTrack(track);
+                    }
+                });
+                main.showView(view[0]);
+            }));
+        }
+        Path folder = main.vault().root().resolve(track.folder());
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.sub("Novo", fresh));
+        items.add(Menus.sub("Abrir em", views));
+        items.add(Menus.line());
+        items.add(Menus.disabled(Menus.item("Colar", Shortcuts.PASTE, () -> {
+            main.run(() -> {
+                if (main.levelEditor() == null || main.levelEditor().track() != track) {
+                    main.openTrack(track);
+                }
+                main.levelEditor().open(null);
+                main.showLevel(true);
+            });
+            paste();
+        }), cut.isEmpty()));
+        items.add(Menus.item("Preâmbulo da trilha", () -> main.editPreamble(track)));
+        items.add(Menus.item("Estados e tipos da trilha…", () -> main.openSettings(SettingsWindow.STATES, track)));
+        items.add(Menus.line());
+        items.add(Menus.item("Mostrar na pasta do Windows", () -> main.showInFolder(folder)));
+        items.add(Menus.item("Copiar caminho", () -> MainView.copyText(folder.toString())));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir trilha…", () -> main.deleteTrack(track)));
+        show(items, owner, screenX, screenY);
+    }
+
+    // Kanban and list
+
+    /** 5.1: a card of the kanban. */
+    void kanbanCard(String id, Node owner, double screenX, double screenY) {
+        Card card = cards(List.of(id)).stream().findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        List<MenuItem> columns = new ArrayList<>();
+        for (KanbanColumn column : main.kanbanView().columns()) {
+            boolean here = column.cards().stream().anyMatch(c -> c.id().equals(id));
+            columns.add(Menus.choice(column.name(), here, () -> main.moveCard(id, column.id())));
+        }
+        KanbanBridge.Grouping grouping = main.kanbanGrouping();
+        List<MenuItem> items = new ArrayList<>(openItems(id));
+        items.add(Menus.line());
+        items.add(Menus.sub("Mover para", columns));
+        if (grouping == null || grouping.kind() != KanbanBridge.Grouping.Kind.STATE) {
+            items.add(stateMenu(List.of(card)));
+        }
+        if (grouping == null || grouping.kind() != KanbanBridge.Grouping.Kind.TYPE) {
+            items.add(typeMenu(List.of(card)));
+        }
+        items.add(Menus.line());
+        items.add(Menus.item("Renomear", Shortcuts.RENAME, () -> main.showNewCard(card, MainView.NewCardPlace.KANBAN)));
+        items.add(Menus.disabled(Menus.item("Duplicar", Shortcuts.DUPLICATE, () -> duplicate(List.of(id))),
+                !card.innerCards().isEmpty()));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir", Shortcuts.DELETE, () -> main.deleteSelected(List.of(id))));
+        show(items, owner, screenX, screenY);
+    }
+
+    /** 6: a row of the list, as a card of the kanban. */
+    void listCard(String id, Node owner, double screenX, double screenY) {
+        Card card = cards(List.of(id)).stream().findFirst().orElse(null);
+        if (card == null) {
+            return;
+        }
+        List<MenuItem> items = new ArrayList<>(openItems(id));
+        items.add(Menus.line());
+        items.add(stateMenu(List.of(card)));
+        items.add(typeMenu(List.of(card)));
+        items.add(Menus.line());
+        items.add(Menus.item("Renomear", Shortcuts.RENAME, () -> main.openCard(id)));
+        items.add(Menus.disabled(Menus.item("Duplicar", Shortcuts.DUPLICATE, () -> duplicate(List.of(id))),
+                !card.innerCards().isEmpty()));
+        items.add(Menus.line());
+        items.add(Menus.item("Excluir", Shortcuts.DELETE, () -> main.deleteSelected(List.of(id))));
+        show(items, owner, screenX, screenY);
+    }
+
+    private List<MenuItem> openItems(String id) {
+        return List.of(Menus.main("Abrir", Shortcuts.OPEN_CARD, () -> main.editCard(id)),
+                Menus.item("Abrir nota", Shortcuts.OPEN_NOTE, () -> main.openCardNote(id)),
+                Menus.item("Mostrar no grafo", () -> showInGraph(id)));
+    }
+
+    // The parts every card menu shares
+
+    private MenuItem stateMenu(List<Card> cards) {
+        LevelEditor editor = main.levelEditor();
+        List<MenuItem> states = new ArrayList<>();
+        for (StateOption option : editor.track().states()) {
+            boolean all = cards.stream().allMatch(c -> c.property(StateProperty.class)
+                    .map(StateProperty::optionId).filter(option.id()::equals).isPresent());
+            states.add(Menus.colored(option.name(), option.color(), all, () -> main.edit(() -> {
+                for (Card card : cards) {
+                    editor.setState(card, option.id());
+                }
+            })));
+        }
+        return Menus.sub("Estado", states);
+    }
+
+    private MenuItem typeMenu(List<Card> cards) {
+        LevelEditor editor = main.levelEditor();
+        List<MenuItem> types = new ArrayList<>();
+        types.add(Menus.choice("Nenhum", cards.stream().allMatch(c -> c.typeId() == null), () -> main.edit(() -> {
+            for (Card card : cards) {
+                editor.setType(card, null);
+            }
+        })));
+        for (CardType type : editor.track().types()) {
+            types.add(Menus.choice(type.name(), cards.stream().allMatch(c -> type.id().equals(c.typeId())), () -> main.edit(() -> {
+                for (Card card : cards) {
+                    editor.setType(card, type.id());
+                }
+            })));
+        }
+        return Menus.sub("Tipo", types);
+    }
+
+    /** A card with an inner graph stays a Módulo (D-105), so its other shapes are grey. */
+    private MenuItem shapeMenu(List<Card> cards) {
+        LevelEditor editor = main.levelEditor();
+        List<MenuItem> shapes = new ArrayList<>();
+        for (int i = 0; i < MainView.TYPE_SHAPES.size(); i++) {
+            CardShape shape = MainView.TYPE_SHAPES.get(i);
+            boolean all = cards.stream().allMatch(c -> TrackGraphBridge.shape(editor.track(), c) == shape);
+            List<Card> changing = cards.stream().filter(c -> shape == CardShape.CONTAINER || c.innerCards().isEmpty()).toList();
+            shapes.add(Menus.disabled(Menus.choice(MainView.TYPE_SHAPE_NAMES.get(i), all, () -> main.edit(() -> {
+                for (Card card : changing) {
+                    editor.setShape(card, shape);
+                }
+            })), changing.isEmpty()));
+        }
+        return Menus.sub("Forma", shapes);
+    }
+
+    private MenuItem noteColorMenu(Card card) {
+        List<MenuItem> colors = new ArrayList<>();
+        NoteColor[] all = NoteColor.values();
+        for (int i = 0; i < all.length; i++) {
+            NoteColor color = all[i];
+            colors.add(Menus.colored(NOTE_COLOR_NAMES.get(i), color.hex(), card.noteColor() == color,
+                    () -> main.edit(() -> main.levelEditor().setNoteColor(card, color))));
+        }
+        return Menus.sub("Cor da nota", colors);
+    }
+
+    /** Mostrar no explorador, na pasta do Windows and Copiar caminho, of the card's note. */
+    private List<MenuItem> placeItems(Card card) {
+        Path note = main.vault().notePath(card);
+        return List.of(
+                Menus.item("Mostrar no explorador", () -> main.revealInExplorer(card.id())),
+                Menus.item("Mostrar na pasta do Windows", Shortcuts.SHOW_IN_FOLDER, () -> main.showInFolder(note)),
+                Menus.item("Copiar caminho", Shortcuts.COPY_PATH, () -> MainView.copyText(note.toString())));
+    }
+
+    // Actions, also run by their keys
+
+    /** Duplicar: each card gets a copy beside it, which is selected. */
+    void duplicate(Collection<String> ids) {
+        LevelEditor editor = main.levelEditor();
+        if (editor == null) {
+            return;
+        }
+        List<String> copies = new ArrayList<>();
+        main.edit(() -> {
+            for (Card card : cards(ids)) {
+                Card copy = editor.duplicate(card);
+                if (copy != null) {
+                    copies.add(copy.id());
+                }
+            }
+        });
+        if (!copies.isEmpty()) {
+            main.graphView().setSelection(copies);
+        }
+    }
+
+    /** Recortar: the cards wait for Colar in another level or track. */
+    void cut(Collection<String> ids) {
+        cut.clear();
+        cards(ids).stream().filter(c -> c.innerCards().isEmpty()).map(Card::id).forEach(cut::add);
+        if (!cut.isEmpty()) {
+            main.tell(cut.size() == 1 ? "Recortado. Ctrl V cola em outro nível." : cut.size() + " cards recortados. Ctrl V cola em outro nível.");
+        }
+    }
+
+    /**
+     * Colar: the cards cut go to the level that is open, inside the same track, or to the root of
+     * another track.
+     */
+    void paste() {
+        LevelEditor editor = main.levelEditor();
+        if (editor == null || cut.isEmpty()) {
+            return;
+        }
+        List<String> moving = List.copyOf(cut);
+        cut.clear();
+        Track here = editor.track();
+        Card target = editor.parent();
+        main.edit(() -> {
+            for (String id : moving) {
+                var found = main.locate(id);
+                if (found.isEmpty()) {
+                    continue;
+                }
+                MainView.Located where = found.get();
+                if (where.track() == here) {
+                    if (where.parent() != target) {
+                        editor.open(where.parent());
+                        editor.moveToLevel(where.card(), target);
+                    }
+                } else if (target == null) {
+                    LevelEditor from = main.editorFor(where.track());
+                    from.open(where.parent());
+                    from.moveToTrack(where.parent(), where.card(), here);
+                }
+            }
+            editor.open(target);
+        });
+    }
+
+    /** Agrupar num Módulo novo: the cards go inside a new Módulo, whose name opens for typing. */
+    private void group(List<Card> cards) {
+        LevelEditor editor = main.levelEditor();
+        Card[] module = new Card[1];
+        main.edit(() -> module[0] = editor.groupIntoModule(cards));
+        if (module[0] != null) {
+            main.showNewCard(module[0], MainView.NewCardPlace.GRAPH);
+        }
+    }
+
+    /** Novo › Card dependente or pré-requisito: born connected to the card, its name open for typing. */
+    private void createConnected(Card card, String typeId, boolean dependent) {
+        LevelEditor editor = main.levelEditor();
+        Card[] created = new Card[1];
+        main.edit(() -> {
+            created[0] = editor.createCard("Novo card", null, typeId);
+            if (dependent) {
+                editor.connect(card.id(), created[0].id());
+            } else {
+                editor.connect(created[0].id(), card.id());
+            }
+        });
+        if (created[0] != null) {
+            main.showNewCard(created[0], MainView.NewCardPlace.GRAPH);
+        }
+    }
+
+    private void showInGraph(String id) {
+        main.showView("graph");
+        main.openCardInGraph(id);
+    }
+
+    private void select(Collection<String> ids) {
+        main.graphView().setSelection(ids);
+        main.selectionChanged(Set.copyOf(ids));
+    }
+
+    /** What a note writes to link to this card: the command that becomes a link (D-50). */
+    String reference(Card card) {
+        List<Card> level = main.levelEditor().level();
+        String base = fileName(card);
+        boolean repeated = level.stream().filter(c -> c != card).anyMatch(c -> fileName(c).equals(base));
+        String name = repeated ? card.notePath().replaceFirst("\\.tex$", "") : base;
+        return "\\nota{" + name + "}{" + card.title() + "}";
+    }
+
+    private static String fileName(Card card) {
+        String path = card.notePath().replaceFirst("\\.tex$", "");
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /** The cards it depends on; all the way back when deep. */
+    private List<String> prerequisites(Card card, boolean deep) {
+        List<Card> level = main.levelEditor().level();
+        Set<String> found = new LinkedHashSet<>();
+        ArrayDeque<Card> pending = new ArrayDeque<>(List.of(card));
+        while (!pending.isEmpty()) {
+            Card next = pending.pop();
+            for (String dependency : next.dependencies()) {
+                Card before = level.stream().filter(c -> c.id().equals(dependency)).findFirst().orElse(null);
+                if (before != null && found.add(before.id()) && deep) {
+                    pending.add(before);
+                }
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** The cards that depend on it; all the way forward when deep. */
+    private List<String> dependents(Card card, boolean deep) {
+        List<Card> level = main.levelEditor().level();
+        Set<String> found = new LinkedHashSet<>();
+        ArrayDeque<Card> pending = new ArrayDeque<>(List.of(card));
+        while (!pending.isEmpty()) {
+            Card next = pending.pop();
+            for (Card after : level) {
+                if (after.dependencies().contains(next.id()) && found.add(after.id()) && deep) {
+                    pending.add(after);
+                }
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** The cards of the open level with these ids, in that order. */
+    private List<Card> cards(Collection<String> ids) {
+        LevelEditor editor = main.levelEditor();
+        if (editor == null) {
+            return List.of();
+        }
+        return ids.stream().map(id -> editor.level().stream().filter(c -> c.id().equals(id)).findFirst().orElse(null))
+                .filter(Objects::nonNull).toList();
+    }
+
+    private void show(List<MenuItem> items, Node owner, double screenX, double screenY) {
+        if (open != null) {
+            open.hide();
+        }
+        open = Menus.menu(items);
+        open.show(owner, screenX, screenY);
+    }
+
+    /** For tests: the menu shown last. */
+    ContextMenu shown() {
+        return open;
+    }
+}

@@ -115,6 +115,30 @@
     -fx-opacity: 1;
 }
 
+/* Right-click menus: the item of the double click in bold, the keys in grey on the right,
+   and what cannot be done now in grey. */
+.menu-item.menu-main .label {
+    -fx-font-family: "Roboto Medium";
+}
+
+.menu-item:disabled .label {
+    -fx-text-fill: -sb-text-3;
+}
+
+.menu-item .accelerator-text {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+    -fx-padding: 0 0 0 24;
+}
+
+.menu-item:focused .accelerator-text {
+    -fx-text-fill: -sb-text-2;
+}
+
+.context-menu .menu .right-container .arrow {
+    -fx-background-color: -sb-text-2;
+}
+
 .text-field,
 .text-area {
     -fx-background-color: -sb-deep;

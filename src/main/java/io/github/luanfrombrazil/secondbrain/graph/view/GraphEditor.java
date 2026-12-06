@@ -82,6 +82,21 @@ public interface GraphEditor {
     default void noteColorChosen(String cardId, int index) {
     }
 
+    /**
+     * The menu of a right click on a card, made by whoever edits the graph.
+     *
+     * @param selection the cards the menu acts on, the clicked one among them
+     * @return false to show the graph's own small menu
+     */
+    default boolean cardMenu(String id, java.util.Set<String> selection, double screenX, double screenY) {
+        return false;
+    }
+
+    /** The same for the empty space; false to show the graph's own Novo. */
+    default boolean spaceMenu(double worldX, double worldY, double x, double y, double screenX, double screenY) {
+        return false;
+    }
+
     /** A card dragged sideways and dropped in a column it is allowed to take (D-83). */
     default void columnChosen(String cardId, int column) {
     }

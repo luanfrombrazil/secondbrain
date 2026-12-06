@@ -11,6 +11,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import io.github.luanfrombrazil.secondbrain.ui.Menus;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -235,22 +236,34 @@ public final class NoteEditorPane extends BorderPane {
         return code;
     }
 
-    /** Recortar, Copiar, Colar and Selecionar tudo on the right click, as in any text. */
+    /**
+     * The right click on the text (menus de contexto, 4.1): undo, the clipboard, wrapping the
+     * selection, find and compile, each with its keys.
+     */
     private javafx.scene.control.ContextMenu textMenu() {
-        javafx.scene.control.MenuItem cut = new javafx.scene.control.MenuItem("Recortar");
-        cut.setOnAction(e -> code.cut());
-        javafx.scene.control.MenuItem copy = new javafx.scene.control.MenuItem("Copiar");
-        copy.setOnAction(e -> code.copy());
-        javafx.scene.control.MenuItem paste = new javafx.scene.control.MenuItem("Colar");
-        paste.setOnAction(e -> code.paste());
-        javafx.scene.control.MenuItem all = new javafx.scene.control.MenuItem("Selecionar tudo");
-        all.setOnAction(e -> code.selectAll());
-        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(cut, copy, paste,
-                new javafx.scene.control.SeparatorMenuItem(), all);
+        javafx.scene.control.MenuItem undo = Menus.item("Desfazer", Shortcuts.UNDO, code::undo);
+        javafx.scene.control.MenuItem redo = Menus.item("Refazer", Shortcuts.REDO, code::redo);
+        javafx.scene.control.MenuItem cut = Menus.item("Recortar", Shortcuts.CUT, code::cut);
+        javafx.scene.control.MenuItem copy = Menus.item("Copiar", code::copy);
+        copy.setAccelerator(Shortcuts.ctrl(javafx.scene.input.KeyCode.C));
+        javafx.scene.control.MenuItem paste = Menus.item("Colar", Shortcuts.PASTE, code::paste);
+        javafx.scene.control.Menu wrap = Menus.sub("Envolver seleção", List.of(
+                Menus.item("Negrito", Shortcuts.BOLD, () -> wrapSelection("\\textbf{", "}")),
+                Menus.item("Itálico", Shortcuts.ITALIC, () -> wrapSelection("\\textit{", "}")),
+                Menus.item("Fórmula $…$", () -> wrapSelection("$", "$")),
+                Menus.item("Fórmula em destaque", () -> wrapSelection("\\[\n  ", "\n\\]"))));
+        javafx.scene.control.ContextMenu menu = Menus.menu(List.of(undo, redo, Menus.line(), cut, copy, paste, Menus.line(),
+                wrap, Menus.line(),
+                Menus.item("Buscar", Shortcuts.FIND, this::showFind),
+                Menus.item("Selecionar tudo", Shortcuts.SELECT_ALL, code::selectAll), Menus.line(),
+                Menus.item("Compilar", Shortcuts.COMPILE, this::saveAndCompile)));
         menu.setOnShowing(e -> {
             boolean none = code.getSelection().getLength() == 0;
+            undo.setDisable(!code.isUndoAvailable());
+            redo.setDisable(!code.isRedoAvailable());
             cut.setDisable(none);
             copy.setDisable(none);
+            wrap.setDisable(none);
             paste.setDisable(!javafx.scene.input.Clipboard.getSystemClipboard().hasString());
         });
         return menu;
@@ -363,6 +376,12 @@ public final class NoteEditorPane extends BorderPane {
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (Shortcuts.matches(Shortcuts.COMPILE, e)) {
                 saveAndCompile();
+                e.consume();
+            } else if (Shortcuts.matches(Shortcuts.BOLD, e) && code.isFocused()) {
+                wrapSelection("\\textbf{", "}");
+                e.consume();
+            } else if (Shortcuts.matches(Shortcuts.ITALIC, e) && code.isFocused()) {
+                wrapSelection("\\textit{", "}");
                 e.consume();
             }
         });

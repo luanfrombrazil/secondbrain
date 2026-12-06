@@ -122,6 +122,167 @@ public final class LevelEditor {
         return created[0];
     }
 
+    /**
+     * Duplicar (Ctrl D): a copy of the card beside it, with its type, shape, properties, links and
+     * the text of its note, but no connections. A card with an inner graph is not copied.
+     *
+     * @return the copy, or null when the card cannot be copied
+     */
+    public Card duplicate(Card original) throws IOException {
+        if (!original.innerCards().isEmpty() || !level().contains(original)) {
+            return null;
+        }
+        Card owner = parent;
+        String title = original.title() + " (cópia)";
+        java.nio.file.Path originalNote = vault.notePath(original);
+        String source = java.nio.file.Files.exists(originalNote)
+                ? io.github.luanfrombrazil.secondbrain.note.NoteDocument.source(
+                java.nio.file.Files.readString(originalNote, java.nio.charset.StandardCharsets.UTF_8))
+                : io.github.luanfrombrazil.secondbrain.note.NoteDocument.EMPTY_SOURCE;
+        Card[] created = new Card[1];
+        byte[][] note = new byte[1][];
+        perform(new Edit(
+                () -> {
+                    if (created[0] == null) {
+                        Card copy = vault.createCard(track, owner, title);
+                        copy.setTypeId(original.typeId());
+                        copy.setShape(original.shape());
+                        copy.setNoteColor(original.noteColor());
+                        copy.properties().clear();
+                        original.properties().forEach(p ->
+                                Properties.fromData(p.kind(), p.toData()).ifPresent(copy.properties()::add));
+                        copy.links().addAll(original.links());
+                        double[] point = original.fixedPoint();
+                        if (point != null) {
+                            copy.setFixedPoint(new double[]{point[0] + 40, point[1] + 40});
+                        }
+                        java.nio.file.Files.writeString(vault.notePath(copy),
+                                io.github.luanfrombrazil.secondbrain.note.NoteDocument.compose(track.preamble(), title, source),
+                                java.nio.charset.StandardCharsets.UTF_8);
+                        vault.saveCard(track, copy, owner);
+                        created[0] = copy;
+                    } else {
+                        vault.restoreCard(track, owner, created[0], note[0]);
+                    }
+                },
+                () -> note[0] = vault.deleteCard(track, owner, created[0]),
+                snapshot(), null));
+        return created[0];
+    }
+
+    /**
+     * Recortar and Colar: a card of this level goes into the inner graph of another card of the
+     * track, or to its root. Its connections stay behind and the chain is relinked (D-51).
+     *
+     * @param to the card that receives it, or null for the root
+     * @return false for a card with an inner graph, or one that is already there
+     */
+    public boolean moveToLevel(Card card, Card to) throws IOException {
+        Card from = parent;
+        List<Card> source = level();
+        if (!card.innerCards().isEmpty() || card == to || from == to || !source.contains(card)) {
+            return false;
+        }
+        Map<Card, Set<String>> before = new HashMap<>();
+        source.forEach(c -> before.put(c, new java.util.LinkedHashSet<>(c.dependencies())));
+        double[] fixed = card.fixedPoint();
+        Integer column = card.column();
+        perform(new Edit(
+                () -> {
+                    Connections.removeKeepingChain(source, card);
+                    card.setFixedPoint(null);
+                    card.setColumn(null);
+                    vault.moveCardWithin(track, from, card, to);
+                    vault.saveCards(track, source);
+                },
+                () -> {
+                    vault.moveCardWithin(track, to, card, from);
+                    before.forEach((c, deps) -> {
+                        c.dependencies().clear();
+                        c.dependencies().addAll(deps);
+                    });
+                    card.setFixedPoint(fixed);
+                    card.setColumn(column);
+                    vault.saveCards(track, source);
+                },
+                snapshot(), null));
+        return true;
+    }
+
+    /**
+     * Agrupar num Módulo novo: the cards go into the inner graph of a new Módulo card, keeping
+     * the connections among them. What came into them from outside comes into the Módulo, and
+     * what left them leaves the Módulo, unless it would close a cycle. Cards with an inner graph
+     * stay where they are.
+     *
+     * @return the Módulo, or null when none of the cards can move
+     */
+    public Card groupIntoModule(List<Card> chosen) throws IOException {
+        Card owner = parent;
+        List<Card> level = level();
+        List<Card> moving = chosen.stream().filter(c -> c.innerCards().isEmpty() && level.contains(c)).distinct().toList();
+        if (moving.isEmpty()) {
+            return null;
+        }
+        Set<String> ids = new HashSet<>();
+        moving.forEach(c -> ids.add(c.id()));
+        Map<Card, Set<String>> before = new HashMap<>();
+        level.forEach(c -> before.put(c, new java.util.LinkedHashSet<>(c.dependencies())));
+        Map<Card, double[]> fixedBefore = new HashMap<>();
+        Map<Card, Integer> columnBefore = new HashMap<>();
+        moving.forEach(c -> {
+            fixedBefore.put(c, c.fixedPoint());
+            columnBefore.put(c, c.column());
+        });
+        double[] point = moving.stream().map(Card::fixedPoint).filter(Objects::nonNull).findFirst().orElse(null);
+        Card[] module = new Card[1];
+        perform(new Edit(
+                () -> {
+                    module[0] = vault.createCard(track, owner, "Módulo");
+                    module[0].setShape(CardShape.CONTAINER);
+                    Set<String> prerequisites = new java.util.LinkedHashSet<>();
+                    moving.forEach(c -> c.dependencies().stream().filter(d -> !ids.contains(d)).forEach(prerequisites::add));
+                    List<Card> dependents = level.stream()
+                            .filter(c -> !ids.contains(c.id()) && c != module[0] && c.dependencies().stream().anyMatch(ids::contains))
+                            .toList();
+                    for (Card c : moving) {
+                        c.dependencies().removeIf(d -> !ids.contains(d));
+                        c.setFixedPoint(null);
+                        c.setColumn(null);
+                    }
+                    dependents.forEach(c -> c.dependencies().removeAll(ids));
+                    module[0].dependencies().addAll(prerequisites);
+                    if (prerequisites.isEmpty()) {
+                        module[0].setFixedPoint(point);
+                    }
+                    for (Card dependent : dependents) {
+                        if (Connections.canConnect(level, module[0], dependent)) {
+                            dependent.dependencies().add(module[0].id());
+                        }
+                    }
+                    for (Card c : moving) {
+                        vault.moveCardWithin(track, owner, c, module[0]);
+                    }
+                    vault.saveCards(track, level);
+                    vault.saveCards(track, moving);
+                },
+                () -> {
+                    for (Card c : moving) {
+                        vault.moveCardWithin(track, module[0], c, owner);
+                    }
+                    vault.deleteCard(track, owner, module[0]);
+                    before.forEach((c, deps) -> {
+                        c.dependencies().clear();
+                        c.dependencies().addAll(deps);
+                    });
+                    fixedBefore.forEach(Card::setFixedPoint);
+                    columnBefore.forEach(Card::setColumn);
+                    vault.saveCards(track, level);
+                },
+                snapshot(), null));
+        return module[0];
+    }
+
     /** Novo › Vídeo: not a type, only a blank card with that shape. */
     static final String NEW_VIDEO = "shape:video";
 
@@ -515,7 +676,8 @@ public final class LevelEditor {
     private void applyType(Card c, CardType type, String typeId) {
         c.setTypeId(typeId);
         if (type != null) {
-            c.setShape(type.shape());
+            // A card with an inner graph stays a Módulo (D-105).
+            c.setShape(c.innerCards().isEmpty() ? type.shape() : CardShape.CONTAINER);
             if (type.initialProperties() != null) {
                 type.initialProperties().forEach(entry -> TypeTemplate.apply(track, c, entry));
             }
