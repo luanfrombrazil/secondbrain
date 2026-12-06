@@ -71,6 +71,38 @@ public final class NoteEditorPane extends BorderPane {
         apply(TexEnter.enter(code.getText(), caret));
     }
 
+    /**
+     * Home and End go to the start and the end of the piece of the line that is seen; pressed again, to
+     * those of the real line.
+     */
+    private void homeAndEnd(KeyEvent e) {
+        boolean home = e.getCode() == KeyCode.HOME;
+        if (!home && e.getCode() != KeyCode.END || e.isShortcutDown() || e.isAltDown()) {
+            return;
+        }
+        e.consume();
+        var policy = e.isShiftDown() ? org.fxmisc.richtext.NavigationActions.SelectionPolicy.ADJUST
+                : org.fxmisc.richtext.NavigationActions.SelectionPolicy.CLEAR;
+        int before = code.getCaretPosition();
+        if (home) {
+            code.lineStart(policy);
+        } else {
+            code.lineEnd(policy);
+        }
+        if (code.getCaretPosition() == before) {
+            if (home) {
+                code.paragraphStart(policy);
+            } else {
+                code.paragraphEnd(policy);
+            }
+        }
+        code.requestFollowCaret();
+    }
+
+    CodeArea area() {
+        return code;
+    }
+
     /** Recortar, Copiar, Colar and Selecionar tudo on the right click, as in any text. */
     private javafx.scene.control.ContextMenu textMenu() {
         javafx.scene.control.MenuItem cut = new javafx.scene.control.MenuItem("Recortar");
@@ -128,6 +160,9 @@ public final class NoteEditorPane extends BorderPane {
         code.getStyleClass().add("tex-code");
         code.setContextMenu(textMenu());
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::enter);
+        // A long line goes on below, broken at the width of the editor; only real lines are numbered.
+        code.setWrapText(true);
+        code.addEventFilter(KeyEvent.KEY_PRESSED, this::homeAndEnd);
         code.setLineHighlighterFill(javafx.scene.paint.Color.web("#2e436e", 0.45));
         code.setOnMouseClicked(e -> {
             if (e.isShortcutDown() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
