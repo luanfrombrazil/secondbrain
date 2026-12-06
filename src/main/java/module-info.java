@@ -8,6 +8,7 @@ module io.github.luanfrombrazil.secondbrain {
     requires java.net.http;
     requires org.fxmisc.richtext;
     requires org.fxmisc.flowless;
+    requires org.fxmisc.undo;
     requires org.apache.pdfbox;
 
     exports io.github.luanfrombrazil.secondbrain.app to javafx.graphics;

@@ -49,31 +49,26 @@ public final class NoteEditorPane extends BorderPane {
     private static final String LINK_START = "\\nota{";
     private static final KeyCombination SAVE = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
 
-    private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("^(\\s*)\\\\item\\b\\s*(.*)$");
-
     /**
-     * Enter at the end of an \item starts the next one, with the same indent; Enter on an empty
-     * \item ends the list, taking that item away.
+     * Enter leaves the braces of a command or the math, continues or ends a list, and keeps the indent
+     * (see TexEnter); Shift Enter only breaks the line. Each is one step of undo.
      */
-    private void continueList(KeyEvent e) {
-        if (e.getCode() != javafx.scene.input.KeyCode.ENTER || e.isShiftDown() || e.isShortcutDown()
-                || code.getSelection().getLength() > 0) {
+    private void enter(KeyEvent e) {
+        if (e.getCode() != KeyCode.ENTER || e.isShortcutDown() || e.isAltDown()) {
             return;
-        }
-        int paragraph = code.getCurrentParagraph();
-        String line = code.getParagraph(paragraph).getText();
-        int column = code.getCaretColumn();
-        java.util.regex.Matcher item = ITEM.matcher(line);
-        if (!item.matches() || column < line.stripTrailing().length()) {
-            return;
-        }
-        String indent = item.group(1);
-        if (item.group(2).isBlank()) {
-            code.replaceText(paragraph, 0, paragraph, line.length(), indent);
-        } else {
-            code.insertText(code.getCaretPosition(), "\n" + indent + "\\item ");
         }
         e.consume();
+        int caret = code.getCaretPosition();
+        if (e.isShiftDown()) {
+            apply(new TexEdits.Edit(code.getSelection().getStart(), code.getSelection().getEnd(), "\n",
+                    code.getSelection().getStart() + 1, code.getSelection().getStart() + 1));
+            return;
+        }
+        if (code.getSelection().getLength() > 0) {
+            code.replaceSelection("");
+            caret = code.getCaretPosition();
+        }
+        apply(TexEnter.enter(code.getText(), caret));
     }
 
     /** Recortar, Copiar, Colar and Selecionar tudo on the right click, as in any text. */
@@ -132,7 +127,7 @@ public final class NoteEditorPane extends BorderPane {
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.getStyleClass().add("tex-code");
         code.setContextMenu(textMenu());
-        code.addEventFilter(KeyEvent.KEY_PRESSED, this::continueList);
+        code.addEventFilter(KeyEvent.KEY_PRESSED, this::enter);
         code.setLineHighlighterFill(javafx.scene.paint.Color.web("#2e436e", 0.45));
         code.setOnMouseClicked(e -> {
             if (e.isShortcutDown() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
@@ -409,9 +404,14 @@ public final class NoteEditorPane extends BorderPane {
         apply(TexEdits.wrap(code.getText(), selection.getStart(), selection.getEnd(), before, after));
     }
 
+    /** Applies an edit worked out on the text as one step of undo. */
     private void apply(TexEdits.Edit edit) {
-        code.replaceText(edit.start(), edit.end(), edit.text());
+        code.getUndoManager().preventMerge();
+        if (edit.start() != edit.end() || !edit.text().isEmpty()) {
+            code.replaceText(edit.start(), edit.end(), edit.text());
+        }
         code.selectRange(edit.selectStart(), edit.selectEnd());
+        code.getUndoManager().preventMerge();
         code.requestFollowCaret();
         code.requestFocus();
     }
