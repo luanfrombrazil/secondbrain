@@ -129,14 +129,14 @@ final class VideoPainter implements ShapePainter {
     }
 
     /** A rectangle with only its top corners rounded. */
-    private static Pen.Outline topRounded(double x, double y, double w, double h, double r) {
+    static Pen.Outline topRounded(double x, double y, double w, double h, double r) {
         return new Pen.Outline().add(x, y + h)
                 .arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, 8)
                 .arc(x + w - r, y + r, r, 1.5 * Math.PI, 2 * Math.PI, 8)
                 .add(x + w, y + h);
     }
 
-    private static void play(Pen pen, Frame f, Look.Video look, double x, double y, double radius) {
+    static void play(Pen pen, Frame f, Look.Video look, double x, double y, double radius) {
         boolean hovered = look.link() != null
                 && f.control(Control.Kind.PLAY, -1, x - radius, y - radius, 2 * radius, 2 * radius);
         GraphicsContext g = pen.g();
@@ -145,12 +145,12 @@ final class VideoPainter implements ShapePainter {
         triangle(g, x, y, radius * 0.5, Color.WHITE);
     }
 
-    private static void triangle(GraphicsContext g, double x, double y, double size, Color color) {
+    static void triangle(GraphicsContext g, double x, double y, double size, Color color) {
         g.setFill(color);
         g.fillPolygon(new double[]{x - size * 0.7, x - size * 0.7, x + size}, new double[]{y - size, y + size, y}, 3);
     }
 
-    private static void duration(Pen pen, String length, double right, double middle, double e) {
+    static void duration(Pen pen, String length, double right, double middle, double e) {
         double size = 10 * e;
         double width = pen.textWidth(length, size, true, 200 * e) + 8 * e;
         GraphicsContext g = pen.g();
@@ -159,7 +159,7 @@ final class VideoPainter implements ShapePainter {
         pen.centered(length, right - width / 2, middle, size, true, Color.WHITE);
     }
 
-    private static void check(Pen pen, Frame f, boolean done, double x, double y, double radius) {
+    static void check(Pen pen, Frame f, boolean done, double x, double y, double radius) {
         double target = Math.max(16, 2 * radius + 6 * f.e());
         boolean hovered = f.control(Control.Kind.DONE, -1, x - target / 2, y - target / 2, target, target);
         GraphicsContext g = pen.g();

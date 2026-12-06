@@ -80,7 +80,7 @@ final class NotePainter implements ShapePainter {
     }
 
     /** One strip of tape centred on (cx, cy), turned by the angle, with jagged torn ends. */
-    private static void tape(Pen pen, double cx, double cy, double length, double degrees, double e) {
+    static void tape(Pen pen, double cx, double cy, double length, double degrees, double e) {
         GraphicsContext g = pen.g();
         double half = length / 2;
         double width = TAPE_WIDTH * e;

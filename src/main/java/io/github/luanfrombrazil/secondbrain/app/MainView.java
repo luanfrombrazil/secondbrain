@@ -3621,6 +3621,19 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }));
     }
 
+    /** A dot at the foot of the expanded Nota (D-106): the note takes that color. */
+    @Override
+    public void noteColorChosen(String cardId, int index) {
+        io.github.luanfrombrazil.secondbrain.card.NoteColor[] colors = io.github.luanfrombrazil.secondbrain.card.NoteColor.values();
+        if (index < 0 || index >= colors.length) {
+            return;
+        }
+        locate(cardId).ifPresent(where -> attempt(() -> {
+            editorFor(where.track()).setNoteColor(where.card(), colors[index]);
+            afterEdit();
+        }));
+    }
+
     /** A card dragged to another snap column in the dependency layout (D-83). */
     @Override
     public void columnChosen(String cardId, int column) {

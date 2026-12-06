@@ -143,7 +143,7 @@ final class TaskPainter implements ShapePainter {
     private static final String CLOCK = "M12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22Z M12 6V12L16 14";
 
     /** The deadline chip of the screens: a clock and the countdown in the given color, on the raised gray. */
-    private static void chip(Pen pen, String phrase, double x, double centerY, double e, Color color) {
+    static void chip(Pen pen, String phrase, double x, double centerY, double e, Color color) {
         double size = 11 * e;
         double icon = 11 * e;
         double width = pen.textWidth(phrase, size, false, 200 * e) + icon + 16 * e;
@@ -179,13 +179,13 @@ final class TaskPainter implements ShapePainter {
         return days > 0 ? "em " + days + " dias" : "há " + -days + " dias";
     }
 
-    private static String month(LocalDate day) {
+    static String month(LocalDate day) {
         String name = day.getMonth().getDisplayName(TextStyle.SHORT, PORTUGUESE).replace(".", "");
         return name.toUpperCase(PORTUGUESE);
     }
 
     /** The whole ticket: rounded corners and a half-circle notch at each end of the perforation. */
-    private static Pen.Outline ticket(double x, double y, double w, double h, double r, double stubX, double n) {
+    static Pen.Outline ticket(double x, double y, double w, double h, double r, double stubX, double n) {
         Pen.Outline o = new Pen.Outline();
         o.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, 5);
         o.arc(stubX, y, n, Math.PI, 0, 8);
@@ -197,7 +197,7 @@ final class TaskPainter implements ShapePainter {
     }
 
     /** The part left of the perforation. */
-    private static Pen.Outline stub(double x, double y, double h, double r, double stubX, double n) {
+    static Pen.Outline stub(double x, double y, double h, double r, double stubX, double n) {
         Pen.Outline o = new Pen.Outline();
         o.arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, 5);
         o.arc(stubX, y, n, Math.PI, 0.5 * Math.PI, 4);

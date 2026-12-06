@@ -22,6 +22,7 @@ import javafx.scene.paint.Color;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +88,7 @@ final class TrackGraphBridge {
                     .map(byName::get)
                     .filter(target -> target != null && !target.equals(card.id()))
                     .forEach(target -> links.add(new Edge(card.id(), target)));
-            cards.put(card.id(), data(track, card, noteText));
+            cards.put(card.id(), data(track, card, noteText, level));
         }
         return new View(new Graph(nodes, connections, links), cards);
     }
@@ -103,7 +104,7 @@ final class TrackGraphBridge {
         return names;
     }
 
-    private static CardData data(Track track, Card card, Function<Card, String> noteText) {
+    private static CardData data(Track track, Card card, Function<Card, String> noteText, List<Card> level) {
         List<CardData.Task> tasks = card.property(TasksProperty.class)
                 .map(p -> p.tasks().stream().map(task -> new CardData.Task(task.text(), task.done())).toList())
                 .orElse(List.of());
@@ -112,7 +113,42 @@ final class TrackGraphBridge {
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
                 tasks, details(track, card), !card.innerCards().isEmpty(),
                 card.property(ProgressProperty.class).isPresent(), inError(track, card, noteText), false,
-                look(track, card), tasks.isEmpty() ? headline(card, isDone(track, card), java.time.LocalDate.now()) : null);
+                look(track, card), tasks.isEmpty() ? headline(card, isDone(track, card), java.time.LocalDate.now()) : null,
+                about(track, card, noteText, level));
+    }
+
+    /**
+     * What the expanded forms show besides the properties (D-106): the type, the state, the track,
+     * the deadline's weekday and time with its notices, the prerequisites and, for a Nota, its text.
+     */
+    static io.github.luanfrombrazil.secondbrain.graph.view.data.About about(Track track, Card card,
+                                                                            Function<Card, String> noteText,
+                                                                            List<Card> level) {
+        String type = track.types().stream().filter(t -> t.id().equals(card.typeId())).findFirst()
+                .map(CardType::name).orElse(null);
+        String state = card.property(StateProperty.class).flatMap(s -> track.option(s.optionId()))
+                .map(StateOption::name).orElse(null);
+        java.time.LocalDate due = due(card);
+        DateProperty deadline = due == null ? null : card.properties().stream().filter(DateProperty.class::isInstance)
+                .map(DateProperty.class::cast).filter(d -> d.day().equals(due)).findFirst().orElse(null);
+        String time = null;
+        List<String> reminders = List.of();
+        if (deadline != null) {
+            String weekday = due.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.of("pt", "BR"))
+                    .replace(".", "");
+            time = deadline.allDay() ? weekday
+                    : weekday + " · " + String.format("%02d:%02d", deadline.start().getHour(), deadline.start().getMinute());
+            reminders = deadline.alarms().stream()
+                    .map(minutes -> io.github.luanfrombrazil.secondbrain.property.AlarmText.describe(minutes, deadline.allDay()))
+                    .toList();
+        }
+        Map<String, String> titles = new java.util.HashMap<>();
+        level.forEach(c -> titles.put(c.id(), c.title()));
+        List<String> prerequisites = card.dependencies().stream().map(titles::get).filter(java.util.Objects::nonNull).toList();
+        List<io.github.luanfrombrazil.secondbrain.graph.view.data.About.Block> body = shape(track, card) == CardShape.NOTE
+                && card.innerCards().isEmpty() ? NoteBody.parse(noteText.apply(card)) : List.of();
+        return new io.github.luanfrombrazil.secondbrain.graph.view.data.About(type, state, track.name(), time, reminders,
+                prerequisites, body);
     }
 
     /** How far ahead a date is worth the card's line: from today to a week from now. */

@@ -78,6 +78,10 @@ public interface GraphEditor {
     default void openLink(String url) {
     }
 
+    /** A dot at the foot of the expanded Nota: the note takes the color at that index of the note colors. */
+    default void noteColorChosen(String cardId, int index) {
+    }
+
     /** A card dragged sideways and dropped in a column it is allowed to take (D-83). */
     default void columnChosen(String cardId, int column) {
     }

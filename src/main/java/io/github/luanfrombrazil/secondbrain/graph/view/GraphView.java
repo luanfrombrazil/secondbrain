@@ -795,7 +795,7 @@ public final class GraphView extends Region {
             for (String id : expanded) {
                 CardData card = cards.get(id);
                 if (card != null && visuals.containsKey(id)
-                        && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.applies(card)) {
+                        && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms.applies(card)) {
                     open.add(id);
                 }
             }
@@ -809,13 +809,13 @@ public final class GraphView extends Region {
                     continue;
                 }
                 Visual m = visuals.get(id);
-                double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.size(cards.get(id));
+                double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms.size(cards.get(id));
                 double left = m.baseX - Node.WIDTH / 2;
                 if (v.baseX - Node.WIDTH / 2 >= m.baseX + Node.WIDTH / 2 - 1) {
                     dx += size[0] - Node.WIDTH;
                 } else if (v.baseX + Node.WIDTH / 2 > left && v.baseX - Node.WIDTH / 2 < left + size[0]
                         && v.baseY > m.baseY) {
-                    dy += size[1] - Node.HEIGHT;
+                    dy += size[1] - heightOf(id);
                 }
             }
             v.targetX = v.baseX + dx;
@@ -1170,6 +1170,16 @@ public final class GraphView extends Region {
                 }
             }
             case RELATED -> goTo(CARD_LINK + id);
+            case OPEN -> {
+                if (editor != null) {
+                    editor.editCard(id);
+                }
+            }
+            case COLOR -> {
+                if (editor != null) {
+                    editor.noteColorChosen(id, control.index());
+                }
+            }
         }
     }
 
@@ -1194,7 +1204,7 @@ public final class GraphView extends Region {
         long done = tasks.stream().filter(CardData.Task::done).count();
         cards.put(id, new CardData(id, card.title(), card.stateColor(), (double) done / tasks.size(), card.weight(),
                 tasks, card.details(), card.hasInnerGraph(), card.showsProgress(), card.inError(), card.isFile(),
-                card.look(), card.headline()));
+                card.look(), card.headline(), card.about()));
     }
 
     public CardData card(String id) {
@@ -1224,14 +1234,14 @@ public final class GraphView extends Region {
             camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, nearScale / camera.scale());
         }
         CardData card = cards.get(id);
-        if (card != null && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.applies(card)) {
+        if (card != null && io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms.applies(card)) {
             // The whole open Módulo on screen: centered on it, closer or farther as needed.
-            double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule.size(card);
+            double[] size = io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms.size(card);
             double fit = Math.min(getWidth() * 0.55 / size[0], getHeight() * 0.8 / size[1]);
             if (fit > 0 && fit < camera.scale() - 0.01) {
                 camera.zoomAtCursor(getWidth() / 2, getHeight() / 2, fit / camera.scale());
             }
-            camera.centerOn(visual.targetX - Node.WIDTH / 2 + size[0] / 2, visual.targetY - Node.HEIGHT / 2 + size[1] / 2,
+            camera.centerOn(visual.targetX - Node.WIDTH / 2 + size[0] / 2, visual.targetY - heightOf(id) / 2 + size[1] / 2,
                     getWidth(), getHeight());
         } else {
             camera.centerOn(visual.targetX, visual.targetY, getWidth(), getHeight());

@@ -4,7 +4,7 @@ import io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel;
 import io.github.luanfrombrazil.secondbrain.graph.view.camera.Camera;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.PointNote;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
-import io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedModule;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.Frame;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.Pen;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.ShapePainter;
@@ -117,7 +117,7 @@ public final class GraphRenderer {
         List<CardData> expandedCards = new ArrayList<>();
         for (CardData card : t.cards.values()) {
             GraphView.Visual v = t.visuals.get(card.id());
-            boolean openModule = v != null && showsExpanded(t, card) && ExpandedModule.applies(card);
+            boolean openModule = v != null && showsExpanded(t, card) && ExpandedForms.applies(card);
             if (v == null || (openModule ? moduleOffScreen(c, v, card, width, height) : offScreen(c, v, width, height))) {
                 // A card that leaves the screen closes.
                 t.expanded.remove(card.id());
@@ -184,7 +184,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK, PLAY, DONE, RELATED }
+        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK, PLAY, DONE, RELATED, OPEN, COLOR }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -231,7 +231,7 @@ public final class GraphRenderer {
 
     /** The opened card in world units, {width, height}: the Módulo grows sideways too, the other cards only down. */
     static double[] openSize(CardData card) {
-        return ExpandedModule.applies(card) ? ExpandedModule.size(card) : new double[]{Node.WIDTH, expandedHeight(card)};
+        return ExpandedForms.applies(card) ? ExpandedForms.size(card) : new double[]{Node.WIDTH, expandedHeight(card)};
     }
 
     /** Height of the expanded card, in world units: header, every task, the other properties and the footer. */
@@ -358,8 +358,8 @@ public final class GraphRenderer {
     /** The card whose connection handle is at the screen point, or null. */
     /** Where the handle that starts a connection sits: the right border, at the middle of the card or of the open Módulo. */
     private static double[] handle(GraphView t, CardData card, GraphView.Visual v) {
-        if (showsExpanded(t, card) && ExpandedModule.applies(card)) {
-            double[] size = ExpandedModule.size(card);
+        if (showsExpanded(t, card) && ExpandedForms.applies(card)) {
+            double[] size = ExpandedForms.size(card);
             return new double[]{v.x - Node.WIDTH / 2 + size[0], v.y - height(card) / 2 + size[1] / 2};
         }
         return new double[]{v.x + Node.WIDTH / 2, v.y};
@@ -483,7 +483,7 @@ public final class GraphRenderer {
 
     /** The open Módulo only closes when all of it has left the screen. */
     private static boolean moduleOffScreen(Camera c, GraphView.Visual v, CardData card, double width, double height) {
-        double[] size = ExpandedModule.size(card);
+        double[] size = ExpandedForms.size(card);
         double left = c.screenX(v.x - Node.WIDTH / 2);
         double top = c.screenY(v.y - height(card) / 2);
         return left > width || top > height || left + size[0] * c.scale() < 0 || top + size[1] * c.scale() < 0;
@@ -577,13 +577,13 @@ public final class GraphRenderer {
             // An open Módulo keeps the arrows on its own border, at the middle of its height (D-95).
             CardData from = t.cards.get(a.source());
             CardData to = t.cards.get(a.target());
-            boolean fromOpen = from != null && showsExpanded(t, from) && ExpandedModule.applies(from);
-            boolean toOpen = to != null && showsExpanded(t, to) && ExpandedModule.applies(to);
-            sx = fromOpen ? o.x - Node.WIDTH / 2 + ExpandedModule.size(from)[0] : o.x + Node.WIDTH / 2;
+            boolean fromOpen = from != null && showsExpanded(t, from) && ExpandedForms.applies(from);
+            boolean toOpen = to != null && showsExpanded(t, to) && ExpandedForms.applies(to);
+            sx = fromOpen ? o.x - Node.WIDTH / 2 + ExpandedForms.size(from)[0] : o.x + Node.WIDTH / 2;
             // A curve leaves from the middle of its border; a straight arrow stays level, at the height of the card.
-            sy = fromOpen && curved ? o.y - height(from) / 2 + ExpandedModule.size(from)[1] / 2 : o.y;
+            sy = fromOpen && curved ? o.y - height(from) / 2 + ExpandedForms.size(from)[1] / 2 : o.y;
             ex = d.x - Node.WIDTH / 2;
-            ey = toOpen && curved ? d.y - height(to) / 2 + ExpandedModule.size(to)[1] / 2 : d.y;
+            ey = toOpen && curved ? d.y - height(to) / 2 + ExpandedForms.size(to)[1] / 2 : d.y;
         } else {
             double[] output = onBorder(o.x, o.y, d.x, d.y, t.heightOf(a.source()) / 2);
             double[] arrival = onBorder(d.x, d.y, o.x, o.y, t.heightOf(a.target()) / 2);
@@ -824,14 +824,16 @@ public final class GraphRenderer {
      */
     private void drawExpanded(GraphView t, GraphicsContext g, Camera c, CardData card, GraphView.Visual v) {
         double e = c.scale();
-        if (ExpandedModule.applies(card)) {
-            // The Módulo opens to the right and down, from its own top left corner (D-95).
-            double[] size = ExpandedModule.size(card);
+        if (ExpandedForms.applies(card)) {
+            // The Módulo, the Vídeo, the Atividade and the Nota open to the right and down, from their own
+            // top left corner (D-95, D-106).
+            double[] size = ExpandedForms.size(card);
             double mx = c.screenX(v.x) - Node.WIDTH * e / 2;
             double my = c.screenY(v.y) - height(card) * e / 2;
+            double shade = ExpandedForms.shadowLeft(card) * e;
             g.setFill(COLOR_EXPANDED_SHADOW);
-            g.fillRoundRect(mx - 3, my + 2, size[0] * e + 6, size[1] * e + 8, 22, 22);
-            ExpandedModule.paint(pen.use(g), card, new Frame(mx, my, size[0] * e, size[1] * e, e, ZoomLevel.NEAR,
+            g.fillRoundRect(mx + shade - 3, my + 2, size[0] * e - shade + 6, size[1] * e + 8, 22, 22);
+            ExpandedForms.paint(pen.use(g), card, new Frame(mx, my, size[0] * e, size[1] * e, e, ZoomLevel.NEAR,
                     t.isSelected(card.id()), true, false, (owner, kind, index, cx0, cy0, cw, ch) -> {
                         Control control = new Control(owner == null ? card.id() : owner, kind, index, cx0, cy0, cw, ch);
                         controls.add(control);
