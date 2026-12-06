@@ -875,6 +875,14 @@ public final class NoteEditorPane extends BorderPane {
         }
     }
 
+    private Runnable onSaved = () -> {
+    };
+
+    /** Told each time the note is written with something new, so what depends on its text can follow. */
+    public void setOnSaved(Runnable action) {
+        onSaved = action;
+    }
+
     /** Writes the note. Called when closing, since the pause may not have ended. */
     public void saveNow() {
         typingPause.stop();
@@ -882,6 +890,7 @@ public final class NoteEditorPane extends BorderPane {
             String text = NoteDocument.compose(preamble.get(), title.get(), code.getText());
             if (!text.equals(Files.readString(texFile.get(), StandardCharsets.UTF_8))) {
                 Files.writeString(texFile.get(), text, StandardCharsets.UTF_8);
+                onSaved.run();
             }
         } catch (IOException e) {
             status.setText("Erro ao salvar: " + e.getMessage());

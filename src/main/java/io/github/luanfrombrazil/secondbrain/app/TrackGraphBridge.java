@@ -301,7 +301,10 @@ final class TrackGraphBridge {
         }
         // D-98: the expanded Módulo lists its own content, then everything its inner cards hold.
         List<Look.Section> sections = new ArrayList<>();
-        sections.add(new Look.Section(null, null, items(card)));
+        List<Look.Item> own = new ArrayList<>(items(card));
+        // A related line names the card it leads to, not this one: a click goes there.
+        related(card).forEach(r -> own.add(new Look.Item(r.id(), -1, r.title(), r.reason(), false, "link")));
+        sections.add(new Look.Section(null, null, own));
         for (Card c : inner.values()) {
             sections.add(new Look.Section(c.title(), color(track, c), items(c)));
         }
@@ -413,7 +416,44 @@ final class TrackGraphBridge {
                 }
             }
         }
+        related(card).forEach(r -> details.add(new CardData.Detail(r.title(), r.reason(), "Relacionados", "link", null,
+                CARD_LINK + r.id())));
         return details;
+    }
+
+    /** The link of a related card: a click goes to that card, in its own track if need be. */
+    static final String CARD_LINK = io.github.luanfrombrazil.secondbrain.graph.view.GraphView.CARD_LINK;
+
+    /** The automatic Relacionados of each card, from {@link RelatedIndex}; none until it has counted. */
+    private static Function<String, List<RelatedCards.Match>> autoRelated = id -> List.of();
+    /** The title of any card of the vault, for the related ones of other tracks; null when it is not a card. */
+    private static Function<String, String> cardTitle = id -> null;
+
+    static void setRelated(Function<String, List<RelatedCards.Match>> related, Function<String, String> title) {
+        autoRelated = related;
+        cardTitle = title;
+    }
+
+    /** The Relacionados of a card: the ones linked by hand first, then up to three found on their own. */
+    record Related(String id, String title, String reason) {
+    }
+
+    static List<Related> related(Card card) {
+        List<Related> list = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String id : card.links()) {
+            String title = cardTitle.apply(id);
+            if (title != null && seen.add(id)) {
+                list.add(new Related(id, title, "vínculo manual"));
+            }
+        }
+        for (RelatedCards.Match match : autoRelated.apply(card.id())) {
+            String title = cardTitle.apply(match.id());
+            if (title != null && seen.add(match.id())) {
+                list.add(new Related(match.id(), title, match.reason()));
+            }
+        }
+        return list;
     }
 
     /** The link of a work of the bibliography: a click opens it in the reader, not in the browser. */

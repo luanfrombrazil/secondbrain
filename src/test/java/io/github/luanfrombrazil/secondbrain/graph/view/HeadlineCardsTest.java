@@ -89,6 +89,7 @@ class HeadlineCardsTest {
                     ImageIO.write(toBuffered(render(zoom)), "png",
                             folder.resolve("headline-cards-" + (int) (zoom * 100) + ".png").toFile());
                 }
+                ImageIO.write(toBuffered(renderExpanded()), "png", folder.resolve("related-expanded.png").toFile());
             } catch (Throwable e) {
                 failure[0] = e;
             } finally {
@@ -119,6 +120,35 @@ class HeadlineCardsTest {
         view.camera().zoomAtCursor(WIDTH / 2.0, HEIGHT / 2.0, zoom / view.camera().scale());
         GraphView.Visual chain = view.visuals.get("chain");
         view.camera().centerOn(chain.x, chain.y, WIDTH, HEIGHT);
+        view.camera().jumpToTarget();
+        view.settle();
+        view.drawNow();
+        return view.canvas().snapshot(null, null);
+    }
+
+    /** A card opened with its Relacionados, each leading to its card. */
+    private static WritableImage renderExpanded() {
+        GraphView view = new GraphView(new ViewParameters(), new DependencyLayout());
+        view.stopAnimation();
+        new Scene(view, WIDTH, HEIGHT);
+        view.resize(WIDTH, HEIGHT);
+        view.layout();
+        Map<String, CardData> cards = cards();
+        CardData limits = cards.get("limits");
+        cards.put("limits", new CardData("limits", limits.title(), limits.stateColor(), 0, 0.6, List.of(), List.of(
+                new CardData.Detail("Prova", "09/12/2026", "Datas", "calendar"),
+                new CardData.Detail("Lista de exercícios", "vínculo manual", "Relacionados", "link", null, "card:exam"),
+                new CardData.Detail("Regra da cadeia", "link entre as notas · 2 obras em comum", "Relacionados", "link",
+                        null, "card:chain"),
+                new CardData.Detail("Leitura do capítulo 3", "termos em comum: limite, continuidade", "Relacionados",
+                        "link", null, "card:book")), false, false, false, false, null, limits.headline()));
+        view.show(graph(cards), cards, List.of());
+        view.settle();
+        view.frameImmediately();
+        view.camera().zoomAtCursor(WIDTH / 2.0, HEIGHT / 2.0, 1.0 / view.camera().scale());
+        view.setExpanded("limits", true);
+        GraphView.Visual limitsAt = view.visuals.get("limits");
+        view.camera().centerOn(limitsAt.x, limitsAt.y + 80, WIDTH, HEIGHT);
         view.camera().jumpToTarget();
         view.settle();
         view.drawNow();

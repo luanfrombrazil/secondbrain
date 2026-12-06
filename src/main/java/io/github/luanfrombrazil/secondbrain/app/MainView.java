@@ -3320,6 +3320,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             calendarView.refresh();
         }
         rebuildPath();
+        scheduleRelated();
         // Later, and only if needed: this may run while the explorer is changing its selection.
         javafx.application.Platform.runLater(this::rebuildExplorerIfLevelChanged);
     }
@@ -3999,6 +4000,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             noteEditor = new NoteEditorPane(() -> vault.notePath(card), vault.cacheFolder(card),
                     editor.track()::preamble, card::title, () -> linkTargets(card), this::closeNoteEditor);
             noteEditor.setCitations(() -> citations(card));
+            noteEditor.setOnSaved(this::scheduleRelated);
             Track track = editor.track();
             noteEditor.setOnCited(citation -> attempt(() -> bibliography.write(track, java.util.Set.of(citation.key()))));
             noteEditor.setBibliography((source, folder) -> attempt(() -> bibliography.prepare(track, source, folder)));
@@ -4086,12 +4088,26 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         videoSource = source;
     }
 
+    /** The automatic Relacionados of every card, counted in the background. */
+    private final RelatedIndex related = new RelatedIndex();
+
+    /** A card or a note changed: the Relacionados are counted again, and the graph follows if they moved. */
+    private void scheduleRelated() {
+        related.schedule(tracksAndInbox(), vault::notePath, () -> {
+            if (editor != null) {
+                showLevel(false);
+            }
+        });
+    }
+
     private void startVideos() {
         java.nio.file.Path thumbnails = vault.cacheFolder("videos");
         videoFetcher = new io.github.luanfrombrazil.secondbrain.video.VideoFetcher(videoSource, thumbnails);
         TrackGraphBridge.setThumbnails(thumbnails);
         TrackGraphBridge.setPictureReady(() -> graphView.markDirty());
         TrackGraphBridge.setWorkFound(this::workFound);
+        TrackGraphBridge.setRelated(id -> related.current().getOrDefault(id, List.of()),
+                id -> locate(id).map(found -> found.card().title()).orElse(null));
         videoRetry.setCycleCount(javafx.animation.Animation.INDEFINITE);
         videoRetry.play();
         fetchAllVideos();
@@ -4151,6 +4167,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     @Override
     public void openLink(String url) {
+        if (url.startsWith(TrackGraphBridge.CARD_LINK)) {
+            openCardInGraph(url.substring(TrackGraphBridge.CARD_LINK.length()));
+            return;
+        }
         if (browser != null) {
             browser.accept(url);
             return;

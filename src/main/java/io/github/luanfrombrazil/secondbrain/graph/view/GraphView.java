@@ -1166,9 +1166,22 @@ public final class GraphView extends Region {
                 CardData card = cards.get(id);
                 if (editor != null && card != null && control.index() < card.details().size()
                         && card.details().get(control.index()).link() != null) {
-                    editor.openLink(card.details().get(control.index()).link());
+                    goTo(card.details().get(control.index()).link());
                 }
             }
+            case RELATED -> goTo(CARD_LINK + id);
+        }
+    }
+
+    /** The link of a card, as a related one gives it. */
+    public static final String CARD_LINK = "card:";
+
+    /** A related card of this graph is flown to here; anything else, a card elsewhere included, goes to the editor. */
+    private void goTo(String link) {
+        if (link.startsWith(CARD_LINK) && visuals.containsKey(link.substring(CARD_LINK.length()))) {
+            focusCard(link.substring(CARD_LINK.length()));
+        } else if (editor != null) {
+            editor.openLink(link);
         }
     }
 
@@ -1181,7 +1194,7 @@ public final class GraphView extends Region {
         long done = tasks.stream().filter(CardData.Task::done).count();
         cards.put(id, new CardData(id, card.title(), card.stateColor(), (double) done / tasks.size(), card.weight(),
                 tasks, card.details(), card.hasInnerGraph(), card.showsProgress(), card.inError(), card.isFile(),
-                card.look()));
+                card.look(), card.headline()));
     }
 
     public CardData card(String id) {

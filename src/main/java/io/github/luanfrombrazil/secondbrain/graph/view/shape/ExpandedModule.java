@@ -36,6 +36,7 @@ public final class ExpandedModule {
     private static final String CALENDAR = "M19 4H5C3.9 4 3 4.9 3 6V20C3 21.1 3.9 22 5 22H19C20.1 22 21 21.1 21 20V6C21 4.9 20.1 4 19 4Z M16 2V6M8 2V6M3 10H21";
     private static final String DOCUMENT = "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z M14 2V8H20M16 13H8M16 17H8";
     private static final String VIDEO = "M21 6H3C2.4 6 2 6.4 2 7V17C2 17.6 2.4 18 3 18H21C21.6 18 22 17.6 22 17V7C22 6.4 21.6 6 21 6Z M10 9V15L15 12L10 9Z";
+    private static final String LINK = "M10 13A5 5 0 0 0 17.54 13.54L20.54 10.54A5 5 0 0 0 13.46 3.46L11.75 5.16M14 11A5 5 0 0 0 6.46 10.46L3.46 13.46A5 5 0 0 0 10.54 20.54L12.24 18.84";
     private static final String BOOK = "M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20";
 
     private ExpandedModule() {
@@ -173,8 +174,12 @@ public final class ExpandedModule {
                 if (item.task() >= 0) {
                     drawTask(pen, f, item, x, row + height / 2, w);
                 } else {
+                    if ("link".equals(item.icon())) {
+                        // A related card: the line leads to it.
+                        f.controlFor(item.cardId(), Control.Kind.RELATED, -1, x - 4 * e, row, w + 8 * e, height);
+                    }
                     icon(g, "calendar".equals(item.icon()) ? CALENDAR : "video".equals(item.icon()) ? VIDEO
-                            : "book".equals(item.icon()) ? BOOK : DOCUMENT, x, row + 4 * e, 13 * e, Pen.TEXT_DIM);
+                            : "book".equals(item.icon()) ? BOOK : "link".equals(item.icon()) ? LINK : DOCUMENT, x, row + 4 * e, 13 * e, Pen.TEXT_DIM);
                     pen.text(item.text(), x + 22 * e, row + 10 * e, w - 22 * e, 12.5 * e, false, Pen.TEXT);
                     if (item.detail() != null) {
                         pen.text(item.detail(), x + 22 * e, row + 25 * e, w - 22 * e, 10 * e, false, Pen.TEXT_FAINT);

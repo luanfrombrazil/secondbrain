@@ -184,7 +184,7 @@ public final class GraphRenderer {
 
     /** A clickable part of a card, as drawn on screen: the expand button, and each checkbox. */
     public record Control(String cardId, Kind kind, int index, double x, double y, double width, double height) {
-        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK, PLAY, DONE }
+        public enum Kind { EXPAND, TASK, REVEAL, MINIGRAPH, TITLE, LINK, PLAY, DONE, RELATED }
 
         boolean contains(double screenX, double screenY) {
             return screenX >= x && screenX <= x + width && screenY >= y && screenY <= y + height;
@@ -974,7 +974,8 @@ public final class GraphRenderer {
             "document", "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z M14 2V8H20M16 13H8M16 17H8",
             "tag", "M20.59 13.41L13.42 20.58C13.03 20.97 12.4 20.97 12.01 20.58L2 10.58V2H10.59L20.59 12C20.98 12.39 20.98 13.02 20.59 13.41Z M7 7H7.01",
             "book", "M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20",
-            "play", "M7 4.5V19.5L19.5 12Z");
+            "play", "M7 4.5V19.5L19.5 12Z",
+            "link", "M10 13A5 5 0 0 0 17.54 13.54L20.54 10.54A5 5 0 0 0 13.46 3.46L11.75 5.16M14 11A5 5 0 0 0 6.46 10.46L3.46 13.46A5 5 0 0 0 10.54 20.54L12.24 18.84");
 
     private static void detailIcon(GraphicsContext g, String name, double x, double y, double size) {
         detailIcon(g, name, x, y, size, COLOR_TEXT_DIM);
