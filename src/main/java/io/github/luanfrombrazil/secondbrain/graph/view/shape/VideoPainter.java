@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.graph.view.shape;
 
+import io.github.luanfrombrazil.secondbrain.graph.Node;
 import io.github.luanfrombrazil.secondbrain.graph.view.GraphRenderer.Control;
 import io.github.luanfrombrazil.secondbrain.graph.view.camera.ZoomLevel;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
@@ -9,21 +10,33 @@ import javafx.scene.image.Image;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Vídeo: the thumbnail over the whole card, with a play button that opens the video in the browser,
- * its length, the check that marks it done, and a dark strip with the title and the channel.
+ * Vídeo, as on YouTube: the whole thumbnail in 16:9 at the card's width, with the play button that
+ * opens the video in its middle, the length and the check in its corners, and below it a bar with
+ * the title, the channel and the day it came out.
  */
 final class VideoPainter implements ShapePainter {
 
-    private static final Color STRIP = Color.web("#1e1f22", 0.9);
-    private static final Color SHADE = Color.web("#000000", 0.22);
+    /** The thumbnail, 16:9 at the card's width. */
+    static final double THUMBNAIL = Node.WIDTH * 9 / 16;
+    /** The bar under the thumbnail: two lines of title and one of channel. */
+    static final double BAR = 62;
+
+    private static final Color EMPTY = Color.web("#1e1f22");
+    private static final Color SHADE = Color.web("#000000", 0.12);
     private static final Color SHADE_DONE = Color.web("#1e1f22", 0.55);
     private static final Color BUTTON = Color.web("#000000", 0.55);
     private static final Color BUTTON_HOVER = Color.web("#000000", 0.8);
     private static final double STATE = 4;
     private static final double MARGIN = 12;
+
+    @Override
+    public double height(CardData card) {
+        return THUMBNAIL + BAR;
+    }
 
     @Override
     public void paint(Pen pen, CardData card, Frame f) {
@@ -35,70 +48,92 @@ final class VideoPainter implements ShapePainter {
         double w = f.w();
         double h = f.h();
         double corner = f.px(16, 3);
+        double r = corner / 2;
+        double thumb = THUMBNAIL * e;
+
+        g.setFill(Pen.CARD);
+        g.fillRoundRect(x, y, w, h, corner, corner);
 
         boolean far = f.level() == ZoomLevel.FAR;
         Image picture = far ? null : look.ready();
         if (picture == null) {
-            g.setFill(Pen.CARD);
+            g.setFill(EMPTY);
         } else {
-            // It covers the card, cut to keep its proportions; a pattern follows the corners without a clip.
-            double scale = Math.max(w / picture.getWidth(), h / picture.getHeight());
+            // The picture covers the thumbnail cut to keep its proportions; a pattern follows the corners without a clip.
+            double scale = Math.max(w / picture.getWidth(), thumb / picture.getHeight());
             double pw = picture.getWidth() * scale;
             double ph = picture.getHeight() * scale;
-            g.setFill(new ImagePattern(picture, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph, false));
+            g.setFill(new ImagePattern(picture, x + (w - pw) / 2, y + (thumb - ph) / 2, pw, ph, false));
         }
-        g.fillRoundRect(x, y, w, h, corner, corner);
+        topRounded(x, y, w, thumb, r).fill(g);
         if (picture != null) {
             g.setFill(look.done() ? SHADE_DONE : SHADE);
-            g.fillRoundRect(x, y, w, h, corner, corner);
+            topRounded(x, y, w, thumb, r).fill(g);
         }
 
-        double stripTop = h;
+        double middle = y + (STATE * e + thumb) / 2;
+        if (f.level() == ZoomLevel.NEAR) {
+            if (look.link() != null) {
+                play(pen, f, look, x + w / 2, middle, 16 * e);
+            } else {
+                triangle(g, x + w / 2, middle, 10 * e, Pen.TEXT_DIM);
+            }
+            if (look.duration() != null) {
+                duration(pen, look.duration(), x + w - 7 * e, y + thumb - 12 * e, e);
+            }
+            check(pen, f, look.done(), x + w - 16 * e, y + 18 * e, 8 * e);
+        } else if (picture == null) {
+            triangle(g, x + w / 2, middle, (far ? 16 : 10) * e, Pen.TEXT_DIM);
+        }
         if (!far) {
-            boolean near = f.level() == ZoomLevel.NEAR;
-            double size = (near ? 12.5 : 16) * e;
-            double line = size * 1.25;
-            double room = w - 2 * MARGIN * e;
-            // The lines are counted for the plain font; the bold one is a little wider.
-            List<String> title = pen.lines(look.title() == null ? card.title() : look.title(), room * 0.93, size, false, 2);
-            boolean channel = near && look.channel() != null;
-            double strip = title.size() * line + (channel ? 14 * e : 0) + 10 * e;
-            stripTop = h - strip;
-            strip(g, x, y + stripTop, w, strip, corner / 2);
-            for (int i = 0; i < title.size(); i++) {
-                pen.text(title.get(i), x + MARGIN * e, y + stripTop + 5 * e + (i + 0.5) * line, room, size, true,
-                        look.done() ? Pen.TEXT_DIM : Pen.TEXT);
-            }
-            if (channel) {
-                pen.text(look.channel(), x + MARGIN * e, y + h - 12 * e, room, 10.5 * e, false, Pen.TEXT_DIM);
-            }
-            f.control(Control.Kind.TITLE, -1, x + MARGIN * e - 4 * e, y + stripTop + 5 * e, room + 8 * e, title.size() * line);
-            if (near) {
-                double middle = y + (STATE * e + stripTop) / 2;
-                play(pen, f, look, x + w / 2, middle, 14 * e);
-                if (look.duration() != null) {
-                    duration(pen, look.duration(), x + w - 8 * e, y + stripTop - 10 * e, e);
-                }
-                check(pen, f, look.done(), x + w - 16 * e, y + 18 * e, 8 * e);
-            } else if (picture == null) {
-                triangle(g, x + w / 2, y + (STATE * e + stripTop) / 2, 9 * e, Pen.TEXT_DIM);
-            }
-        } else {
-            triangle(g, x + w / 2, y + h / 2, 16 * e, Pen.TEXT_DIM);
+            bar(pen, card, look, f, x, y + thumb, w, h - thumb);
         }
 
         g.setFill(card.stateColor());
-        pen.topBand(x, y, w, f.px(STATE, 2), corner / 2);
+        pen.topBand(x, y, w, f.px(STATE, 2), r);
         pen.outline(f, x, y, w, h, corner);
         if (card.inError()) {
             pen.errorMarks(x, y, w, h, corner);
         }
     }
 
-    private static void strip(GraphicsContext g, double x, double y, double w, double h, double r) {
-        g.setFill(STRIP);
-        new Pen.Outline().add(x, y).add(x + w, y).arc(x + w - r, y + h - r, r, 0, 0.5 * Math.PI, 6)
-                .arc(x + r, y + h - r, r, 0.5 * Math.PI, Math.PI, 6).fill(g);
+    /** The title in up to two lines, and nearby the channel and the day in smaller, fainter text. */
+    private static void bar(Pen pen, CardData card, Look.Video look, Frame f, double x, double top, double w,
+                            double height) {
+        double e = f.e();
+        boolean near = f.level() == ZoomLevel.NEAR;
+        double size = (near ? 12.5 : 16) * e;
+        double line = size * 1.25;
+        double room = w - 2 * MARGIN * e;
+        // The lines are counted for the plain font; the bold one is a little wider.
+        List<String> title = pen.lines(look.title() == null ? card.title() : look.title(), room * 0.93, size, false, 2);
+        List<String> about = new ArrayList<>();
+        if (look.channel() != null) {
+            about.add(look.channel());
+        }
+        if (look.published() != null) {
+            about.add(look.published());
+        }
+        boolean showAbout = near && !about.isEmpty();
+        double block = title.size() * line + (showAbout ? 15 * e : 0);
+        double first = top + Math.max(8 * e, (height - block) / 2);
+        Color color = look.done() ? Pen.TEXT_DIM : Pen.TEXT;
+        for (int i = 0; i < title.size(); i++) {
+            pen.text(title.get(i), x + MARGIN * e, first + (i + 0.5) * line, room, size, true, color);
+        }
+        f.control(Control.Kind.TITLE, -1, x + MARGIN * e - 4 * e, first, room + 8 * e, title.size() * line);
+        if (showAbout) {
+            pen.text(String.join(" · ", about), x + MARGIN * e, first + title.size() * line + 8 * e, room,
+                    10.5 * e, false, Pen.TEXT_DIM);
+        }
+    }
+
+    /** A rectangle with only its top corners rounded. */
+    private static Pen.Outline topRounded(double x, double y, double w, double h, double r) {
+        return new Pen.Outline().add(x, y + h)
+                .arc(x + r, y + r, r, Math.PI, 1.5 * Math.PI, 8)
+                .arc(x + w - r, y + r, r, 1.5 * Math.PI, 2 * Math.PI, 8)
+                .add(x + w, y + h);
     }
 
     private static void play(Pen pen, Frame f, Look.Video look, double x, double y, double radius) {

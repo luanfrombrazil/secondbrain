@@ -81,6 +81,12 @@ public final class Graph {
         return nodes.values();
     }
 
+    /** How tall the card is drawn, for the layouts that stack cards. */
+    public double height(String id) {
+        Node node = nodes.get(id);
+        return node == null ? Node.HEIGHT : node.height();
+    }
+
     public Node node(String id) {
         return nodes.get(id);
     }
@@ -187,6 +193,12 @@ public final class Graph {
                         : column == null ? n.withColumn(null) : n.withoutFixed().withColumn(column))
                 .toList();
         return new Graph(updated, connections, links);
+    }
+
+    /** The same graph with each card as tall as it is drawn. */
+    public Graph withHeights(java.util.function.ToDoubleFunction<String> height) {
+        return new Graph(nodes.values().stream().map(n -> n.withHeight(height.applyAsDouble(n.id()))).toList(),
+                connections, links);
     }
 
     public Graph withNode(Node node) {

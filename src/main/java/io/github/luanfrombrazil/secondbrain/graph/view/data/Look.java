@@ -103,9 +103,15 @@ public sealed interface Look {
      * @param thumbnail its picture, maybe still loading, or null
      * @param link      what the play button opens, or null without a video
      * @param done      whether the card is finished
+     * @param published the day it came out, as shown, such as "12/03/2021", or null
      */
-    record Video(String title, String channel, String duration, Image thumbnail, String link, boolean done)
+    record Video(String title, String channel, String duration, Image thumbnail, String link, boolean done,
+                 String published)
             implements Look {
+
+        public Video(String title, String channel, String duration, Image thumbnail, String link, boolean done) {
+            this(title, channel, duration, thumbnail, link, done, null);
+        }
 
         /** The picture once it can be drawn, or null. */
         public Image ready() {

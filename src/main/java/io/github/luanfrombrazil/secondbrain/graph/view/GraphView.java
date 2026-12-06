@@ -184,9 +184,9 @@ public final class GraphView extends Region {
     }
 
     public void show(Graph newGraph, Map<String, CardData> newCards, List<PointNote> notes) {
-        graph = newGraph;
         cards.clear();
         cards.putAll(newCards);
+        graph = sized(newGraph);
         pointNotes = notes;
         visuals.clear();
         selected = null;
@@ -208,6 +208,19 @@ public final class GraphView extends Region {
         camera.jumpToTarget();
         frameAfterLayout = getWidth() == 0;
         dirty = true;
+    }
+
+    /** The graph with each card as tall as its shape draws it, so the layouts stack them without overlap. */
+    private Graph sized(Graph g) {
+        return g.withHeights(id -> {
+            CardData card = cards.get(id);
+            return card == null ? Node.HEIGHT : GraphRenderer.height(card);
+        });
+    }
+
+    /** How tall the card is in world units, closed. */
+    double heightOf(String id) {
+        return id == null ? Node.HEIGHT : graph.height(id);
     }
 
     /** The layout the next {@link #show} arranges with, as when a track with its own layout opens; nothing moves now. */
@@ -347,9 +360,9 @@ public final class GraphView extends Region {
 
     /** Shows new data keeping the camera and the cards that are still there. */
     public void refresh(Graph newGraph, Map<String, CardData> newCards, List<PointNote> notes) {
-        graph = newGraph;
         cards.clear();
         cards.putAll(newCards);
+        graph = sized(newGraph);
         pointNotes = notes;
         visuals.keySet().retainAll(cards.keySet());
         if (selected != null && !cards.containsKey(selected)) {
@@ -821,8 +834,8 @@ public final class GraphView extends Region {
         visuals.forEach((id, v) -> targets.put(id, new Point(v.targetX, v.targetY)));
         double minX = targets.values().stream().mapToDouble(Point::x).min().orElse(0) - Node.WIDTH / 2;
         double maxX = targets.values().stream().mapToDouble(Point::x).max().orElse(0) + Node.WIDTH / 2;
-        double minY = targets.values().stream().mapToDouble(Point::y).min().orElse(0) - Node.HEIGHT / 2;
-        double maxY = targets.values().stream().mapToDouble(Point::y).max().orElse(0) + Node.HEIGHT / 2;
+        double minY = visuals.entrySet().stream().mapToDouble(en -> en.getValue().targetY - heightOf(en.getKey()) / 2).min().orElse(0);
+        double maxY = visuals.entrySet().stream().mapToDouble(en -> en.getValue().targetY + heightOf(en.getKey()) / 2).max().orElse(0);
         double width = getWidth() > 0 ? getWidth() : 1200;
         double height = getHeight() > 0 ? getHeight() : 800;
         camera.frame(minX, minY, maxX, maxY, width, height);
@@ -1068,7 +1081,7 @@ public final class GraphView extends Region {
         }
         double e = camera.scale();
         double left = camera.screenX(v.x - Node.WIDTH / 2) + 14 * e;
-        double middle = camera.screenY(v.y - Node.HEIGHT / 2) + 28 * e;
+        double middle = camera.screenY(v.y - heightOf(id) / 2) + 28 * e;
         editor.renameCard(id, left, middle, Node.WIDTH * e - 28 * e);
     }
 

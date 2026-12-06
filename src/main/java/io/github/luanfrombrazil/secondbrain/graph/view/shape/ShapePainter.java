@@ -8,6 +8,11 @@ public interface ShapePainter {
     /** The card at the far, medium or near level, inside the frame. */
     void paint(Pen pen, CardData card, Frame frame);
 
+    /** How tall the closed card is in world units; the layouts stack the cards by it. */
+    default double height(CardData card) {
+        return io.github.luanfrombrazil.secondbrain.graph.Node.HEIGHT;
+    }
+
     /**
      * The card at the dot level, centred on (x, y).
      *

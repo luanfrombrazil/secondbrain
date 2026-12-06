@@ -72,7 +72,9 @@ public final class LooseCards {
         double left = positions.values().stream().mapToDouble(Point::x).min().orElse(0);
         double bottom = positions.values().stream().mapToDouble(Point::y).max().orElse(0);
         double stepX = Node.WIDTH + 30;
-        double stepY = Node.HEIGHT + rowGap;
+        double tallest = graph.nodes().stream().filter(n -> graph.loose(n.id())).mapToDouble(Node::height)
+                .max().orElse(Node.HEIGHT);
+        double stepY = Math.max(Node.HEIGHT, tallest) + rowGap;
         double stripTop = positions.isEmpty() ? 0 : bottom + 1.6 * stepY;
         int i = 0;
         for (Node node : graph.nodes()) {

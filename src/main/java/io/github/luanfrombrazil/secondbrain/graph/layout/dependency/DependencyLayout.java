@@ -77,7 +77,7 @@ public final class DependencyLayout implements ColumnLayout {
 
         Map<String, Double> ys = new HashMap<>();
         for (int pass = 0; ; pass++) {
-            distribute(f, stepY, ys);
+            distribute(graph, f, stepY, ys);
             if (pass == ORDERING_PASSES) {
                 break;
             }
@@ -109,8 +109,9 @@ public final class DependencyLayout implements ColumnLayout {
                 for (String id : columns.getOrDefault(layer, List.of())) {
                     double lineY = ys.get(edge.source()) + (ys.get(edge.target()) - ys.get(edge.source())) * progress;
                     double distance = ys.get(id) - lineY;
-                    if (Math.abs(distance) < Node.HEIGHT / 2 + LINE_CLEARANCE) {
-                        shift(id, (distance >= 0 ? 1 : -1) * Node.HEIGHT - distance, f, ys);
+                    double half = graph.height(id) / 2;
+                    if (Math.abs(distance) < half + LINE_CLEARANCE) {
+                        shift(id, (distance >= 0 ? 1 : -1) * (half + Node.HEIGHT / 2) - distance, f, ys);
                     }
                 }
             }
@@ -136,7 +137,8 @@ public final class DependencyLayout implements ColumnLayout {
             }
             column.sort(Comparator.comparingDouble((String id) -> ys.get(id)).thenComparing(Comparator.naturalOrder()));
             for (int i = 1; i < column.size(); i++) {
-                double missing = ys.get(column.get(i - 1)) + stepY - ys.get(column.get(i));
+                double missing = ys.get(column.get(i - 1)) + (graph.height(column.get(i - 1)) + graph.height(column.get(i))) / 2
+                        + rowGap - ys.get(column.get(i));
                 if (missing > 0) {
                     shift(column.get(i), missing, f, ys);
                 }
@@ -149,26 +151,30 @@ public final class DependencyLayout implements ColumnLayout {
         f.children.get(id).forEach(child -> shift(child, delta, f, ys));
     }
 
-    private void distribute(Forest f, double stepY, Map<String, Double> ys) {
+    private void distribute(Graph graph, Forest f, double stepY, Map<String, Double> ys) {
         ys.clear();
         double[] cursor = {0};
         for (String root : f.roots) {
-            place(root, f, stepY, ys, cursor);
+            place(graph, root, f, ys, cursor, 0);
             cursor[0] += stepY * 0.5;
         }
     }
 
-    private double place(String id, Forest f, double stepY, Map<String, Double> ys, double[] cursor) {
+    /** @param carried the tallest card of the single-child chain above, which shares this row */
+    private double place(Graph graph, String id, Forest f, Map<String, Double> ys, double[] cursor, double carried) {
         List<String> children = f.children.get(id);
         double y;
         if (children.isEmpty()) {
-            y = cursor[0];
-            cursor[0] += stepY;
+            // Each row is as tall as its tallest card, so a thin card leaves no hole and a tall one no overlap.
+            double height = Math.max(carried, graph.height(id));
+            y = cursor[0] + (height - Node.HEIGHT) / 2;
+            cursor[0] += height + rowGap;
         } else {
-            double first = place(children.getFirst(), f, stepY, ys, cursor);
+            double passed = children.size() == 1 ? Math.max(carried, graph.height(id)) : 0;
+            double first = place(graph, children.getFirst(), f, ys, cursor, passed);
             double last = first;
             for (String child : children.subList(1, children.size())) {
-                last = place(child, f, stepY, ys, cursor);
+                last = place(graph, child, f, ys, cursor, passed);
             }
             y = (first + last) / 2;
         }

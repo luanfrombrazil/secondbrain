@@ -141,7 +141,7 @@ public final class GraphRenderer {
                         && t.previousLevel != ZoomLevel.FARTHEST) {
                     double e = c.scale();
                     double w = Node.WIDTH * e;
-                    double h = Node.HEIGHT * e;
+                    double h = height(card) * e;
                     drawBody(g, card, c.screenX(v.x) - w / 2, c.screenY(v.y) - h / 2, w, h, e, false, false);
                 }
                 g.setGlobalAlpha(alpha * (1 - t.levelTransition));
@@ -175,7 +175,7 @@ public final class GraphRenderer {
             String number = String.valueOf(i + 1);
             double width = 10 + 8 * number.length();
             double x = c.screenX(v.x - (t.level == ZoomLevel.FARTHEST ? 0 : Node.WIDTH / 2)) - width / 2;
-            double y = c.screenY(v.y - (t.level == ZoomLevel.FARTHEST ? 0 : Node.HEIGHT / 2)) - 9;
+            double y = c.screenY(v.y - (t.level == ZoomLevel.FARTHEST ? 0 : t.heightOf(t.picked.get(i)) / 2)) - 9;
             g.setFill(COLOR_SELECTION);
             g.fillRoundRect(x, y, width, 16, 16, 16);
             text(g, number, x + (width - 7 * number.length()) / 2, y + 8, width, 11, true, Color.WHITE, VPos.CENTER);
@@ -212,6 +212,12 @@ public final class GraphRenderer {
         return t.level != ZoomLevel.FARTHEST && !card.isFile() && t.expanded.contains(card.id());
     }
 
+    /** How tall the closed card is in world units: its shape says, and the plain card is the common height. */
+    public static double height(CardData card) {
+        ShapePainter painter = ShapePainters.of(card.look());
+        return painter == null ? Node.HEIGHT : painter.height(card);
+    }
+
     /** The opened card in world units, {width, height}: the Módulo grows sideways too, the other cards only down. */
     static double[] openSize(CardData card) {
         return ExpandedModule.applies(card) ? ExpandedModule.size(card) : new double[]{Node.WIDTH, expandedHeight(card)};
@@ -246,14 +252,14 @@ public final class GraphRenderer {
     private static final double FADED = 0.22;
 
     /** Where the i-th linked element sits, relative to the card: rows of three above, then below. */
-    static double[] slotOffset(int index) {
+    static double[] slotOffset(int index, double cardHeight) {
         double[] columns = {0, -1, 1};
         int row = index / 6;
         int inRow = index % 6;
         double sign = inRow < 3 ? -1 : 1;
         return new double[]{
                 columns[inRow % 3] * (NOTE_WIDTH + 14),
-                sign * (Node.HEIGHT / 2 + NOTE_HEIGHT / 2 + 28 + row * (NOTE_HEIGHT + 12))};
+                sign * (cardHeight / 2 + NOTE_HEIGHT / 2 + 28 + row * (NOTE_HEIGHT + 12))};
     }
 
     private record LinkedElement(String title, double fromX, double fromY, boolean ghost, String elementId) {
@@ -309,10 +315,10 @@ public final class GraphRenderer {
         g.setGlobalAlpha(eased);
         for (int i = 0; i < elements.size(); i++) {
             LinkedElement element = elements.get(i);
-            double[] slot = slotOffset(i);
+            double[] slot = slotOffset(i, t.heightOf(t.focus));
             double x = element.fromX() + (v.x + slot[0] - element.fromX()) * eased;
             double y = element.fromY() + (v.y + slot[1] - element.fromY()) * eased;
-            double[] border = onBorder(v.x, v.y, x, y);
+            double[] border = onBorder(v.x, v.y, x, y, t.heightOf(t.focus) / 2);
             g.setStroke(COLOR_LINK);
             g.setLineWidth(1.2);
             g.setLineDashes(5, 5);
@@ -343,7 +349,7 @@ public final class GraphRenderer {
     private static double[] handle(GraphView t, CardData card, GraphView.Visual v) {
         if (showsExpanded(t, card) && ExpandedModule.applies(card)) {
             double[] size = ExpandedModule.size(card);
-            return new double[]{v.x - Node.WIDTH / 2 + size[0], v.y - Node.HEIGHT / 2 + size[1] / 2};
+            return new double[]{v.x - Node.WIDTH / 2 + size[0], v.y - height(card) / 2 + size[1] / 2};
         }
         return new double[]{v.x + Node.WIDTH / 2, v.y};
     }
@@ -401,7 +407,7 @@ public final class GraphRenderer {
         GraphView.Visual to = t.dropTarget == null ? null : t.visuals.get(t.dropTarget);
         if (to != null) {
             double w = Node.WIDTH * c.scale();
-            double h = Node.HEIGHT * c.scale();
+            double h = t.heightOf(t.dropTarget) * c.scale();
             double corner = Math.max(3, 16 * c.scale());
             g.setLineWidth(2.5);
             g.strokeRoundRect(c.screenX(to.x) - w / 2, c.screenY(to.y) - h / 2, w, h, corner, corner);
@@ -419,16 +425,17 @@ public final class GraphRenderer {
             return Math.hypot(c.screenX(v.x) - screenX, c.screenY(v.y) - screenY) <= dotRadius(card) + 3 + margin;
         }
         double width = Node.WIDTH;
-        double height = Node.HEIGHT;
+        double height = height(card);
+        double half = height / 2;
         if (showsExpanded(t, card)) {
             double[] open = openSize(card);
             width = open[0];
             height = open[1];
         }
         double left = c.screenX(v.x - Node.WIDTH / 2);
-        double top = c.screenY(v.y - Node.HEIGHT / 2);
+        double top = c.screenY(v.y - half);
         double right = c.screenX(v.x - Node.WIDTH / 2 + width);
-        double bottom = c.screenY(v.y - Node.HEIGHT / 2 + height);
+        double bottom = c.screenY(v.y - half + height);
         return screenX >= left - margin && screenX <= right + margin && screenY >= top - margin && screenY <= bottom + margin;
     }
 
@@ -441,7 +448,7 @@ public final class GraphRenderer {
             GraphView.Visual v = t.visuals.get(card.id());
             double[] open = v == null ? null : openSize(card);
             if (v != null && showsExpanded(t, card) && worldX >= v.x - Node.WIDTH / 2 && worldX <= v.x - Node.WIDTH / 2 + open[0]
-                    && worldY >= v.y - Node.HEIGHT / 2 && worldY <= v.y - Node.HEIGHT / 2 + open[1]) {
+                    && worldY >= v.y - height(card) / 2 && worldY <= v.y - height(card) / 2 + open[1]) {
                 return card.id();
             }
         }
@@ -456,7 +463,7 @@ public final class GraphRenderer {
                 if (Math.hypot(c.screenX(v.x) - screenX, c.screenY(v.y) - screenY) <= radius) {
                     found = card.id();
                 }
-            } else if (Math.abs(worldX - v.x) <= Node.WIDTH / 2 && Math.abs(worldY - v.y) <= Node.HEIGHT / 2) {
+            } else if (Math.abs(worldX - v.x) <= Node.WIDTH / 2 && Math.abs(worldY - v.y) <= height(card) / 2) {
                 found = card.id();
             }
         }
@@ -467,7 +474,7 @@ public final class GraphRenderer {
     private static boolean moduleOffScreen(Camera c, GraphView.Visual v, CardData card, double width, double height) {
         double[] size = ExpandedModule.size(card);
         double left = c.screenX(v.x - Node.WIDTH / 2);
-        double top = c.screenY(v.y - Node.HEIGHT / 2);
+        double top = c.screenY(v.y - height(card) / 2);
         return left > width || top > height || left + size[0] * c.scale() < 0 || top + size[1] * c.scale() < 0;
     }
 
@@ -563,12 +570,12 @@ public final class GraphRenderer {
             boolean toOpen = to != null && showsExpanded(t, to) && ExpandedModule.applies(to);
             sx = fromOpen ? o.x - Node.WIDTH / 2 + ExpandedModule.size(from)[0] : o.x + Node.WIDTH / 2;
             // A curve leaves from the middle of its border; a straight arrow stays level, at the height of the card.
-            sy = fromOpen && curved ? o.y - Node.HEIGHT / 2 + ExpandedModule.size(from)[1] / 2 : o.y;
+            sy = fromOpen && curved ? o.y - height(from) / 2 + ExpandedModule.size(from)[1] / 2 : o.y;
             ex = d.x - Node.WIDTH / 2;
-            ey = toOpen && curved ? d.y - Node.HEIGHT / 2 + ExpandedModule.size(to)[1] / 2 : d.y;
+            ey = toOpen && curved ? d.y - height(to) / 2 + ExpandedModule.size(to)[1] / 2 : d.y;
         } else {
-            double[] output = onBorder(o.x, o.y, d.x, d.y);
-            double[] arrival = onBorder(d.x, d.y, o.x, o.y);
+            double[] output = onBorder(o.x, o.y, d.x, d.y, t.heightOf(a.source()) / 2);
+            double[] arrival = onBorder(d.x, d.y, o.x, o.y, t.heightOf(a.target()) / 2);
             sx = output[0];
             sy = output[1];
             ex = arrival[0];
@@ -659,7 +666,7 @@ public final class GraphRenderer {
     }
 
     /** Where the line from the center (ax, ay) toward (bx, by) crosses the card border. */
-    private static double[] onBorder(double ax, double ay, double bx, double by) {
+    private static double[] onBorder(double ax, double ay, double bx, double by, double halfHeight) {
         double dx = bx - ax;
         double dy = by - ay;
         if (dx == 0 && dy == 0) {
@@ -667,7 +674,7 @@ public final class GraphRenderer {
         }
         double t = Math.min(
                 dx == 0 ? Double.MAX_VALUE : Node.WIDTH / 2 / Math.abs(dx),
-                dy == 0 ? Double.MAX_VALUE : Node.HEIGHT / 2 / Math.abs(dy));
+                dy == 0 ? Double.MAX_VALUE : halfHeight / Math.abs(dy));
         return new double[]{ax + dx * t, ay + dy * t};
     }
 
@@ -722,7 +729,7 @@ public final class GraphRenderer {
         GraphView.Visual raised = new GraphView.Visual(new Point(v.x, v.y - LIFT / e));
         if (t.level != ZoomLevel.FARTHEST) {
             double w = Node.WIDTH * e;
-            double h = Node.HEIGHT * e;
+            double h = height(card) * e;
             double corner = Math.max(3, 16 * e);
             g.save();
             g.setEffect(new DropShadow(BlurType.GAUSSIAN, COLOR_LIFT_SHADOW, 24, 0, 0, LIFT + 4));
@@ -756,7 +763,7 @@ public final class GraphRenderer {
 
         double e = c.scale();
         double w = Node.WIDTH * e;
-        double h = Node.HEIGHT * e;
+        double h = height(card) * e;
         double x = cx - w / 2;
         double y = cy - h / 2;
         if (painter != null) {
@@ -807,7 +814,7 @@ public final class GraphRenderer {
             // The Módulo opens to the right and down, from its own top left corner (D-95).
             double[] size = ExpandedModule.size(card);
             double mx = c.screenX(v.x) - Node.WIDTH * e / 2;
-            double my = c.screenY(v.y) - Node.HEIGHT * e / 2;
+            double my = c.screenY(v.y) - height(card) * e / 2;
             g.setFill(COLOR_EXPANDED_SHADOW);
             g.fillRoundRect(mx - 3, my + 2, size[0] * e + 6, size[1] * e + 8, 22, 22);
             ExpandedModule.paint(pen.use(g), card, new Frame(mx, my, size[0] * e, size[1] * e, e, ZoomLevel.NEAR,
@@ -821,7 +828,7 @@ public final class GraphRenderer {
         double w = Node.WIDTH * e;
         double h = expandedHeight(card) * e;
         double x = c.screenX(v.x) - w / 2;
-        double y = c.screenY(v.y) - Node.HEIGHT * e / 2;
+        double y = c.screenY(v.y) - height(card) * e / 2;
         double corner = Math.max(3, 16 * e);
         g.setFill(COLOR_EXPANDED_SHADOW);
         g.fillRoundRect(x - 3, y + 2, w + 6, h + 8, corner + 6, corner + 6);
@@ -1179,7 +1186,7 @@ public final class GraphRenderer {
         String phrase = card.title() + "  ·  " + Math.round(card.progress() * 100) + "%";
         double width = phrase.length() * 6.9 + 18;
         double x = c.screenX(v.x) - width / 2;
-        double lift = t.level == ZoomLevel.FARTHEST ? 12 : Node.HEIGHT * c.scale() / 2;
+        double lift = t.level == ZoomLevel.FARTHEST ? 12 : t.heightOf(t.hovered) * c.scale() / 2;
         double y = c.screenY(v.y) - lift - 34;
         g.setFill(Color.web("#0f1013"));
         g.fillRoundRect(x, y, width, 26, 8, 8);

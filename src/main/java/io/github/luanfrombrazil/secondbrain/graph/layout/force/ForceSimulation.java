@@ -34,6 +34,7 @@ final class ForceSimulation implements LayoutRun {
     private final double[] vy;
     private final boolean[] pinned;
     private final double[] mass;
+    private final double[] height;
     private final int[][] connections;
     private final int[][] links;
     private final Map<String, List<Integer>> folders = new HashMap<>();
@@ -49,6 +50,7 @@ final class ForceSimulation implements LayoutRun {
         vy = new double[n];
         pinned = new boolean[n];
         mass = new double[n];
+        height = new double[n];
         Map<String, Integer> index = new HashMap<>();
         for (int i = 0; i < n; i++) {
             index.put(ids[i], i);
@@ -56,6 +58,7 @@ final class ForceSimulation implements LayoutRun {
             Point point = node.fixed() != null && graph.loose(node.id()) ? node.fixed() : start.get(ids[i]);
             pinned[i] = node.fixed() != null && graph.loose(node.id());
             mass[i] = pinned[i] ? FIXED_MASS : 1;
+            height[i] = node.height();
             if (point == null) {
                 // Sunflower spiral: spreads points without randomness.
                 double radius = 300 * Math.sqrt(i + 0.5);
@@ -167,14 +170,13 @@ final class ForceSimulation implements LayoutRun {
     /** Sweep along x: only compares cards that may be touching. */
     private void separateTouching() {
         double minX = Node.WIDTH + GAP;
-        double minY = Node.HEIGHT + GAP;
         for (int pass = 0; pass < 3; pass++) {
             Integer[] order = IntStream.range(0, ids.length).boxed().toArray(Integer[]::new);
             Arrays.sort(order, Comparator.comparingDouble(i -> x[i]));
             for (int ia = 0; ia < order.length; ia++) {
                 int a = order[ia];
                 for (int ib = ia + 1; ib < order.length && x[order[ib]] - x[a] < minX; ib++) {
-                    separate(a, order[ib], minX, minY);
+                    separate(a, order[ib], minX, (height[a] + height[order[ib]]) / 2 + GAP);
                 }
             }
         }

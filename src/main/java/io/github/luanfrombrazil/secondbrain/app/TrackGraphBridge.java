@@ -137,7 +137,7 @@ final class TrackGraphBridge {
         return card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class)
                 .flatMap(videos -> videos.videos().stream().findFirst())
                 .map(video -> new Look.Video(video.title(), video.channel(), video.duration(), picture(video),
-                        video.url(), done))
+                        video.url(), done, day(video.published())))
                 .orElse(new Look.Video(null, null, null, null, null, done));
     }
 
@@ -343,6 +343,18 @@ final class TrackGraphBridge {
         return java.nio.file.Files.exists(file) ? file.toUri().toString() : null;
     }
 
+    /** The day as dd/MM/yyyy, or as written when it is not a date. */
+    private static String day(String published) {
+        if (published == null) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(published).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        } catch (java.time.format.DateTimeParseException e) {
+            return published;
+        }
+    }
+
     /** "Canal · 12/03/2021": what is known of a video besides its title. */
     static String videoLine(io.github.luanfrombrazil.secondbrain.property.VideosProperty.Video video) {
         List<String> parts = new ArrayList<>();
@@ -350,12 +362,7 @@ final class TrackGraphBridge {
             parts.add(video.channel());
         }
         if (video.published() != null) {
-            try {
-                parts.add(java.time.LocalDate.parse(video.published())
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-            } catch (java.time.format.DateTimeParseException e) {
-                parts.add(video.published());
-            }
+            parts.add(day(video.published()));
         }
         return parts.isEmpty() ? null : String.join(" · ", parts);
     }
