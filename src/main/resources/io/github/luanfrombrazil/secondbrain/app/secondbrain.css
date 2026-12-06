@@ -2720,3 +2720,39 @@
 .text-area.capture-text {
     -fx-font-size: 15px;
 }
+
+/* The completion list of the .tex, beside the cursor. */
+.completion-list {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-padding: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 12, 0, 0, 4);
+}
+
+.completion-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 0 10 0 10;
+}
+
+.completion-list .list-cell:selected {
+    -fx-background-color: -sb-selected;
+}
+
+.completion-list .completion-name {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 13px;
+    -fx-text-fill: -sb-text;
+}
+
+.completion-list .completion-detail {
+    -fx-max-width: 200;
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 12px;
+    -fx-text-fill: -sb-text-3;
+}
+
+.completion-list .scroll-bar:vertical {
+    -fx-pref-width: 8;
+}

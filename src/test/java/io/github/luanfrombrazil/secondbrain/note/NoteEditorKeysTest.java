@@ -101,6 +101,57 @@ class NoteEditorKeysTest {
         });
     }
 
+    @Test
+    void theListCompletesWhatIsTyped() throws Exception {
+        run("texto", pane -> {
+            CodeArea code = pane.area();
+            TexCompleter completer = pane.completer();
+            code.replaceText("\\begin{document}\n\\label{eq:um}\n\n\\end{document}");
+            code.moveTo(2, 0);
+            code.requestFocus();
+            type(code, "$\\fra");
+            waitForLater();
+            check(completer.showing(), "the list did not open");
+            check(completer.entries().getFirst().name().equals("\\frac"), "\\frac is not first: " + completer.entries());
+            press(code, KeyCode.ENTER, false);
+            check(!completer.showing(), "the list stayed open");
+            type(code, "1");
+            press(code, KeyCode.TAB, false);
+            type(code, "2");
+            check(code.getText(2).equals("$\\frac{1}{2}"), "the fields were not filled: " + code.getText(2));
+            code.undo();
+            code.undo();
+            code.undo();
+            // Escape closes; a space closes too.
+            type(code, " \\sec");
+            waitForLater();
+            check(completer.showing(), "the list did not open again");
+            press(code, KeyCode.ESCAPE, false);
+            check(!completer.showing(), "Esc did not close the list");
+            type(code, "t");
+            waitForLater();
+            check(completer.showing(), "typing did not open the list again");
+            type(code, " ");
+            waitForLater();
+            check(!completer.showing(), "a space did not close the list");
+            // An environment, complete, and a label of the note.
+            code.replaceText(code.getAbsolutePosition(2, 0), code.getAbsolutePosition(2, code.getParagraph(2).length()), "");
+            code.moveTo(2, 0);
+            type(code, "\\begin{enu");
+            waitForLater();
+            press(code, KeyCode.TAB, false);
+            check(code.getText().contains("\\begin{enumerate}\n  \\item \n\\end{enumerate}")
+                    && code.getText(code.getCurrentParagraph()).equals("  \\item "), "the environment is not whole:\n"
+                    + code.getText());
+            type(code, "ver \\ref{");
+            waitForLater();
+            check(completer.showing() && completer.entries().getFirst().name().equals("eq:um"), "no label to pick");
+            press(code, KeyCode.ENTER, false);
+            check(code.getText(code.getCurrentParagraph()).equals("  \\item ver \\ref{eq:um}"), "the label was not written: "
+                    + code.getText(code.getCurrentParagraph()));
+        });
+    }
+
     /** Lets what the editor left for later run. */
     static void waitForLater() {
         Object key = new Object();

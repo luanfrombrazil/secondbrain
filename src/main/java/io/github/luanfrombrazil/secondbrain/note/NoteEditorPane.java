@@ -54,6 +54,9 @@ public final class NoteEditorPane extends BorderPane {
      * (see TexEnter); Shift Enter only breaks the line. Each is one step of undo.
      */
     private void enter(KeyEvent e) {
+        if (e.isConsumed()) {
+            return;
+        }
         if (e.getCode() != KeyCode.ENTER || e.isShortcutDown() || e.isAltDown()) {
             return;
         }
@@ -76,6 +79,9 @@ public final class NoteEditorPane extends BorderPane {
      * those of the real line.
      */
     private void homeAndEnd(KeyEvent e) {
+        if (e.isConsumed()) {
+            return;
+        }
         boolean home = e.getCode() == KeyCode.HOME;
         if (!home && e.getCode() != KeyCode.END || e.isShortcutDown() || e.isAltDown()) {
             return;
@@ -104,6 +110,9 @@ public final class NoteEditorPane extends BorderPane {
 
     /** Tab and Shift Tab move the lines in or out; Ctrl Shift F nests the whole note again. */
     private void indentKeys(KeyEvent e) {
+        if (e.isConsumed()) {
+            return;
+        }
         if (REFORMAT.match(e)) {
             e.consume();
             reformat();
@@ -151,6 +160,10 @@ public final class NoteEditorPane extends BorderPane {
         }
     }
 
+    TexCompleter completer() {
+        return completer;
+    }
+
     CodeArea area() {
         return code;
     }
@@ -185,6 +198,7 @@ public final class NoteEditorPane extends BorderPane {
     private final ContextMenu suggestions = new ContextMenu();
     private final Optional<TectonicCompiler> compiler;
     private final CodeArea code;
+    private TexCompleter completer;
     private final PdfView pdf = new PdfView();
     private final Label status = new Label();
     private final SplitPane split = new SplitPane();
@@ -228,6 +242,8 @@ public final class NoteEditorPane extends BorderPane {
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.getStyleClass().add("tex-code");
         code.setContextMenu(textMenu());
+        completer = new TexCompleter(code, preamble, () -> citations.get().stream()
+                .map(c -> new TexCompletion.Entry(c.key(), c.title(), c.key(), c.linked() ? 1 : 0)).toList());
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::enter);
         // A long line goes on below, broken at the width of the editor; only real lines are numbered.
         code.setWrapText(true);
