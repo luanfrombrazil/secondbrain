@@ -212,7 +212,7 @@ public final class TexEnter {
             if (c == '\n' && i > 0 && text.charAt(i - 1) == '\n') {
                 return -1;
             }
-            if ((c == '{' || c == '}') && !escaped(text, i) && !inComment(text, i)) {
+            if ((c == '{' || c == '}') && !escaped(text, i) && !inCommentAt(text, i)) {
                 if (c == '}') {
                     depth++;
                 } else if (depth == 0) {
@@ -250,7 +250,7 @@ public final class TexEnter {
         return -1;
     }
 
-    private static boolean inComment(String text, int index) {
+    static boolean inCommentAt(String text, int index) {
         int start = lineStart(text, index);
         for (int i = start; i < index; i++) {
             if (text.charAt(i) == '%' && !escaped(text, i)) {

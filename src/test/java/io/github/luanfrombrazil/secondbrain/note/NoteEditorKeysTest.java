@@ -61,6 +61,53 @@ class NoteEditorKeysTest {
         });
     }
 
+    @Test
+    void theIndentFollowsTheEnvironments() throws Exception {
+        run("texto", pane -> {
+            CodeArea code = pane.area();
+            code.replaceText("\\begin{document}\ntexto\n\\end{itemize}\n\\end{document}");
+            code.moveTo(1, 5);
+            press(code, KeyCode.ENTER, false);
+            type(code, "\\begin{itemize}");
+            press(code, KeyCode.ENTER, false);
+            type(code, "\\item um");
+            press(code, KeyCode.ENTER, false);
+            check(code.getText(code.getCurrentParagraph()).equals("  \\item "), "the item is not nested: "
+                    + code.getText(code.getCurrentParagraph()));
+            press(code, KeyCode.ENTER, false);
+            check(code.getText().contains("  \\item um\n\\end{itemize}\n"), "the empty item did not leave the list:\n"
+                    + code.getText());
+            // An \end typed deeper than its \begin goes back under it.
+            code.replaceText("\\begin{document}\n\\begin{itemize}\n  \\item a\n  \n\\end{document}");
+            code.moveTo(3, 2);
+            type(code, "\\end{itemize}");
+            waitForLater();
+            check(code.getText(3).equals("\\end{itemize}"), "the \\end did not go under its \\begin: " + code.getText(3));
+            // Tab and Shift Tab on the selected lines, each one step of undo.
+            code.selectRange(code.getAbsolutePosition(1, 0), code.getAbsolutePosition(3, 3));
+            press(code, KeyCode.TAB, false);
+            check(code.getText(1).equals("  \\begin{itemize}") && code.getText(2).equals("    \\item a"),
+                    "Tab did not move the lines in:\n" + code.getText());
+            press(code, KeyCode.TAB, true);
+            check(code.getText(1).equals("\\begin{itemize}") && code.getText(2).equals("  \\item a"),
+                    "Shift Tab did not move the lines out:\n" + code.getText());
+            code.undo();
+            check(code.getText(1).equals("  \\begin{itemize}"), "the undo of Shift Tab is not one step");
+            // Ctrl Shift F nests the whole note.
+            code.replaceText("\\begin{document}\n\\begin{itemize}\n\\item a\n      \\end{itemize}\n\\end{document}");
+            press(code, KeyCode.F, true, true);
+            check(code.getText().equals("\\begin{document}\n\\begin{itemize}\n  \\item a\n\\end{itemize}\n\\end{document}"),
+                    "Ctrl Shift F did not nest the note:\n" + code.getText());
+        });
+    }
+
+    /** Lets what the editor left for later run. */
+    static void waitForLater() {
+        Object key = new Object();
+        Platform.runLater(() -> Platform.exitNestedEventLoop(key, null));
+        Platform.enterNestedEventLoop(key);
+    }
+
     void run(String text, Consumer<NoteEditorPane> script) throws Exception {
         Path tex = root.resolve("Nota.tex");
         Files.writeString(tex, text);
@@ -86,7 +133,7 @@ class NoteEditorKeysTest {
                 pane.applyCss();
                 pane.layout();
                 javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(javafx.util.Duration.millis(300));
-                wait.setOnFinished(f -> {
+                wait.setOnFinished(f -> Platform.runLater(() -> {
                     try {
                         script.accept(pane);
                         done.complete(null);
@@ -95,7 +142,7 @@ class NoteEditorKeysTest {
                     } finally {
                         stage.close();
                     }
-                });
+                }));
                 wait.play();
             } catch (Throwable e) {
                 done.completeExceptionally(e);

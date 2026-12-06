@@ -99,6 +99,58 @@ public final class NoteEditorPane extends BorderPane {
         code.requestFollowCaret();
     }
 
+    private static final KeyCombination REFORMAT = new KeyCodeCombination(KeyCode.F,
+            KeyCombination.SHORTCUT_DOWN, KeyCombination.SHIFT_DOWN);
+
+    /** Tab and Shift Tab move the lines in or out; Ctrl Shift F nests the whole note again. */
+    private void indentKeys(KeyEvent e) {
+        if (REFORMAT.match(e)) {
+            e.consume();
+            reformat();
+            return;
+        }
+        if (e.getCode() != KeyCode.TAB || e.isShortcutDown() || e.isAltDown()) {
+            return;
+        }
+        e.consume();
+        apply(TexIndent.shift(code.getText(), code.getSelection().getStart(), code.getSelection().getEnd(),
+                e.isShiftDown()));
+    }
+
+    /** Ctrl Shift F: every line at the depth of its environments; the cursor stays on its line. */
+    void reformat() {
+        String text = code.getText();
+        String done = TexIndent.reformat(text);
+        if (done.equals(text)) {
+            return;
+        }
+        int paragraph = code.getCurrentParagraph();
+        int fromEnd = code.getParagraph(paragraph).length() - code.getCaretColumn();
+        code.getUndoManager().preventMerge();
+        code.replaceText(done);
+        code.getUndoManager().preventMerge();
+        int line = Math.min(paragraph, code.getParagraphs().size() - 1);
+        int length = code.getParagraph(line).length();
+        code.moveTo(line, Math.max(0, Math.min(length, length - fromEnd)));
+        code.requestFollowCaret();
+    }
+
+    private void alignEnd() {
+        if (code.getSelection().getLength() > 0) {
+            return;
+        }
+        int caret = code.getCaretPosition();
+        String line = code.getText(code.getCurrentParagraph());
+        if (!line.stripLeading().startsWith("\\end")) {
+            return;
+        }
+        TexEdits.Edit edit = TexIndent.alignEnd(code.getText(), caret);
+        if (edit != null) {
+            code.replaceText(edit.start(), edit.end(), edit.text());
+            code.moveTo(edit.selectStart());
+        }
+    }
+
     CodeArea area() {
         return code;
     }
@@ -154,7 +206,24 @@ public final class NoteEditorPane extends BorderPane {
         this.cacheFolder = cacheFolder;
         this.compiler = TectonicCompiler.find();
 
-        code = new CodeArea(NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8)));
+        code = new CodeArea(NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8))) {
+            /** Pasted lines keep their nesting, moved to the indent of the place. */
+            @Override
+            public void paste() {
+                javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+                if (!clipboard.hasString()) {
+                    super.paste();
+                    return;
+                }
+                int start = getSelection().getStart();
+                String line = getText(getCurrentParagraph()).substring(0, Math.min(getCaretColumn(),
+                        getText(getCurrentParagraph()).length()));
+                String indent = TexEnter.indentOf(line);
+                String written = TexIndent.pasted(clipboard.getString(), indent);
+                apply(new TexEdits.Edit(start, getSelection().getEnd(), written, start + written.length(),
+                        start + written.length()));
+            }
+        };
         codeScroll = new VirtualizedScrollPane<>(code);
         code.setParagraphGraphicFactory(LineNumberFactory.get(code));
         code.getStyleClass().add("tex-code");
@@ -163,6 +232,13 @@ public final class NoteEditorPane extends BorderPane {
         // A long line goes on below, broken at the width of the editor; only real lines are numbered.
         code.setWrapText(true);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::homeAndEnd);
+        code.addEventFilter(KeyEvent.KEY_PRESSED, this::indentKeys);
+        // Typing an \end puts it under its \begin.
+        code.plainTextChanges().subscribe(change -> {
+            if (change.getInserted().length() == 1 && !change.getInserted().equals("\n")) {
+                Platform.runLater(this::alignEnd);
+            }
+        });
         code.setLineHighlighterFill(javafx.scene.paint.Color.web("#2e436e", 0.45));
         code.setOnMouseClicked(e -> {
             if (e.isShortcutDown() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
