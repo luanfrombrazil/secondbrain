@@ -97,6 +97,12 @@ final class TexCompleter {
         });
     }
 
+    /** The places Tab goes to next, after something written elsewhere. */
+    void setFields(List<Integer> places) {
+        fields.clear();
+        fields.addAll(places);
+    }
+
     boolean showing() {
         return popup.isShowing();
     }

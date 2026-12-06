@@ -104,6 +104,11 @@ public final class ShelfView extends BorderPane {
         default void classify(String id, Kind kind) {
         }
 
+        /** The file of a book, to drag it out of the shelf; null when there is none. */
+        default java.nio.file.Path file(String id) {
+            return null;
+        }
+
         /** Shows the file in the system's file manager. */
         default void reveal(String id) {
         }
@@ -545,6 +550,16 @@ public final class ShelfView extends BorderPane {
             select(book.id());
             kindMenu(book).show(box, e.getScreenX(), e.getScreenY());
             e.consume();
+        });
+        // A book dragged out of the shelf carries its file, as one from the file manager would.
+        box.setOnDragDetected(e -> {
+            java.nio.file.Path file = host.file(book.id());
+            if (file != null) {
+                javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+                content.putFiles(List.of(file.toFile()));
+                box.startDragAndDrop(javafx.scene.input.TransferMode.COPY).setContent(content);
+                e.consume();
+            }
         });
         box.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2) {

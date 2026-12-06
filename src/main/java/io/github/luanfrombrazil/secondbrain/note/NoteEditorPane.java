@@ -245,6 +245,16 @@ public final class NoteEditorPane extends BorderPane {
         completer = new TexCompleter(code, preamble, () -> citations.get().stream()
                 .map(c -> new TexCompletion.Entry(c.key(), c.title(), c.key(), c.linked() ? 1 : 0)).toList());
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::enter);
+        code.addEventFilter(javafx.scene.input.DragEvent.DRAG_OVER, this::dragOver);
+        code.addEventFilter(javafx.scene.input.DragEvent.DRAG_DROPPED, e -> {
+            List<Path> dropped = pictures(e.getDragboard());
+            if (dropped.isEmpty()) {
+                return;
+            }
+            dropPictures(dropped, code.hit(e.getX(), e.getY()).getInsertionIndex());
+            e.setDropCompleted(true);
+            e.consume();
+        });
         // A long line goes on below, broken at the width of the editor; only real lines are numbered.
         code.setWrapText(true);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::homeAndEnd);
@@ -619,21 +629,65 @@ public final class NoteEditorPane extends BorderPane {
             return;
         }
         try {
-            Path tex = texFile.get();
-            String name = tex.getFileName().toString();
-            Path folder = tex.resolveSibling(name.endsWith(".tex") ? name.substring(0, name.length() - 4) : name);
-            Files.createDirectories(folder);
-            java.util.Set<String> taken = new java.util.HashSet<>();
-            try (var files = Files.list(folder)) {
-                files.forEach(f -> taken.add(f.getFileName().toString()));
-            }
-            String copied = TexEdits.imageName(picture.getFileName().toString(), taken);
-            Files.copy(picture, folder.resolve(copied));
+            String copied = copyIntoCard(picture);
             String label = copied.substring(0, copied.lastIndexOf('.'));
             apply(TexEdits.figure(code.getText(), code.getCaretPosition(), copied, label));
         } catch (IOException e) {
             status.setText("Não foi possível copiar a imagem: " + e.getMessage());
         }
+    }
+
+    /** Copies a picture into the card's folder, with a number added when the name is taken; returns its name. */
+    private String copyIntoCard(Path picture) throws IOException {
+        Path tex = texFile.get();
+        String name = tex.getFileName().toString();
+        Path folder = tex.resolveSibling(name.endsWith(".tex") ? name.substring(0, name.length() - 4) : name);
+        Files.createDirectories(folder);
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        try (var files = Files.list(folder)) {
+            files.forEach(f -> taken.add(f.getFileName().toString()));
+        }
+        String copied = TexEdits.imageName(picture.getFileName().toString(), taken);
+        Files.copy(picture, folder.resolve(copied));
+        return copied;
+    }
+
+    private static List<Path> pictures(javafx.scene.input.Dragboard board) {
+        if (!board.hasFiles()) {
+            return List.of();
+        }
+        return board.getFiles().stream().map(java.io.File::toPath)
+                .filter(p -> Files.isRegularFile(p) && TexEdits.picture(p.getFileName().toString())).toList();
+    }
+
+    /** While pictures are dragged over the text, the cursor shows where they go; the text waits for the drop. */
+    private void dragOver(javafx.scene.input.DragEvent e) {
+        if (pictures(e.getDragboard()).isEmpty()) {
+            return;
+        }
+        e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
+        code.moveTo(code.hit(e.getX(), e.getY()).getInsertionIndex());
+        code.requestFocus();
+        e.consume();
+    }
+
+    /** The pictures dropped go into the card's folder, and a figure for each goes in where they fell. */
+    void dropPictures(List<Path> dropped, int at) {
+        List<String[]> written = new java.util.ArrayList<>();
+        try {
+            for (Path picture : dropped) {
+                String copied = copyIntoCard(picture);
+                written.add(new String[]{copied, copied.substring(0, copied.lastIndexOf('.'))});
+            }
+        } catch (IOException ex) {
+            status.setText("Não foi possível copiar a imagem: " + ex.getMessage());
+        }
+        if (written.isEmpty()) {
+            return;
+        }
+        TexEdits.WithFields figures = TexEdits.figures(code.getText(), at, written);
+        apply(figures.edit());
+        completer.setFields(figures.fields());
     }
 
     /** Inserir citação: the works linked to the card and those of the Biblioteca, by their key. */

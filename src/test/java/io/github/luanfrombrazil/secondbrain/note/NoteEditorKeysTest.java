@@ -152,6 +152,35 @@ class NoteEditorKeysTest {
         });
     }
 
+    @Test
+    void droppedPicturesBecomeFigures() throws Exception {
+        Path outside = Files.createDirectories(root.resolve("fora"));
+        Path picture = outside.resolve("Gráfico 1.png");
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(20, 10, java.awt.image.BufferedImage.TYPE_INT_RGB),
+                "png", picture.toFile());
+        Files.createDirectories(root.resolve("Nota"));
+        Files.writeString(root.resolve("Nota").resolve("grafico-1.png"), "já existe", java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE);
+        run("um texto\nfim", pane -> {
+            CodeArea code = pane.area();
+            String before = code.getText();
+            pane.dropPictures(List.of(picture), code.getAbsolutePosition(1, 3));
+            check(code.getText(1).equals("um texto") && code.getText(2).equals("\\begin{figure}[h]"),
+                    "the figure is not under the line:\n" + code.getText());
+            check(code.getText().contains("{grafico-1-2.png}"), "the name taken did not get a number:\n" + code.getText());
+            check(Files.exists(root.resolve("Nota").resolve("grafico-1-2.png")), "the picture was not copied");
+            check(code.getText(code.getCurrentParagraph()).substring(0, code.getCaretColumn()).equals("  \\caption{"),
+                    "the cursor is not in the caption");
+            type(code, "Curva");
+            press(code, KeyCode.TAB, false);
+            check(code.getText(code.getCurrentParagraph()).substring(0, code.getCaretColumn())
+                    .equals("  \\label{fig:grafico-1-2"), "Tab did not go to the label");
+            code.undo();
+            code.undo();
+            check(code.getText().equals(before), "the drop is not one step of undo:\n" + code.getText());
+        });
+    }
+
     /** Lets what the editor left for later run. */
     static void waitForLater() {
         Object key = new Object();

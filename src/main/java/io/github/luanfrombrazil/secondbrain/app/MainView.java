@@ -822,6 +822,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public java.nio.file.Path file(String id) {
+                    return libraryItem(id).map(io.github.luanfrombrazil.secondbrain.library.LibraryItem::file).orElse(null);
+                }
+
+                @Override
                 public void copy(String text) {
                     javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
                     content.putString(text);
