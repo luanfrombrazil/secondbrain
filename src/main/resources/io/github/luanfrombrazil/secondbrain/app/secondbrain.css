@@ -2756,3 +2756,33 @@
 .completion-list .scroll-bar:vertical {
     -fx-pref-width: 8;
 }
+
+/* The grid of Tabela: the squares light up to the one under the mouse. */
+.table-picker {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+    -fx-padding: 10;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 12, 0, 0, 4);
+}
+
+.table-square {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-border-width: 1;
+}
+
+.table-square:on {
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+}
+
+.table-size {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.tex-code .tex-placeholder {
+    -fx-fill: -sb-text-3;
+}

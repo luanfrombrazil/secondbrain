@@ -181,6 +181,64 @@ class NoteEditorKeysTest {
         });
     }
 
+    @Test
+    void tabAndEnterWalkTheCellsOfATable() throws Exception {
+        run("texto", pane -> {
+            CodeArea code = pane.area();
+            code.replaceText("\\begin{document}\n\n\\end{document}");
+            code.moveTo(1, 0);
+            pane.insertTable(2, 2);
+            check(code.getSelectedText().equals(TexTable.PLACEHOLDER), "the first cell is not selected");
+            type(code, "Nome");
+            press(code, KeyCode.TAB, false);
+            check(code.getSelectedText().equals(TexTable.PLACEHOLDER), "Tab did not select the next cell");
+            type(code, "Idade");
+            press(code, KeyCode.ENTER, false);
+            type(code, "30");
+            press(code, KeyCode.TAB, true);
+            type(code, "Ana");
+            check(code.getText().contains("    Nome & Idade \\\\\n    \\hline\n    Ana"),
+                    "the cells are not filled:\n" + code.getText());
+            press(code, KeyCode.TAB, false);
+            press(code, KeyCode.TAB, false);
+            check(code.getText().contains("    Ana  & 30    \\\\\n    \\hline\n    ·    & ·     \\\\\n    \\hline"),
+                    "Tab in the last cell did not make a row:\n" + code.getText());
+            int lines = code.getParagraphs().size();
+            press(code, KeyCode.ENTER, true);
+            check(code.getParagraphs().size() == lines + 1, "Shift Enter did not break the line");
+            code.undo();
+            try {
+                java.lang.reflect.Method picker = NoteEditorPane.class.getDeclaredMethod("showTablePicker",
+                        javafx.scene.Node.class);
+                picker.setAccessible(true);
+                picker.invoke(pane, code);
+                for (javafx.stage.Window window : List.copyOf(javafx.stage.Window.getWindows())) {
+                    if (window instanceof javafx.stage.Popup popup && popup.isShowing()
+                            && !popup.getScene().getRoot().lookupAll(".table-square").isEmpty()) {
+                        javafx.scene.Node square = new java.util.ArrayList<>(popup.getScene().getRoot()
+                                .lookupAll(".table-square")).get(22);
+                        Event.fireEvent(square, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_ENTERED,
+                                0, 0, 0, 0, javafx.scene.input.MouseButton.NONE, 0, false, false, false, false,
+                                false, false, false, false, false, false, null));
+                        javafx.scene.image.WritableImage image = popup.getScene().getRoot().snapshot(null, null);
+                        Path captures = Files.createDirectories(Path.of("target", "captures"));
+                        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage((int) image.getWidth(),
+                                (int) image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                        for (int y = 0; y < out.getHeight(); y++) {
+                            for (int x = 0; x < out.getWidth(); x++) {
+                                out.setRGB(x, y, image.getPixelReader().getArgb(x, y));
+                            }
+                        }
+                        javax.imageio.ImageIO.write(out, "png", captures.resolve("table-picker.png").toFile());
+                        popup.hide();
+                    }
+                }
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
     /** Lets what the editor left for later run. */
     static void waitForLater() {
         Object key = new Object();

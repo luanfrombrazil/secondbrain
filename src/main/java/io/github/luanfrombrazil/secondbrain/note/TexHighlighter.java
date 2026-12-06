@@ -15,10 +15,11 @@ final class TexHighlighter {
             "(?<COMMENT>(?<!\\\\)%[^\\n]*)"
                     + "|(?<MATH>\\$\\$.*?\\$\\$|(?<!\\\\)\\$[^$\\n]*\\$)"
                     + "|(?<ENV>\\\\(?:begin|end)\\{[^}]*\\})"
-                    + "|(?<COMMAND>\\\\[a-zA-Z@]+\\*?)",
+                    + "|(?<COMMAND>\\\\[a-zA-Z@]+\\*?)"
+                    + "|(?<PLACEHOLDER>·)",
             Pattern.DOTALL);
-    private static final String[] GROUPS = {"COMMENT", "MATH", "ENV", "COMMAND"};
-    private static final String[] STYLES = {"tex-comment", "tex-math", "tex-environment", "tex-command"};
+    private static final String[] GROUPS = {"COMMENT", "MATH", "ENV", "COMMAND", "PLACEHOLDER"};
+    private static final String[] STYLES = {"tex-comment", "tex-math", "tex-environment", "tex-command", "tex-placeholder"};
 
     private TexHighlighter() {
     }

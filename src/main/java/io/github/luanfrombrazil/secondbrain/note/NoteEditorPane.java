@@ -160,6 +160,76 @@ public final class NoteEditorPane extends BorderPane {
         }
     }
 
+    /** In a cell of a table: Tab and Shift Tab go to the next and the previous cell, Enter to the one below. */
+    private void tableKeys(KeyEvent e) {
+        if (e.isConsumed() || e.isShortcutDown() || e.isAltDown() || code.getSelection().getLength() > 0
+                && !TexTable.PLACEHOLDER.equals(code.getSelectedText())) {
+            return;
+        }
+        TexTable.Move move;
+        if (e.getCode() == KeyCode.TAB) {
+            move = e.isShiftDown() ? TexTable.Move.PREVIOUS : TexTable.Move.NEXT;
+        } else if (e.getCode() == KeyCode.ENTER && !e.isShiftDown()) {
+            move = TexTable.Move.DOWN;
+        } else {
+            return;
+        }
+        TexEdits.Edit edit = TexTable.move(code.getText(), code.getSelection().getStart(), move);
+        if (edit != null) {
+            e.consume();
+            apply(edit);
+        }
+    }
+
+    /** Tabela: a grid to pick the rows and the columns; a click writes the table at the cursor. */
+    private void showTablePicker(javafx.scene.Node under) {
+        int columns = 10;
+        int rows = 8;
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(3);
+        grid.setVgap(3);
+        Label size = new Label(" ");
+        size.getStyleClass().add("table-size");
+        javafx.stage.Popup popup = new javafx.stage.Popup();
+        javafx.scene.layout.Region[][] squares = new javafx.scene.layout.Region[rows][columns];
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < columns; c++) {
+                javafx.scene.layout.Region square = new javafx.scene.layout.Region();
+                square.getStyleClass().add("table-square");
+                square.setPrefSize(16, 16);
+                int row = r + 1;
+                int column = c + 1;
+                square.setOnMouseEntered(e -> {
+                    size.setText(row + " x " + column);
+                    for (int i = 0; i < rows; i++) {
+                        for (int j = 0; j < columns; j++) {
+                            squares[i][j].pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("on"),
+                                    i < row && j < column);
+                        }
+                    }
+                });
+                square.setOnMouseClicked(e -> {
+                    popup.hide();
+                    insertTable(row, column);
+                });
+                squares[r][c] = square;
+                grid.add(square, c, r);
+            }
+        }
+        VBox box = new VBox(8, grid, size);
+        box.getStyleClass().add("table-picker");
+        box.getStylesheets().setAll(getScene().getStylesheets());
+        popup.getContent().setAll(box);
+        popup.setAutoHide(true);
+        javafx.geometry.Bounds at = under.localToScreen(under.getBoundsInLocal());
+        popup.show(under, at.getMinX(), at.getMaxY() + 4);
+    }
+
+    /** Writes a table of rows × columns at the cursor, the first cell selected. */
+    void insertTable(int rows, int columns) {
+        apply(TexTable.create(code.getText(), code.getCaretPosition(), rows, columns));
+    }
+
     TexCompleter completer() {
         return completer;
     }
@@ -244,6 +314,7 @@ public final class NoteEditorPane extends BorderPane {
         code.setContextMenu(textMenu());
         completer = new TexCompleter(code, preamble, () -> citations.get().stream()
                 .map(c -> new TexCompletion.Entry(c.key(), c.title(), c.key(), c.linked() ? 1 : 0)).toList());
+        code.addEventFilter(KeyEvent.KEY_PRESSED, this::tableKeys);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::enter);
         code.addEventFilter(javafx.scene.input.DragEvent.DRAG_OVER, this::dragOver);
         code.addEventFilter(javafx.scene.input.DragEvent.DRAG_DROPPED, e -> {
@@ -342,10 +413,12 @@ public final class NoteEditorPane extends BorderPane {
         });
         Button list = toolButton(Icons.icon("list", 16), "Lista");
         list.setOnAction(e -> list());
+        Button table = toolButton(Icons.icon("grid", 16), "Tabela");
+        table.setOnAction(e -> showTablePicker(table));
         Pane toolSpace = new Pane();
         HBox.setHgrow(toolSpace, Priority.ALWAYS);
         HBox tools = new HBox(2, undo, redo, divider(), headings, bold, italic, divider(), inlineMath, displayMath,
-                divider(), list, link, figure, cite, toolSpace, reading, compileButton);
+                divider(), list, table, link, figure, cite, toolSpace, reading, compileButton);
         tools.setAlignment(Pos.CENTER_LEFT);
         tools.getStyleClass().add("note-toolbar");
 
