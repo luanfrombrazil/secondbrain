@@ -1229,17 +1229,17 @@ Regras que valem para todas as linhas:
 
 | Aba | O que tem | Regra |
 |---|---|---|
-| **Geral** | Pasta do acervo, formato e autor padrão das notas novas, e a lista de propriedades órfãs para religar. | Religar é escolher a nota certa; as órfãs nunca são apagadas sozinhas. |
+| **Geral** | Pasta do acervo, formato (só `.tex` por enquanto) e autor padrão das notas novas, o que fazer ao adicionar arquivos, cards internos no explorador e a lista de propriedades órfãs para religar. | Uma órfã é um card cuja nota sumiu do disco. Religar é escolher o `.tex` certo dentro do acervo; as órfãs nunca são apagadas sozinhas. O autor entra no `\author` de toda nota; um `\author` escrito na nota vence. |
 | **Tipos de card** | Nome, ícone e propriedades iniciais. | Editar um tipo vale só para cards novos. |
-| **Estados e seleções** | Estados com nome, cor (RGB ou hex) e categoria; outras seleções com as suas opções. | As indicações automáticas olham a categoria. |
-| **LaTeX** | Tectonic embutido ou o TeX da máquina; compila só com Ctrl S ou o botão Compilar (D-80). | |
+| **Estados e seleções** | Estados com cor, nome e categoria (Bloqueado, A fazer, Em andamento, Concluído), em ordem que se muda com as setas, e **Novo estado**; seleções com nome e opções em fichas, cada uma com o seu x, e **+ opção**. | As indicações automáticas olham a categoria. Excluir um estado leva os cards para outro da mesma categoria (ou para o primeiro); o último estado não sai. Excluir uma opção ou seleção tira essa seleção dos cards. |
+| **LaTeX** | Tectonic embutido ou o TeX da máquina (latexmk, ou pdflatex, achado no PATH), cada um com o caminho onde foi achado; o que falta fica cinza e "não encontrado". Abaixo, o preâmbulo da trilha. Compila só com Ctrl S ou o botão Compilar (D-80). | Com o TeX da máquina, as pastas de figuras e a `.bib` entram por `TEXINPUTS` e `BIBINPUTS`. |
 | **Visualização padrão** | Trilha nova abre em grafo, kanban, lista ou calendário; disposição, fundo, mostrar links, mostrar conexões e concluídos (normais, apagados, ocultos). | Cada trilha pode mudar depois. |
 | **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
 | **Módulos** | Uma caixa por módulo da barra, como no clique direito (D-84). | |
 | **Biblioteca** | Por padrão `.secondbrain/library/`, ignorada pelo git. **Usar uma pasta externa** aponta para outra pasta e **Voltar à pasta do acervo** desfaz (D-96). | Mudar a pasta não move os arquivos; a Estante passa a ler a pasta nova. |
-| **Aparência** | Só o tema escuro por enquanto. | |
-| **Atalhos** | Todos editáveis: clicar numa tecla grava a combinação nova. | Conflitos aparecem marcados. |
+| **Aparência** | Tema em miniaturas: Escuro; Claro e Sistema aparecem desligados por enquanto. Barra de módulos e painel lateral à direita. | |
+| **Atalhos** | Todos editáveis, em grupos (Geral, Módulos, Nota) com busca; as teclas aparecem como teclas. Clicar grava a combinação nova (Esc cancela, Backspace deixa sem atalho), cada linha mudada tem o seu desfazer, e **Restaurar padrões** volta todos. | Conflitos aparecem em vermelho com "também em …". Os atalhos ficam num registro só (`Shortcuts`), que a barra de módulos, os menus e a paleta leem. |
 
 ### 5.11 Baralho (decidido em 19/11/2026)
 

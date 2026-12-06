@@ -1917,6 +1917,146 @@
     -fx-text-fill: -sb-text;
 }
 
+.settings-heading {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 13px;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 14 0 4 0;
+}
+
+/* A row of a page: the name on the left, the control on the right and a line below. */
+.settings-row {
+    -fx-padding: 10 0 10 0;
+    -fx-min-height: 44;
+    -fx-border-color: transparent transparent -sb-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.settings-row-label {
+    -fx-text-fill: -sb-text;
+}
+
+.settings-path {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+    -fx-font-size: 12px;
+}
+
+.settings-path:alert {
+    -fx-text-fill: -sb-blocked;
+}
+
+.settings-group-head {
+    -fx-padding: 6 0 2 0;
+}
+
+.settings-selection-name {
+    -fx-pref-width: 180;
+}
+
+.settings-option {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 2 4 2 10;
+}
+
+.settings-search {
+    -fx-pref-width: 320;
+}
+
+.settings-conflict {
+    -fx-text-fill: -sb-blocked;
+    -fx-font-size: 11px;
+}
+
+/* The color of a state: only a round swatch, which opens the colors. */
+.state-color {
+    -fx-color-label-visible: false;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 4;
+    -fx-cursor: hand;
+}
+
+.state-color:hover {
+    -fx-background-color: -sb-hover;
+    -fx-background-radius: 6;
+}
+
+.state-color .arrow-button {
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-background-color: transparent;
+}
+
+.state-color .arrow-button .arrow {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+
+.state-color .color-picker-label {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+
+.state-color .picker-color-rect {
+    -fx-width: 14;
+    -fx-height: 14;
+    -fx-arc-width: 14;
+    -fx-arc-height: 14;
+    -fx-stroke: transparent;
+}
+
+/* Keys as on a keyboard: one box for each key. */
+.key-caps {
+    -fx-spacing: 4;
+    -fx-padding: 2;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: transparent;
+    -fx-cursor: hand;
+}
+
+.key-caps:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.key-caps:recording {
+    -fx-border-color: -sb-accent;
+    -fx-background-color: -sb-deep;
+}
+
+.key-cap {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border -sb-border #2a2c30 -sb-border;
+    -fx-border-width: 1 1 2 1;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 2 7 2 7;
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 11px;
+    -fx-font-family: "Roboto Medium";
+}
+
+.key-caps:conflict .key-cap {
+    -fx-border-color: -sb-blocked;
+    -fx-text-fill: -sb-blocked;
+}
+
+/* Aparência: a small picture of each theme. */
+.theme-swatch {
+    -fx-border-color: -sb-border;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.theme-swatch:selected {
+    -fx-border-color: -sb-accent;
+}
+
 .inline-name {
     -fx-background-color: -sb-deep;
     -fx-border-color: -sb-accent;

@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.graph.view;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.graph.layout.AnimatedLayout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.ColumnLayout;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
@@ -156,7 +157,7 @@ public final class GraphView extends Region {
         });
         // Enter on the selected card opens it, as a double click does.
         addEventHandler(KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == KeyCode.ENTER && !e.isShortcutDown() && !e.isAltDown() && !e.isShiftDown()
+            if (Shortcuts.matches(Shortcuts.OPEN_CARD, e)
                     && openSelected()) {
                 e.consume();
             }

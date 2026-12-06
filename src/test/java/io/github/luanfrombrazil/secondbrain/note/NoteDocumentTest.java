@@ -62,4 +62,17 @@ class NoteDocumentTest {
         assertEquals(loaded.indexOf("graphicx"), loaded.lastIndexOf("graphicx"));
         assertTrue(!NoteDocument.compose("\\documentclass{article}", "T", SOURCE).contains("graphicx"));
     }
+
+    @Test
+    void theDefaultAuthorGoesInTheHeaderAndTheNoteOwnWins() {
+        try {
+            NoteDocument.setAuthor("Luan & cia");
+            assertTrue(NoteDocument.compose("\\documentclass{article}", "T", SOURCE).contains("\\author{Luan \\& cia}"));
+            String own = "\\begin{document}\n\\author{Outro}\n\\end{document}";
+            String file = NoteDocument.compose("\\documentclass{article}", "T", own);
+            assertTrue(file.lastIndexOf("\\author{Outro}") > file.indexOf("\\author{Luan \\& cia}"));
+        } finally {
+            NoteDocument.setAuthor("");
+        }
+    }
 }

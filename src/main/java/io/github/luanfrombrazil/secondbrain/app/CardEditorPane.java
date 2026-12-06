@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.card.CardShape;
 import io.github.luanfrombrazil.secondbrain.card.CardType;
@@ -188,7 +189,7 @@ final class CardEditorPane extends BorderPane {
         getStyleClass().add("card-editor");
         // Esc closes the panel, as the × does; everything was already saved.
         addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
-            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+            if (Shortcuts.matches(Shortcuts.CLOSE_EDITOR, e)) {
                 host.close();
                 e.consume();
             }

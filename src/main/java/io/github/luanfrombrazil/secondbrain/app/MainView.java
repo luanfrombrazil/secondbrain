@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.filter.Filter;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
@@ -60,10 +61,6 @@ import java.util.function.Function;
 
 /** The main screen: explorer on the left, the graph of the open level in the middle. */
 final class MainView extends BorderPane implements GraphEditor, KanbanEditor, CalendarSource {
-
-    private static final KeyCombination UNDO = new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN);
-    private static final KeyCombination REDO = new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN);
-    private static final KeyCombination FIND = new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
 
     /** A row of the explorer. */
     private record Entry(Track track, Card card, Card parent) {
@@ -264,6 +261,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         readerSettings = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.of(saved.get(READER_SETTINGS));
         articleStyle = io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.style(saved.get(ARTICLE_STYLE),
                 io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style.LATEX);
+        Shortcuts.load(saved.get(SHORTCUTS) instanceof Map<?, ?> keys ? keys : Map.of());
+        io.github.luanfrombrazil.secondbrain.note.NoteDocument.setAuthor(saved.get(NOTE_AUTHOR) instanceof String author ? author : "");
+        io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.setEngine(
+                io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.Engine.of(saved.get(LATEX_ENGINE)));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
         if (saved.get(DEFAULT_DISPLAY) instanceof Map<?, ?> shown) {
@@ -1084,6 +1085,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private final Map<String, io.github.luanfrombrazil.secondbrain.reader.ReaderView> readers = new HashMap<>();
     private static final String READER_SETTINGS = "reader";
+    private static final String SHORTCUTS = "shortcuts";
+    private static final String NOTE_AUTHOR = "note-author";
+    private static final String LATEX_ENGINE = "latex-engine";
     private static final String ARTICLE_STYLE = "reader-article-style";
     /** The articles have a page style of their own; the other choices are the same for every document. */
     private io.github.luanfrombrazil.secondbrain.reader.ReaderSettings.Style articleStyle =
@@ -1616,7 +1620,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             pages.put(SettingsWindow.GENERAL, this::generalPage);
             pages.put(SettingsWindow.TYPES, () -> trackPage(this::typesPage));
             pages.put(SettingsWindow.STATES, () -> trackPage(this::statesPage));
-            pages.put(SettingsWindow.LATEX, () -> trackPage(this::latexPage));
+            pages.put(SettingsWindow.LATEX, () -> new VBox(14, SettingsPages.latexPage(this::saveSettings),
+                    SettingsPages.heading("Preâmbulo da trilha"), trackPage(this::latexPage)));
             pages.put(SettingsWindow.DEFAULT_VIEW, this::defaultViewPage);
             pages.put(SettingsWindow.GRAPH, () -> GraphSettingsWindow.pane(layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting));
@@ -1663,22 +1668,90 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return new VBox(14, choice, page.apply(track));
     }
 
+    /** Geral: the vault, the format and author of the notes, what a dropped file does, the orphan notes. */
     private javafx.scene.Node generalPage() {
-        CheckBox inner = new CheckBox("Cards internos no explorador");
+        Label root = new Label(vault.root().toString());
+        root.getStyleClass().add("settings-path");
+        root.setTextOverrun(javafx.scene.control.OverrunStyle.LEADING_ELLIPSIS);
+        root.setMinWidth(0);
+        HBox format = SettingsPages.segmented(List.of("md", "tex"), List.of(".md", ".tex"), "tex", List.of("md"),
+                chosen -> {
+                });
+        TextField author = new TextField(io.github.luanfrombrazil.secondbrain.note.NoteDocument.author());
+        author.setPrefColumnCount(18);
+        Runnable keepAuthor = () -> {
+            if (!author.getText().strip().equals(io.github.luanfrombrazil.secondbrain.note.NoteDocument.author())) {
+                io.github.luanfrombrazil.secondbrain.note.NoteDocument.setAuthor(author.getText());
+                saveSettings();
+            }
+        };
+        author.setOnAction(e -> keepAuthor.run());
+        author.focusedProperty().addListener((o, was, now) -> {
+            if (!now) {
+                keepAuthor.run();
+            }
+        });
+        HBox drop = SettingsPages.segmented(List.of(FileDrop.values()),
+                java.util.Arrays.stream(FileDrop.values()).map(FileDrop::toString).toList(), fileDrop, List.of(),
+                chosen -> {
+                    fileDrop = chosen;
+                    saveSettings();
+                });
+        CheckBox inner = new CheckBox();
         inner.setSelected(showInnerCards);
         inner.setOnAction(e -> {
             showInnerCards = inner.isSelected();
             rebuildExplorer();
             saveSettings();
         });
-        ComboBox<FileDrop> drop = new ComboBox<>();
-        drop.getItems().addAll(FileDrop.values());
-        drop.setValue(fileDrop);
-        drop.setOnAction(e -> {
-            fileDrop = drop.getValue();
-            saveSettings();
+        List<SettingsPages.Orphan> orphans = SettingsPages.orphans(vault.tracks(), vault::notePath);
+        Label count = new Label(String.valueOf(orphans.size()));
+        count.getStyleClass().add("settings-path");
+        HBox orphansRow = SettingsPages.row("Propriedades órfãs", count);
+        orphansRow.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("alert"), !orphans.isEmpty());
+        return new VBox(0, SettingsPages.row("Pasta do acervo", root),
+                SettingsPages.row("Formato padrão da nota", format), SettingsPages.row("Autor padrão", author),
+                SettingsPages.row("Ao adicionar arquivos", drop),
+                SettingsPages.row("Cards internos no explorador", inner), orphansRow,
+                SettingsPages.orphansList(orphans, this::relink));
+    }
+
+    /** Religar: the user picks the note that is the card's now; the card points at it from then on. */
+    private void relink(SettingsPages.Orphan orphan) {
+        javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+        chooser.setTitle("Nota de " + orphan.card().title());
+        chooser.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("Nota LaTeX", "*.tex"));
+        java.nio.file.Path folder = vault.notePath(orphan.card()).getParent();
+        while (folder != null && !java.nio.file.Files.isDirectory(folder)) {
+            folder = folder.getParent();
+        }
+        if (folder != null && folder.startsWith(vault.root())) {
+            chooser.setInitialDirectory(folder.toFile());
+        }
+        java.io.File chosen = chooser.showOpenDialog(getScene().getWindow());
+        if (chosen == null) {
+            return;
+        }
+        java.nio.file.Path note = chosen.toPath().toAbsolutePath();
+        if (!note.startsWith(vault.root().toAbsolutePath())) {
+            status.setText("A nota precisa estar dentro do acervo.");
+            return;
+        }
+        attempt(() -> {
+            orphan.card().setNotePath(vault.root().toAbsolutePath().relativize(note).toString().replace('\\', '/'));
+            vault.saveCards(orphan.track(), List.of(orphan.card()));
+            optionsChanged();
+            settingsWindow.refresh();
         });
-        return new VBox(10, inner, labeled("Ao adicionar arquivos", drop));
+    }
+
+    /** After a change made in Configurações: the open level and the explorer show it. */
+    private void optionsChanged() {
+        if (editor != null) {
+            afterEdit();
+        } else {
+            rebuildExplorer();
+        }
     }
 
     /** Tipos de card: each type of the track, and a new one named where it will be. */
@@ -1701,28 +1774,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private javafx.scene.Node statesPage(Track track) {
-        VBox page = new VBox(6);
-        Label states = new Label("Estados");
-        states.getStyleClass().add("group-title");
-        page.getChildren().add(states);
-        for (var state : track.states()) {
-            javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(5, javafx.scene.paint.Color.web(state.color()));
-            HBox row = new HBox(8, dot, new Label(state.name()));
-            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            page.getChildren().add(row);
-        }
-        for (var selection : track.selections()) {
-            Label name = new Label(selection.name());
-            name.getStyleClass().add("group-title");
-            javafx.scene.layout.FlowPane options = new javafx.scene.layout.FlowPane(6, 6);
-            selection.options().forEach(option -> {
-                Label chip = new Label(option.name());
-                chip.getStyleClass().add("shelf-chip");
-                options.getChildren().add(chip);
-            });
-            page.getChildren().addAll(name, options);
-        }
-        return page;
+        return SettingsPages.statesPage(track, new TrackOptions(vault, track), change -> attempt(() -> {
+            change.run();
+            optionsChanged();
+        }), () -> settingsWindow.refresh());
     }
 
     /** LaTeX: the track's preamble, what comes before the document in every note (D-78). */
@@ -1809,47 +1864,26 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private javafx.scene.Node appearancePage() {
-        CheckBox bar = new CheckBox("Barra de módulos à direita");
+        CheckBox bar = new CheckBox();
         bar.setSelected(barOnRight);
         bar.setOnAction(e -> {
             barOnRight = bar.isSelected();
             arrangeSides();
             saveSettings();
         });
-        CheckBox panel = new CheckBox("Painel lateral à direita");
+        CheckBox panel = new CheckBox();
         panel.setSelected(panelOnRight);
         panel.setOnAction(e -> {
             panelOnRight = panel.isSelected();
             arrangeSides();
             saveSettings();
         });
-        return new VBox(10, bar, panel);
+        return SettingsPages.appearancePage(List.of(SettingsPages.row("Barra de módulos à direita", bar),
+                SettingsPages.row("Painel lateral à direita", panel)));
     }
 
     private javafx.scene.Node shortcutsPage() {
-        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
-        grid.setHgap(28);
-        grid.setVgap(8);
-        List<String[]> rows = new ArrayList<>(List.of(
-                new String[]{"Nova nota", "Ctrl N"},
-                new String[]{"Nova trilha", "Ctrl Shift N"},
-                new String[]{"Ir para arquivo", "Ctrl Space"},
-                new String[]{"Buscar no explorador", "Ctrl F"},
-                new String[]{"Desfazer", "Ctrl Z"},
-                new String[]{"Compilar a nota", "Ctrl S"},
-                new String[]{"Abrir o card selecionado", "Enter"},
-                new String[]{"Fechar o editor do card", "Esc"}));
-        for (var module : moduleBar.modules()) {
-            if (module.shortcut() != null) {
-                rows.add(new String[]{module.name(), module.shortcut().getDisplayText().replace("+", " ")});
-            }
-        }
-        for (int i = 0; i < rows.size(); i++) {
-            Label keys = new Label(rows.get(i)[1]);
-            keys.getStyleClass().add("readout");
-            grid.addRow(i, new Label(rows.get(i)[0]), keys);
-        }
-        return grid;
+        return SettingsPages.shortcutsPage(this::saveSettings);
     }
 
     private static javafx.scene.Node labeled(String text, javafx.scene.Node control) {
@@ -4468,7 +4502,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private void onKey(KeyEvent event) {
-        if (FIND.match(event)) {
+        if (Shortcuts.matches(Shortcuts.FIND, event)) {
             // Ctrl F: in the note, find in its text; anywhere else, search the cards in the explorer.
             if (noteEditor != null && workspace.getCenter() == noteArea) {
                 noteEditor.showFind();
@@ -4493,41 +4527,36 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 || editor == null) {
             return;
         }
-        if (UNDO.match(event)) {
+        if (Shortcuts.matches(Shortcuts.UNDO, event)) {
             attempt(() -> {
                 if (editor.undo()) {
                     afterEdit();
                 }
             });
             event.consume();
-        } else if (REDO.match(event)) {
+        } else if (Shortcuts.matches(Shortcuts.REDO, event)) {
             attempt(() -> {
                 if (editor.redo()) {
                     afterEdit();
                 }
             });
             event.consume();
-        } else if (event.getCode() == KeyCode.DELETE && !selectedCards().isEmpty()) {
+        } else if (Shortcuts.matches(Shortcuts.DELETE, event) && !selectedCards().isEmpty()) {
             deleteSelected(selectedCards());
             event.consume();
         }
     }
 
-    private static final KeyCombination NEW_NOTE = new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN);
-    private static final KeyCombination NEW_TRACK = shift(KeyCode.N);
-    private static final KeyCombination GO_TO_FILE = new KeyCodeCombination(KeyCode.SPACE, KeyCombination.SHORTCUT_DOWN);
-    private static final KeyCombination COMMANDS = new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN);
-
     /** The keys of the start page's shortcuts, which work anywhere in the app. */
     private boolean appShortcut(KeyEvent event) {
         Runnable action = null;
-        if (NEW_TRACK.match(event)) {
+        if (Shortcuts.matches(Shortcuts.NEW_TRACK, event)) {
             action = this::createTrack;
-        } else if (NEW_NOTE.match(event)) {
+        } else if (Shortcuts.matches(Shortcuts.NEW_NOTE, event)) {
             action = this::newNote;
-        } else if (GO_TO_FILE.match(event)) {
+        } else if (Shortcuts.matches(Shortcuts.GO_TO_FILE, event)) {
             action = this::goToFileSearch;
-        } else if (COMMANDS.match(event)) {
+        } else if (Shortcuts.matches(Shortcuts.COMMANDS, event)) {
             action = () -> showCommands(workspace);
         }
         if (action == null) {
@@ -4651,6 +4680,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(DEFAULT_DISPLAY, shown);
             settings.put(READER_SETTINGS, readerSettings.toData());
             settings.put(ARTICLE_STYLE, articleStyle.name());
+            settings.put(SHORTCUTS, Shortcuts.toData());
+            settings.put(NOTE_AUTHOR, io.github.luanfrombrazil.secondbrain.note.NoteDocument.author());
+            settings.put(LATEX_ENGINE, io.github.luanfrombrazil.secondbrain.note.TectonicCompiler.engine().name());
             if (externalLibrary != null) {
                 settings.put(Vault.EXTERNAL_LIBRARY, externalLibrary.toString());
             }

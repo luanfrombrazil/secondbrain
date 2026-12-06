@@ -55,6 +55,17 @@ public final class NoteDocument {
                 + (style.isEmpty() ? "" : "\\bibliographystyle{" + style + "}") + "\\bibliography{" + BIBLIOGRAPHY + "}}{}}\n";
     }
 
+    /** The author of every note, from Configurações › Geral; a note that writes its own \author wins. */
+    private static volatile String author = "";
+
+    public static String author() {
+        return author;
+    }
+
+    public static void setAuthor(String name) {
+        author = name == null ? "" : name.strip();
+    }
+
     public static String compose(String preamble, String title, String source) {
         return header(preamble, title, source) + source + "\n";
     }
@@ -90,7 +101,7 @@ public final class NoteDocument {
         if (source.contains("\\includegraphics") && !TexEdits.loadsGraphicx(preamble) && !TexEdits.loadsGraphicx(source)) {
             start += "\\usepackage{graphicx}\n";
         }
-        return start + references(preamble, source) + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + titleInTex(title) + "}\n\\author{}\n"
+        return start + references(preamble, source) + NoteLinks.FALLBACK_DEFINITION + "\n\n\\title{" + titleInTex(title) + "}\n\\author{" + titleInTex(author) + "}\n"
                 + overrides(source) + "\n" + SOURCE_MARK;
     }
 

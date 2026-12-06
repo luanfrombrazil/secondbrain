@@ -11,7 +11,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Runs the Tectonic program. Never call it from the JavaFX thread. */
+/**
+ * Compiles a note: with the Tectonic that comes with the app, or with the TeX installed on the
+ * machine (latexmk, or else pdflatex), as chosen in Configurações › LaTeX. Never call it from the
+ * JavaFX thread.
+ */
 public final class TectonicCompiler {
 
     /** @param line 1-based, or 0 when the log does not say */
@@ -33,10 +37,79 @@ public final class TectonicCompiler {
     private static final String EXECUTABLE = System.getProperty("os.name", "").startsWith("Windows") ? "tectonic.exe" : "tectonic";
     private static final Path TOOL_PATH = Path.of("tools", "tectonic", EXECUTABLE);
 
+    /** Who compiles the notes. */
+    public enum Engine {
+        /** The Tectonic that comes with the app; it fetches the packages it needs. */
+        TECTONIC,
+        /** The TeX installed on the machine, such as MiKTeX or TeX Live. */
+        SYSTEM;
+
+        /** The engine kept in the settings; Tectonic when there is none. */
+        public static Engine of(Object saved) {
+            for (Engine engine : values()) {
+                if (engine.name().equals(saved)) {
+                    return engine;
+                }
+            }
+            return TECTONIC;
+        }
+    }
+
+    private static final String WINDOWS_SUFFIX = System.getProperty("os.name", "").startsWith("Windows") ? ".exe" : "";
+    private static volatile Engine engine = Engine.TECTONIC;
+
     private final Path executable;
+    private final Engine kind;
 
     public TectonicCompiler(Path executable) {
+        this(executable, Engine.TECTONIC);
+    }
+
+    public TectonicCompiler(Path executable, Engine kind) {
         this.executable = executable;
+        this.kind = kind;
+    }
+
+    public static Engine engine() {
+        return engine;
+    }
+
+    public static void setEngine(Engine chosen) {
+        engine = chosen == null ? Engine.TECTONIC : chosen;
+    }
+
+    /** The compiler of the engine chosen, if it is on this machine. */
+    public static Optional<TectonicCompiler> find() {
+        return engine == Engine.SYSTEM ? findSystem() : findTectonic();
+    }
+
+    /** latexmk, or else pdflatex, in the system PATH. */
+    public static Optional<TectonicCompiler> findSystem() {
+        String systemPath = System.getenv("PATH");
+        if (systemPath == null) {
+            return Optional.empty();
+        }
+        for (String program : List.of("latexmk", "pdflatex")) {
+            for (String folder : systemPath.split(java.io.File.pathSeparator)) {
+                if (folder.isBlank()) {
+                    continue;
+                }
+                try {
+                    Path candidate = Path.of(folder.strip()).resolve(program + WINDOWS_SUFFIX);
+                    if (Files.isRegularFile(candidate)) {
+                        return Optional.of(new TectonicCompiler(candidate.toAbsolutePath(), Engine.SYSTEM));
+                    }
+                } catch (java.nio.file.InvalidPathException ignored) {
+                    // a folder of the PATH that is not a path
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Where the program is. */
+    public Path executable() {
+        return executable;
     }
 
     /**
@@ -44,7 +117,7 @@ public final class TectonicCompiler {
      * every folder above where the program's classes are, which works from Maven, from an IDE
      * and next to an installed program; and finally in the system PATH.
      */
-    public static Optional<TectonicCompiler> find() {
+    public static Optional<TectonicCompiler> findTectonic() {
         return candidates().stream()
                 .filter(Files::isRegularFile)
                 .findFirst()
@@ -92,19 +165,24 @@ public final class TectonicCompiler {
         String fileName = texFile.getFileName().toString();
         Path copy = outputFolder.resolve(fileName);
         Files.writeString(copy, content, StandardCharsets.UTF_8);
-        List<String> command = new java.util.ArrayList<>(List.of(executable.toString(), "-X", "compile", fileName,
-                "--synctex", "--outdir", ".", "-Z", "search-path=" + texFile.toAbsolutePath().getParent()));
         // The pictures of the note live in the card's folder, named like the note.
         String stem = fileName.endsWith(".tex") ? fileName.substring(0, fileName.length() - 4) : fileName;
         Path folder = texFile.toAbsolutePath().getParent().resolve(stem);
+        List<Path> searched = new ArrayList<>(List.of(texFile.toAbsolutePath().getParent()));
         if (Files.isDirectory(folder)) {
-            command.add("-Z");
-            command.add("search-path=" + folder);
+            searched.add(folder);
         }
-        Process process = new ProcessBuilder(command)
+        ProcessBuilder builder = new ProcessBuilder(command(fileName, searched))
                 .directory(outputFolder.toAbsolutePath().toFile())
-                .redirectErrorStream(true)
-                .start();
+                .redirectErrorStream(true);
+        if (kind == Engine.SYSTEM) {
+            // TeX finds the inputs and the bibliography in the folders of the list, then in its own.
+            String folders = String.join(java.io.File.pathSeparator, searched.stream().map(Path::toString).toList())
+                    + java.io.File.pathSeparator;
+            builder.environment().put("TEXINPUTS", folders);
+            builder.environment().put("BIBINPUTS", folders);
+        }
+        Process process = builder.start();
         StringBuilder log = new StringBuilder();
         Thread reader = Thread.ofVirtual().start(() -> {
             try {
@@ -127,6 +205,24 @@ public final class TectonicCompiler {
         // The next compilation may fail with another text; this one is the paper's.
         Files.writeString(textOf(pdf), content, StandardCharsets.UTF_8);
         return new Result(pdf, List.of(), output);
+    }
+
+    /** The command line of the engine, run in the output folder. */
+    List<String> command(String fileName, List<Path> searched) {
+        List<String> command = new ArrayList<>();
+        command.add(executable.toString());
+        if (kind == Engine.TECTONIC) {
+            command.addAll(List.of("-X", "compile", fileName, "--synctex", "--outdir", "."));
+            for (Path folder : searched) {
+                command.add("-Z");
+                command.add("search-path=" + folder);
+            }
+        } else if (executable.getFileName().toString().startsWith("latexmk")) {
+            command.addAll(List.of("-pdf", "-interaction=nonstopmode", "-synctex=1", "-outdir=.", fileName));
+        } else {
+            command.addAll(List.of("-interaction=nonstopmode", "-synctex=1", fileName));
+        }
+        return command;
     }
 
     /** The text a PDF came from, kept beside it: the lines SyncTeX names are of this text. */

@@ -92,6 +92,14 @@ public final class ModuleBar extends VBox {
             menu().show(this, e.getScreenX(), e.getScreenY());
             e.consume();
         });
+        // A change may come from any thread, such as when the settings are read.
+        Shortcuts.addListener(() -> {
+            if (javafx.application.Platform.isFxApplicationThread()) {
+                rebuild();
+            } else {
+                javafx.application.Platform.runLater(this::rebuild);
+            }
+        });
         rebuild();
     }
 
@@ -159,7 +167,7 @@ public final class ModuleBar extends VBox {
     /** Ctrl Shift and a letter opens the module of that shortcut, if it is shown. */
     public boolean handleKey(KeyEvent event) {
         for (BarModule module : modules) {
-            if (module.shortcut() != null && module.shortcut().match(event) && !hidden.contains(module.id())) {
+            if (keys(module) != null && keys(module).match(event) && !hidden.contains(module.id())) {
                 host.open(module);
                 event.consume();
                 return true;
@@ -184,7 +192,7 @@ public final class ModuleBar extends VBox {
             Button button = new Button();
             button.getStyleClass().add("module-button");
             button.setFocusTraversable(false);
-            String tip = module.shortcut() == null ? module.name()
+            String tip = keys(module) == null ? module.name()
                     : module.name() + "  " + shortcutText(module);
             button.setTooltip(new Tooltip(tip));
             button.setAccessibleText(module.name());
@@ -250,7 +258,7 @@ public final class ModuleBar extends VBox {
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
         HBox row = new HBox(10, check, name, space);
-        if (module.shortcut() != null) {
+        if (keys(module) != null) {
             Label keys = new Label(shortcutText(module));
             keys.getStyleClass().add("menu-shortcut");
             row.getChildren().add(keys);
@@ -264,7 +272,13 @@ public final class ModuleBar extends VBox {
 
     /** "Ctrl Shift E": the keys with spaces, as written everywhere in the screens. */
     private static String shortcutText(BarModule module) {
-        return module.shortcut().getDisplayText().replace('+', ' ');
+        return Shortcuts.text(keys(module));
+    }
+
+    /** The module's keys now: the ones chosen in Configurações, or the ones it came with. */
+    private static javafx.scene.input.KeyCombination keys(BarModule module) {
+        boolean listed = Shortcuts.actions().stream().anyMatch(a -> a.id().equals(Shortcuts.MODULE + module.id()));
+        return listed ? Shortcuts.of(Shortcuts.MODULE + module.id()) : module.shortcut();
     }
 
     /** For tests and for the host: the modules in the order of the bar. */

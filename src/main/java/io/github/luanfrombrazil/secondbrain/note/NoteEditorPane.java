@@ -1,5 +1,6 @@
 package io.github.luanfrombrazil.secondbrain.note;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -47,7 +48,6 @@ public final class NoteEditorPane extends BorderPane {
 
     private static final double TYPING_PAUSE_SECONDS = 1;
     private static final String LINK_START = "\\nota{";
-    private static final KeyCombination SAVE = new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN);
 
     /**
      * Enter leaves the braces of a command or the math, continues or ends a list, and keeps the indent
@@ -105,15 +105,12 @@ public final class NoteEditorPane extends BorderPane {
         code.requestFollowCaret();
     }
 
-    private static final KeyCombination REFORMAT = new KeyCodeCombination(KeyCode.F,
-            KeyCombination.SHORTCUT_DOWN, KeyCombination.SHIFT_DOWN);
-
     /** Tab and Shift Tab move the lines in or out; Ctrl Shift F nests the whole note again. */
     private void indentKeys(KeyEvent e) {
         if (e.isConsumed()) {
             return;
         }
-        if (REFORMAT.match(e)) {
+        if (Shortcuts.matches(Shortcuts.REFORMAT, e)) {
             e.consume();
             reformat();
             return;
@@ -266,7 +263,6 @@ public final class NoteEditorPane extends BorderPane {
     private final Supplier<String> title;
     private final Supplier<List<NoteLinks.Target>> linkTargets;
     private final ContextMenu suggestions = new ContextMenu();
-    private final Optional<TectonicCompiler> compiler;
     private final CodeArea code;
     private TexCompleter completer;
     private final PdfView pdf = new PdfView();
@@ -288,7 +284,6 @@ public final class NoteEditorPane extends BorderPane {
         this.preamble = preamble;
         this.title = title;
         this.cacheFolder = cacheFolder;
-        this.compiler = TectonicCompiler.find();
 
         code = new CodeArea(NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8))) {
             /** Pasted lines keep their nesting, moved to the indent of the place. */
@@ -366,7 +361,7 @@ public final class NoteEditorPane extends BorderPane {
         compileButton.setTooltip(new javafx.scene.control.Tooltip("Compilar (Ctrl S)"));
         compileButton.setOnAction(e -> saveAndCompile());
         addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (SAVE.match(e)) {
+            if (Shortcuts.matches(Shortcuts.COMPILE, e)) {
                 saveAndCompile();
                 e.consume();
             }
@@ -975,8 +970,12 @@ public final class NoteEditorPane extends BorderPane {
     }
 
     private void compile() {
+        // Looked up each time: the engine may have been changed in Configurações.
+        Optional<TectonicCompiler> compiler = TectonicCompiler.find();
         if (compiler.isEmpty()) {
-            status.setText("Salvo, mas o Tectonic não foi encontrado. Ele deve estar em tools/tectonic/ na pasta do projeto.");
+            status.setText(TectonicCompiler.engine() == TectonicCompiler.Engine.SYSTEM
+                    ? "Salvo, mas o TeX da máquina não foi encontrado: nem latexmk nem pdflatex no PATH."
+                    : "Salvo, mas o Tectonic não foi encontrado. Ele deve estar em tools/tectonic/ na pasta do projeto.");
             System.err.println("Tectonic procurado em: " + TectonicCompiler.candidates());
             return;
         }
