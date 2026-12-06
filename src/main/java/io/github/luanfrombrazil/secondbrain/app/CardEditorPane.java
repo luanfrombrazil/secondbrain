@@ -254,7 +254,11 @@ final class CardEditorPane extends BorderPane {
         inner.setOnAction(e -> host.openInnerGraph(card));
         Button close = iconButton("close", "Fechar (Esc)");
         close.setOnAction(e -> host.close());
-        HBox top = new HBox(4, title, note, inner, close);
+        HBox top = new HBox(4, title, note, close);
+        // Only a Módulo has an inner graph to open; the card menu still creates one, and the card becomes a Módulo.
+        if (TrackGraphBridge.shape(track, card) == io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER) {
+            top.getChildren().add(2, inner);
+        }
         top.setAlignment(Pos.TOP_LEFT);
 
         // Every chip shows, with "Sem tipo" or the selection's name when it is empty.

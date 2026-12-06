@@ -3633,6 +3633,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     @Override
     public void openInnerGraph(String cardId) {
         levelCard(cardId).ifPresent(card -> {
+            // Creating the inner graph makes the card a Módulo (D-105), whatever its shape was.
+            if (TrackGraphBridge.shape(editor.track(), card) != io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER) {
+                attempt(() -> editor.setShape(card, io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER));
+            }
             closeNoteEditor();
             closeCardEditor();
             editor.open(card);
