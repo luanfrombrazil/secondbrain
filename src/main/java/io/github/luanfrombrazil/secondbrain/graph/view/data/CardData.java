@@ -12,15 +12,23 @@ import java.util.List;
  * @param isFile  a file placed in the graph, drawn as a file instead of a card
  * @param inError the system's error state (D-61): drawn faint red with a dashed border
  * @param look    the shape it is drawn with (D-82)
+ * @param headline what a card without tasks shows under its title, or null for a thin card with only the title
  */
 public record CardData(String id, String title, Color stateColor, double progress, double weight,
                        List<Task> tasks, List<Detail> details, boolean hasInnerGraph, boolean showsProgress,
-                       boolean inError, boolean isFile, Look look) {
+                       boolean inError, boolean isFile, Look look, Headline headline) {
 
     public CardData {
         if (look == null) {
             look = isFile ? new Look.File(Look.File.extensionOf(title), null) : Look.TOPIC;
         }
+    }
+
+    public CardData(String id, String title, Color stateColor, double progress, double weight,
+                    List<Task> tasks, List<Detail> details, boolean hasInnerGraph, boolean showsProgress,
+                    boolean inError, boolean isFile, Look look) {
+        this(id, title, stateColor, progress, weight, tasks, details, hasInnerGraph, showsProgress, inError, isFile,
+                look, null);
     }
 
     public CardData(String id, String title, Color stateColor, double progress, double weight,
@@ -67,6 +75,6 @@ public record CardData(String id, String title, Color stateColor, double progres
 
     public CardData withLook(Look newLook) {
         return new CardData(id, title, stateColor, progress, weight, tasks, details, hasInnerGraph, showsProgress,
-                inError, isFile, newLook);
+                inError, isFile, newLook, headline);
     }
 }

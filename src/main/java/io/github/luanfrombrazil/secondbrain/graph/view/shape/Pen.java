@@ -221,8 +221,13 @@ public final class Pen {
 
     /** The top band of a rounded card, following its corners. */
     public void topBand(double x, double y, double w, double height, double radius) {
-        // Thinner than the corner, the band is only the top of the card's own arc, so nothing sticks out.
-        double r = Math.min(radius, w / 2);
+        // Thinner than the corner, the band is only the top of the card's own arc, so nothing sticks out;
+        // half a pixel inside, so its smoothed edge does not spill past the card's own either.
+        x += 0.5;
+        y += 0.5;
+        w -= 1;
+        height -= 0.5;
+        double r = Math.min(radius - 0.5, w / 2);
         double cut = height < r ? Math.asin((r - height) / r) : 0;
         Outline band = new Outline();
         if (cut == 0) {

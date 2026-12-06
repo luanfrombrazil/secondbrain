@@ -47,7 +47,7 @@ class VideoShapeTest {
         CardData video = card("video", new Look.Video("Regra da cadeia", "Canal", "12:34", null, null, false));
         double height = GraphRenderer.height(video);
         assertEquals(Node.WIDTH * 9 / 16 + 62, height, 0.01);
-        assertEquals(Node.HEIGHT, GraphRenderer.height(card("topic", Look.TOPIC)), 0.01);
+        assertEquals(GraphRenderer.THIN_HEIGHT, GraphRenderer.height(card("topic", Look.TOPIC)), 0.01);
 
         // A parent with two children, one of them a video with a child of its own.
         Graph graph = new Graph(List.of(node("a"), node("v"), node("b"), node("c")),
@@ -74,7 +74,8 @@ class VideoShapeTest {
                     ImageIO.write(toBuffered(image), "png",
                             folder.resolve("video-card-" + (int) (zoom * 100) + ".png").toFile());
                     if (zoom == 1.0) {
-                        checkBand(image);
+                        checkBand(image, "chain");
+                        checkBand(image, "list");
                     }
                 }
             } catch (Throwable e) {
@@ -128,19 +129,19 @@ class VideoShapeTest {
     }
 
     /** The pixels just outside the rounded corner stay the background: no red of the band sticks out. */
-    private void checkBand(WritableImage image) {
-        GraphView.Visual v = view.visuals.get("chain");
+    private void checkBand(WritableImage image, String id) {
+        GraphView.Visual v = view.visuals.get(id);
         double e = view.camera().scale();
         double left = view.camera().screenX(v.x) - Node.WIDTH * e / 2;
-        double top = view.camera().screenY(v.y) - GraphRenderer.height(view.cards.get("chain")) * e / 2;
+        double top = view.camera().screenY(v.y) - GraphRenderer.height(view.cards.get(id)) * e / 2;
         double right = left + Node.WIDTH * e;
         PixelReader pixels = image.getPixelReader();
         for (int d = 0; d <= 1; d++) {
-            assertFalse(red(pixels.getColor((int) Math.round(left) + d, (int) Math.round(top) + d)), "left corner");
-            assertFalse(red(pixels.getColor((int) Math.round(right) - 1 - d, (int) Math.round(top) + d)), "right corner");
+            assertFalse(red(pixels.getColor((int) Math.round(left) + d, (int) Math.round(top) + d)), id + ": left corner");
+            assertFalse(red(pixels.getColor((int) Math.round(right) - 1 - d, (int) Math.round(top) + d)), id + ": right corner");
         }
         // The band itself is there, in the middle of the top edge.
-        assertTrue(red(pixels.getColor((int) ((left + right) / 2), (int) Math.round(top) + 2)), "the band");
+        assertTrue(red(pixels.getColor((int) ((left + right) / 2), (int) Math.round(top) + 2)), id + ": the band");
     }
 
     private static boolean red(Color c) {

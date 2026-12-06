@@ -212,11 +212,22 @@ public final class GraphRenderer {
         return t.level != ZoomLevel.FARTHEST && !card.isFile() && t.expanded.contains(card.id());
     }
 
-    /** How tall the closed card is in world units: its shape says, and the plain card is the common height. */
+    /**
+     * How tall the closed card is in world units: its shape says. The plain card keeps the common height
+     * with tasks or progress; without them it has one line of what matters most, or only its title.
+     */
     public static double height(CardData card) {
         ShapePainter painter = ShapePainters.of(card.look());
-        return painter == null ? Node.HEIGHT : painter.height(card);
+        return painter != null ? painter.height(card)
+                : !card.tasks().isEmpty() || card.showsProgress() ? Node.HEIGHT
+                : card.headline() != null ? HEADLINE_HEIGHT : THIN_HEIGHT;
     }
+
+    /** A plain card without tasks: the title and the one line of what matters most in it. */
+    static final double HEADLINE_HEIGHT = 84;
+    /** A plain card with nothing but its title. */
+    static final double THIN_HEIGHT = 56;
+    private static final double HEADLINE_ROW = 60;
 
     /** The opened card in world units, {width, height}: the Módulo grows sideways too, the other cards only down. */
     static double[] openSize(CardData card) {
@@ -790,13 +801,16 @@ public final class GraphRenderer {
         }
 
         switch (renderLevel) {
-            case MEDIUM -> text(g, card.title(), x + margin, y + 42 * e, usableWidth,
+            // Up to the middle of a short card, above the bar in a full one.
+            case MEDIUM -> text(g, card.title(), x + margin, y + Math.min(42 * e, h / 2), usableWidth,
                     21 * e, true, COLOR_TEXT, VPos.CENTER);
             case NEAR -> {
                 drawFullCard(t, g, card, x, y, w, margin, e, renderLevel == t.level, false);
                 if (!card.tasks().isEmpty()) {
                     text(g, card.tasksDone() + "/" + card.tasks().size(), x + w - margin - 28 * e, y + 82 * e,
                             30 * e, 10.5 * e, false, COLOR_TEXT_DIM, VPos.CENTER);
+                } else if (card.headline() != null) {
+                    drawHeadline(g, card.headline(), x + margin, y + HEADLINE_ROW * e, usableWidth, e);
                 }
             }
             default -> {
@@ -959,9 +973,14 @@ public final class GraphRenderer {
             "calendar", "M19 4H5C3.9 4 3 4.9 3 6V20C3 21.1 3.9 22 5 22H19C20.1 22 21 21.1 21 20V6C21 4.9 20.1 4 19 4Z M16 2V6M8 2V6M3 10H21",
             "document", "M14.5 2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V7.5L14.5 2Z M14 2V8H20M16 13H8M16 17H8",
             "tag", "M20.59 13.41L13.42 20.58C13.03 20.97 12.4 20.97 12.01 20.58L2 10.58V2H10.59L20.59 12C20.98 12.39 20.98 13.02 20.59 13.41Z M7 7H7.01",
-            "book", "M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20");
+            "book", "M4 19.5V4.5C4 3.12 5.12 2 6.5 2H20V22H6.5C5.12 22 4 20.88 4 19.5ZM4 19.5C4 18.12 5.12 17 6.5 17H20",
+            "play", "M7 4.5V19.5L19.5 12Z");
 
     private static void detailIcon(GraphicsContext g, String name, double x, double y, double size) {
+        detailIcon(g, name, x, y, size, COLOR_TEXT_DIM);
+    }
+
+    private static void detailIcon(GraphicsContext g, String name, double x, double y, double size, Color color) {
         String path = name == null ? null : DETAIL_ICONS.get(name);
         if (path == null) {
             return;
@@ -969,7 +988,7 @@ public final class GraphRenderer {
         g.save();
         g.translate(x, y);
         g.scale(size / 24, size / 24);
-        g.setStroke(COLOR_TEXT_DIM);
+        g.setStroke(color);
         g.setLineWidth(2);
         g.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
         g.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
@@ -981,6 +1000,7 @@ public final class GraphRenderer {
 
     /** The card's shape: the state stripe, the body, the border and the error marks. */
     private static final int ARC_STEPS = 6;
+    private static final double INSET = 0.5;
     private final double[] bandX = new double[2 * ARC_STEPS + 6];
     private final double[] bandY = new double[2 * ARC_STEPS + 6];
 
@@ -989,6 +1009,12 @@ public final class GraphRenderer {
      * Drawn as a polygon so no clip is needed, which would slow down a graph with many cards.
      */
     private void fillTopBand(GraphicsContext g, double x, double y, double w, double height, double radius) {
+        // Half a pixel inside the card, so the smoothed edge of the band does not spill past the card's own.
+        x += INSET;
+        y += INSET;
+        w -= 2 * INSET;
+        height -= INSET;
+        radius -= INSET;
         double bottom = y + height;
         int n = 0;
         // Left corner, from the band's bottom edge up to the top, then the right corner down again.
@@ -1072,6 +1098,59 @@ public final class GraphRenderer {
             drawTask(t, g, card, i, x + margin, y + (TASKS_TOP + i * (expanded ? OPEN_ROW : ROW)) * e, w - 2 * margin, e,
                     interactive, expanded);
         }
+    }
+
+    /** The line of a card without tasks: an icon, the text and, fainter, what follows it. */
+    private void drawHeadline(GraphicsContext g, io.github.luanfrombrazil.secondbrain.graph.view.data.Headline line,
+                              double x, double centerY, double width, double e) {
+        double icon = 12 * e;
+        detailIcon(g, line.icon(), x, centerY - icon / 2, icon, line.alert() ? COLOR_BLOCKED : COLOR_TEXT_DIM);
+        double left = x + icon + 6 * e;
+        double room = x + width - left;
+        Font font = fontFor(11.5 * e, false);
+        Font small = fontFor(10.5 * e, false);
+        double gap = 6 * e;
+        // The text takes what it needs; the detail gets the rest, and at least a third when both are long.
+        double detailNeeds = line.detail() == null ? 0 : measured(line.detail(), small) + gap;
+        double textNeeds = measured(line.text(), font);
+        double textRoom = Math.min(textNeeds, Math.max(room - detailNeeds, room * 0.6));
+        String text = fitted(line.text(), textRoom, font);
+        g.setTextBaseline(VPos.CENTER);
+        g.setFill(COLOR_TEXT);
+        g.setFont(font);
+        g.fillText(text, left, centerY);
+        if (line.detail() != null) {
+            double after = left + measured(text, font) + gap;
+            g.setFill(line.alert() ? COLOR_BLOCKED : COLOR_TEXT_DIM);
+            g.setFont(small);
+            g.fillText(fitted(line.detail(), x + width - after, small), after, centerY);
+        }
+    }
+
+    private final javafx.scene.text.Text measure = new javafx.scene.text.Text();
+
+    private double measured(String phrase, Font font) {
+        measure.setFont(font);
+        measure.setText(phrase);
+        return measure.getLayoutBounds().getWidth();
+    }
+
+    /** The phrase cut with an ellipsis where it stops fitting, measured in the font itself. */
+    private String fitted(String phrase, double width, Font font) {
+        if (measured(phrase, font) <= width) {
+            return phrase;
+        }
+        int low = 0;
+        int high = phrase.length();
+        while (low < high) {
+            int middle = (low + high + 1) / 2;
+            if (measured(phrase.substring(0, middle).stripTrailing() + "…", font) <= width) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        return low == 0 ? "" : phrase.substring(0, low).stripTrailing() + "…";
     }
 
     /**

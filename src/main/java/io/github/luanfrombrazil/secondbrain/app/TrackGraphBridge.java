@@ -112,7 +112,105 @@ final class TrackGraphBridge {
                 Math.min(1, (card.properties().size() + card.dependencies().size()) / FULL_WEIGHT),
                 tasks, details(track, card), !card.innerCards().isEmpty(),
                 card.property(ProgressProperty.class).isPresent(), inError(track, card, noteText), false,
-                look(track, card));
+                look(track, card), tasks.isEmpty() ? headline(card, isDone(track, card), java.time.LocalDate.now()) : null);
+    }
+
+    /** How far ahead a date is worth the card's line: from today to a week from now. */
+    static final int DATE_AHEAD = 7;
+
+    /**
+     * The one thing a card without tasks shows under its title, the first of: a date that starts or
+     * ends within a week, or is going on or late while the card is not done; the first video; the
+     * first work of the bibliography. Null when it has none of them, and the card is thin.
+     */
+    static io.github.luanfrombrazil.secondbrain.graph.view.data.Headline headline(Card card, boolean done,
+                                                                                java.time.LocalDate today) {
+        var date = headlineDate(card, done, today);
+        if (date != null) {
+            return date;
+        }
+        var video = card.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class)
+                .flatMap(videos -> videos.videos().stream().findFirst());
+        if (video.isPresent()) {
+            var v = video.get();
+            return new io.github.luanfrombrazil.secondbrain.graph.view.data.Headline("play",
+                    v.known() ? v.title() : v.url(), v.channel(), false);
+        }
+        var works = card.property(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.class)
+                .map(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty::works).orElse(List.of());
+        if (!works.isEmpty()) {
+            var first = works.stream().filter(w -> w.main()).findFirst().orElse(works.getFirst());
+            return new io.github.luanfrombrazil.secondbrain.graph.view.data.Headline("book", reference(first),
+                    works.size() > 1 ? "+" + (works.size() - 1) : null, false);
+        }
+        return null;
+    }
+
+    private static io.github.luanfrombrazil.secondbrain.graph.view.data.Headline headlineDate(Card card, boolean done,
+                                                                                             java.time.LocalDate today) {
+        java.time.LocalDate horizon = today.plusDays(DATE_AHEAD);
+        DateProperty best = null;
+        int bestRank = Integer.MAX_VALUE;
+        for (DateProperty date : card.properties().stream().filter(DateProperty.class::isInstance)
+                .map(DateProperty.class::cast).toList()) {
+            java.time.LocalDate start = date.day();
+            java.time.LocalDate end = date.lastDay();
+            boolean going = !start.isAfter(today) && !end.isBefore(today);
+            boolean late = end.isBefore(today);
+            boolean soon = !start.isBefore(today) && !start.isAfter(horizon) || !end.isBefore(today) && !end.isAfter(horizon);
+            // Going on comes first, then late, then the soonest ahead.
+            int rank;
+            if (going && !done) {
+                rank = 0;
+            } else if (late && !done) {
+                rank = 1;
+            } else if (soon) {
+                rank = 2;
+            } else {
+                continue;
+            }
+            if (rank < bestRank || rank == bestRank && (rank == 1 ? end.isAfter(best.lastDay()) : start.isBefore(best.day()))) {
+                best = date;
+                bestRank = rank;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        String name = best.name() == null || best.name().isBlank() ? "Data" : best.name();
+        java.time.LocalDate start = best.day();
+        java.time.LocalDate end = best.lastDay();
+        String days = String.format("%02d/%02d", start.getDayOfMonth(), start.getMonthValue())
+                + (end.equals(start) ? "" : " – " + String.format("%02d/%02d", end.getDayOfMonth(), end.getMonthValue()));
+        String when;
+        if (bestRank == 1) {
+            long past = java.time.temporal.ChronoUnit.DAYS.between(end, today);
+            when = past == 1 ? "atrasada desde ontem" : "atrasada há " + past + " dias";
+        } else if (!start.isAfter(today) && !end.equals(start)) {
+            when = "em andamento";
+        } else {
+            long ahead = java.time.temporal.ChronoUnit.DAYS.between(today, start);
+            when = ahead == 0 ? "hoje" : ahead == 1 ? "amanhã" : "em " + ahead + " dias";
+        }
+        return new io.github.luanfrombrazil.secondbrain.graph.view.data.Headline("calendar", name + " · " + days, when,
+                bestRank == 1);
+    }
+
+    /** "Stewart, 2016": the first author's surname and the year in the file's name, or the title without them. */
+    static String reference(io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work work) {
+        String author = null;
+        if (work.author() != null && !work.author().isBlank()) {
+            String first = work.author().split("(?i)\\s+and\\s+|;|&")[0].trim();
+            author = first.contains(",") ? first.substring(0, first.indexOf(',')).trim()
+                    : first.substring(first.lastIndexOf(' ') + 1);
+        }
+        java.util.regex.Matcher year = java.util.regex.Pattern.compile("(?<!\\d)(1[5-9]\\d\\d|20\\d\\d)(?!\\d)")
+                .matcher(work.key() + " " + work.title());
+        String found = year.find() ? year.group(1) : null;
+        if (author == null) {
+            return found == null ? work.title() : work.title() + ", " + found;
+        }
+        return found == null ? author : author + ", " + found;
     }
 
     /** The card's own shape (D-105), with what only that shape shows. */
