@@ -374,6 +374,82 @@ public final class LevelEditor {
                 snapshot(), null));
     }
 
+    /** Takes off a link made by hand, whichever card holds it; a link written in a note stays. */
+    public boolean unlink(String a, String b) throws IOException {
+        Card first = find(level(), a);
+        Card second = find(level(), b);
+        Card holder = first != null && first.links().contains(b) ? first
+                : second != null && second.links().contains(a) ? second : null;
+        if (holder == null) {
+            return false;
+        }
+        String other = holder == first ? b : a;
+        List<Card> touched = List.of(holder);
+        perform(new Edit(
+                () -> {
+                    holder.links().remove(other);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    holder.links().add(other);
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
+        return true;
+    }
+
+    /** Whether the link between the two was made by hand, and so can be taken off. */
+    public boolean linkedByHand(String a, String b) {
+        Card first = find(level(), a);
+        Card second = find(level(), b);
+        return first != null && first.links().contains(b) || second != null && second.links().contains(a);
+    }
+
+    /** Whether the connection can turn the other way without closing a cycle. */
+    public boolean canReverse(String prerequisiteId, String dependentId) {
+        List<Card> level = level();
+        Card prerequisite = find(level, prerequisiteId);
+        Card dependent = find(level, dependentId);
+        if (prerequisite == null || dependent == null || !dependent.dependencies().contains(prerequisiteId)) {
+            return false;
+        }
+        List<String> before = List.copyOf(dependent.dependencies());
+        dependent.dependencies().remove(prerequisiteId);
+        try {
+            return Connections.canConnect(level, dependent, prerequisite);
+        } finally {
+            dependent.dependencies().clear();
+            dependent.dependencies().addAll(before);
+        }
+    }
+
+    /** Inverter direção: the dependent becomes the prerequisite; Ctrl Z turns it back. */
+    public boolean reverse(String prerequisiteId, String dependentId) throws IOException {
+        if (!canReverse(prerequisiteId, dependentId)) {
+            return false;
+        }
+        Card prerequisite = find(level(), prerequisiteId);
+        Card dependent = find(level(), dependentId);
+        List<String> dependentBefore = List.copyOf(dependent.dependencies());
+        List<String> prerequisiteBefore = List.copyOf(prerequisite.dependencies());
+        List<Card> touched = List.of(prerequisite, dependent);
+        perform(new Edit(
+                () -> {
+                    dependent.dependencies().remove(prerequisiteId);
+                    prerequisite.dependencies().add(dependentId);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    dependent.dependencies().clear();
+                    dependent.dependencies().addAll(dependentBefore);
+                    prerequisite.dependencies().clear();
+                    prerequisite.dependencies().addAll(prerequisiteBefore);
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
+        return true;
+    }
+
     /** A ghost became a card: it goes into the inner graph of the card whose heading it was. */
     public Card createInnerCard(Card owner, String title) throws IOException {
         Card open = parent;
@@ -459,6 +535,28 @@ public final class LevelEditor {
                 },
                 snapshot(), null));
         return true;
+    }
+
+    /** Devolver à disposição: the card leaves the point and the column it was put in, and the layout places it. */
+    public void release(Card card) throws IOException {
+        Integer column = card.column();
+        double[] point = card.fixedPoint();
+        if (column == null && point == null) {
+            return;
+        }
+        List<Card> touched = List.of(card);
+        perform(new Edit(
+                () -> {
+                    card.setColumn(null);
+                    card.setFixedPoint(null);
+                    vault.saveCards(track, touched);
+                },
+                () -> {
+                    card.setColumn(column);
+                    card.setFixedPoint(point);
+                    vault.saveCards(track, touched);
+                },
+                snapshot(), null));
     }
 
     /** The column the user dragged the card to in the dependency layout; null lets the layout choose (D-83). */

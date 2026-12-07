@@ -51,16 +51,22 @@ final class ContextMenus {
 
     /** 1.1, 1.2: a card, several cards, or a file of the graph. */
     void graphCard(String id, Set<String> selection, Node owner, double screenX, double screenY) {
+        List<MenuItem> items = graphCardItems(id, selection);
+        if (!items.isEmpty()) {
+            show(items, owner, screenX, screenY);
+        }
+    }
+
+    private List<MenuItem> graphCardItems(String id, Set<String> selection) {
         List<String> ids = selection.contains(id) ? List.copyOf(selection) : List.of(id);
         if (main.vault().elements().containsKey(id) && ids.size() == 1) {
-            show(fileItems(id), owner, screenX, screenY);
-            return;
+            return fileItems(id);
         }
         List<Card> cards = cards(ids);
         if (cards.isEmpty()) {
-            return;
+            return List.of();
         }
-        show(ids.size() > 1 ? manyItems(cards) : graphCardItems(cards.getFirst()), owner, screenX, screenY);
+        return ids.size() > 1 ? manyItems(cards) : graphCardItems(cards.getFirst());
     }
 
     private List<MenuItem> graphCardItems(Card card) {
@@ -96,9 +102,9 @@ final class ContextMenus {
                     main.edit(() -> editor.addTasks(card));
                     main.openCard(id);
                 }),
-                Menus.item("Data", () -> main.openCard(id)),
-                Menus.item("Bibliografia", () -> main.openCard(id)),
-                Menus.item("Vídeo", () -> main.openCard(id)))));
+                Menus.item("Data", () -> main.addToCard(id, "dates")),
+                Menus.item("Bibliografia", () -> main.addToCard(id, "bibliography")),
+                Menus.item("Vídeo", () -> main.addToCard(id, "videos")))));
         items.add(Menus.line());
         items.add(Menus.disabled(Menus.item("Recortar", Shortcuts.CUT, () -> cut(List.of(id))), inner));
         items.add(Menus.item("Renomear", Shortcuts.RENAME, () -> main.graphView().rename(id)));
@@ -114,6 +120,9 @@ final class ContextMenus {
                     chain.addAll(dependents(card, true));
                     select(chain);
                 }))));
+        MenuItem release = Menus.item("Devolver à disposição", () -> main.edit(() -> editor.release(card)));
+        release.setVisible(card.fixedPoint() != null || card.column() != null);
+        items.add(release);
         items.add(Menus.line());
         items.addAll(placeItems(card));
         items.add(Menus.line());
@@ -154,12 +163,105 @@ final class ContextMenus {
         return items;
     }
 
-    /** 1.4: the empty space of the graph. */
-    void graphSpace(double worldX, double worldY, double x, double y, Node owner, double screenX, double screenY) {
+    /** 1.3: an arrow between two cards, or a dashed link. */
+    void graphEdge(boolean connection, String source, String target, Node owner, double screenX, double screenY) {
         LevelEditor editor = main.levelEditor();
         if (editor == null) {
             return;
         }
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.item("Ir para a origem", () -> goTo(source)));
+        items.add(Menus.item("Ir para o destino", () -> goTo(target)));
+        items.add(Menus.line());
+        if (connection) {
+            items.add(Menus.disabled(Menus.item("Inverter direção", () -> main.edit(() -> editor.reverse(source, target))),
+                    !editor.canReverse(source, target)));
+            items.add(Menus.line());
+            items.add(Menus.item("Excluir conexão", Shortcuts.DELETE, () -> main.edit(() -> editor.disconnect(source, target))));
+        } else {
+            Card from = cards(List.of(source)).stream().findFirst().orElse(null);
+            Card to = cards(List.of(target)).stream().findFirst().orElse(null);
+            int line = from == null || to == null ? -1 : lineNaming(from, to);
+            items.add(Menus.disabled(Menus.item("Mostrar onde está na nota", () -> main.openNoteAt(from, line)), line < 0));
+            items.add(Menus.line());
+            items.add(Menus.disabled(Menus.item("Remover link", () -> main.edit(() -> editor.unlink(source, target))),
+                    !editor.linkedByHand(source, target)));
+        }
+        show(items, owner, screenX, screenY);
+    }
+
+    /** The line (from 1) of the note of one card that names the other, or -1. */
+    private int lineNaming(Card from, Card to) {
+        String text;
+        try {
+            text = io.github.luanfrombrazil.secondbrain.note.NoteDocument.source(
+                    java.nio.file.Files.readString(main.vault().notePath(from)));
+        } catch (java.io.IOException e) {
+            return -1;
+        }
+        String path = to.notePath().replaceFirst("\\.tex$", "");
+        List<String> names = List.of("{" + path + "}", "{" + fileName(to) + "}");
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            for (String name : names) {
+                if (lines[i].contains(name)) {
+                    return i + 1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private void goTo(String id) {
+        main.graphView().focusCard(id);
+        main.selectionChanged(Set.of(id));
+    }
+
+    /**
+     * What the menus offer where the user is, for the Ctrl P palette (rule 7): the selected cards,
+     * then the graph. A submenu becomes its path, as "Estado › Feito"; grey and hidden items stay out.
+     */
+    List<MenuItem> paletteItems() {
+        List<MenuItem> found = new ArrayList<>();
+        if (main.levelEditor() == null || main.graphView() == null) {
+            return found;
+        }
+        List<String> selected = main.selectedCards();
+        if (!selected.isEmpty()) {
+            flatten(graphCardItems(selected.getFirst(), Set.copyOf(selected)), "", found);
+        }
+        // Novo needs a place in the graph; the palette has Nova nota for that.
+        List<MenuItem> space = new ArrayList<>(spaceItems(0, 0, 0, 0));
+        space.removeIf(item -> "Novo".equals(item.getText()));
+        flatten(space, "", found);
+        return found;
+    }
+
+    static void flatten(List<MenuItem> items, String path, List<MenuItem> into) {
+        for (MenuItem item : items) {
+            if (item == null || !item.isVisible() || item.isDisable() || item instanceof javafx.scene.control.SeparatorMenuItem) {
+                continue;
+            }
+            if (item instanceof javafx.scene.control.Menu menu) {
+                flatten(menu.getItems(), path + menu.getText() + " › ", into);
+            } else {
+                MenuItem copy = new MenuItem(path + item.getText());
+                copy.setAccelerator(item.getAccelerator());
+                copy.setOnAction(e -> item.fire());
+                into.add(copy);
+            }
+        }
+    }
+
+    /** 1.4: the empty space of the graph. */
+    void graphSpace(double worldX, double worldY, double x, double y, Node owner, double screenX, double screenY) {
+        if (main.levelEditor() != null) {
+            show(spaceItems(worldX, worldY, x, y), owner, screenX, screenY);
+        }
+    }
+
+    private List<MenuItem> spaceItems(double worldX, double worldY, double x, double y) {
+        LevelEditor editor = main.levelEditor();
         Track track = editor.track();
         List<MenuItem> fresh = new ArrayList<>();
         fresh.add(Menus.item("Card", () -> main.createCardAt(worldX, worldY, x, y, null)));
@@ -188,7 +290,7 @@ final class ContextMenus {
         up.setVisible(editor.parent() != null);
         items.add(up);
         items.add(Menus.item("Preâmbulo da trilha", () -> main.editPreamble(track)));
-        show(items, owner, screenX, screenY);
+        return items;
     }
 
     // Explorer
@@ -230,6 +332,15 @@ final class ContextMenus {
         show(items, owner, screenX, screenY);
     }
 
+    /** 2.4: the explorer below its rows. */
+    void explorerSpace(Node owner, double screenX, double screenY) {
+        show(List.of(
+                Menus.item("Nova trilha", Shortcuts.NEW_TRACK, main::createTrack),
+                Menus.item("Recolher tudo", main::collapseExplorer),
+                Menus.line(),
+                Menus.item("Abrir a pasta do acervo", () -> main.openOutside(main.vault().root()))), owner, screenX, screenY);
+    }
+
     /** 2.1: a track in the explorer. */
     void explorerTrack(Track track, Node owner, double screenX, double screenY) {
         List<MenuItem> fresh = new ArrayList<>();
@@ -239,6 +350,8 @@ final class ContextMenus {
             fresh.add(Menus.line());
             kinds.forEach(kind -> fresh.add(Menus.item(kind.name(), () -> main.createCardInTrack(track, kind.id()))));
         }
+        fresh.add(Menus.line());
+        fresh.add(Menus.item("Pasta", () -> main.createFolderInTrack(track)));
         List<MenuItem> views = new ArrayList<>();
         for (String[] view : List.of(new String[]{"graph", "Grafo"}, new String[]{"kanban", "Kanban"},
                 new String[]{"list", "Lista"}, new String[]{"calendar", "Calendário"})) {
@@ -269,6 +382,7 @@ final class ContextMenus {
         items.add(Menus.item("Preâmbulo da trilha", () -> main.editPreamble(track)));
         items.add(Menus.item("Estados e tipos da trilha…", () -> main.openSettings(SettingsWindow.STATES, track)));
         items.add(Menus.line());
+        items.add(Menus.item("Recolher tudo", main::collapseExplorer));
         items.add(Menus.item("Mostrar na pasta do Windows", () -> main.showInFolder(folder)));
         items.add(Menus.item("Copiar caminho", () -> MainView.copyText(folder.toString())));
         items.add(Menus.line());

@@ -56,6 +56,8 @@ public final class Shortcuts {
     public static final String ITALIC = "italic";
     /** Registered in Windows itself, so it works in any program (desk.WindowsKeys). */
     public static final String CAPTURE = "capture";
+    public static final String CLOSE_TAB = "close-tab";
+    public static final String REOPEN_TAB = "reopen-tab";
 
     /** The shortcut of a module of the bar: this and its id. */
     public static final String MODULE = "module.";
@@ -83,6 +85,8 @@ public final class Shortcuts {
         define(OPEN_CARD, "Abrir o card selecionado", GENERAL, new KeyCodeCombination(KeyCode.ENTER));
         define(CLOSE_EDITOR, "Fechar o editor do card", GENERAL, new KeyCodeCombination(KeyCode.ESCAPE));
         define(DELETE, "Excluir", GENERAL, new KeyCodeCombination(KeyCode.DELETE));
+        define(CLOSE_TAB, "Fechar aba", GENERAL, ctrl(KeyCode.W));
+        define(REOPEN_TAB, "Reabrir aba fechada", GENERAL, ctrlShift(KeyCode.T));
         define(CAPTURE, "Caixa de entrada, em qualquer programa", GENERAL,
                 new KeyCodeCombination(KeyCode.SPACE, KeyCombination.CONTROL_DOWN, KeyCombination.ALT_DOWN));
         define(OPEN_NOTE, "Abrir a nota do card", CARDS, ctrl(KeyCode.ENTER));

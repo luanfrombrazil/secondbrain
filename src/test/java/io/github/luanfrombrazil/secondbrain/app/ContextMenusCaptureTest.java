@@ -86,6 +86,32 @@ class ContextMenusCaptureTest {
                     capture(menus.shown(), folder.resolve("menu-space.png"));
                     menus.shown().hide();
 
+                    menus.graphEdge(true, limits.id(), derivatives.id(), view.graphView(), 100, 100);
+                    List<String> arrow = names(menus.shown());
+                    expect(arrow.equals(List.of("Ir para a origem", "Ir para o destino", "Inverter direção", "Excluir conexão")),
+                            "arrow: " + arrow);
+                    capture(menus.shown(), folder.resolve("menu-arrow.png"));
+                    menus.graphEdge(false, limits.id(), derivatives.id(), view.graphView(), 100, 100);
+                    List<String> link = names(menus.shown());
+                    expect(link.contains("Mostrar onde está na nota") && link.contains("Remover link"), "link: " + link);
+                    expect(menus.shown().getItems().stream().filter(i -> "Remover link".equals(i.getText()))
+                            .allMatch(MenuItem::isDisable), "a link of no hand is removable");
+                    menus.shown().hide();
+
+                    menus.explorerSpace(view.graphView(), 100, 100);
+                    expect(names(menus.shown()).equals(List.of("Nova trilha", "Recolher tudo", "Abrir a pasta do acervo")),
+                            "explorer: " + names(menus.shown()));
+                    menus.shown().hide();
+
+                    view.graphView().setSelection(List.of(derivatives.id()));
+                    List<String> palette = view.paletteActions().stream().map(MenuItem::getText).toList();
+                    expect(palette.containsAll(List.of("Abrir nota", "Renomear", "Duplicar", "Estado › Em andamento",
+                            "Selecionar › Pré-requisitos", "Ajustar à tela", "Recolher tudo no explorador")), "palette: " + palette);
+
+                    ContextMenu system = io.github.luanfrombrazil.secondbrain.ui.WindowFrame.systemMenu(stage);
+                    expect(names(system).equals(List.of("Restaurar", "Minimizar", "Maximizar", "Fechar")), "title bar: " + names(system));
+                    expect(system.getItems().getFirst().isDisable(), "Restaurar works on a window not maximized");
+
                     view.graphView().setSelection(List.of(limits.id()));
                     Event.fireEvent(view.graphView(), new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.D,
                             false, true, false, false));

@@ -284,6 +284,13 @@ final class DayBridge {
         change(uid, r -> r.moved((day == null ? r.at().toLocalDate() : day).atTime(time == null ? r.at().toLocalTime() : time)));
     }
 
+    void removeReminder(String uid) {
+        if (reminders.removeIf(r -> r.uid().equals(uid))) {
+            save();
+            host.changed();
+        }
+    }
+
     void openReminder(String uid) {
         reminder(uid).ifPresent(reminder -> host.dialog(new ReminderBox(reminder, changed -> {
             if (changed == null) {

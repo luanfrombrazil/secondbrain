@@ -82,6 +82,14 @@ public final class WindowFrame {
                 toggleMaximize(stage(bar));
             }
         });
+        // Right click on the empty bar: the menu the system frame had (menus de contexto, 10).
+        bar.addEventHandler(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
+            Stage stage = stage(bar);
+            if (stage != null && !onControl(e.getTarget(), bar)) {
+                systemMenu(stage).show(bar, e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
     }
 
     /** The edges and corners of the window resize it, as the system frame did. */
@@ -165,6 +173,21 @@ public final class WindowFrame {
             }
             update.accept(now instanceof Stage stage && isMaximized(stage));
         });
+    }
+
+    /** Restaurar, Minimizar, Maximizar and Fechar, as in the menu of a window of Windows. */
+    public static javafx.scene.control.ContextMenu systemMenu(Stage stage) {
+        boolean maximized = isMaximized(stage);
+        javafx.scene.control.MenuItem close = Menus.item("Fechar", () -> stage.fireEvent(
+                new javafx.stage.WindowEvent(stage, javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST)));
+        close.setAccelerator(new javafx.scene.input.KeyCodeCombination(javafx.scene.input.KeyCode.F4,
+                javafx.scene.input.KeyCombination.ALT_DOWN));
+        return Menus.menu(java.util.List.of(
+                Menus.disabled(Menus.item("Restaurar", () -> restore(stage)), !maximized),
+                Menus.item("Minimizar", () -> stage.setIconified(true)),
+                Menus.disabled(Menus.item("Maximizar", () -> maximize(stage)), maximized),
+                Menus.line(),
+                close));
     }
 
     /** Fills the screen's work area, leaving the taskbar visible, or gives the old size back. */
@@ -259,7 +282,11 @@ public final class WindowFrame {
     }
 
     private static boolean onControl(MouseEvent e, Node bar) {
-        for (Object n = e.getTarget(); n instanceof Node node && node != bar; n = node.getParent()) {
+        return onControl(e.getTarget(), bar);
+    }
+
+    private static boolean onControl(Object target, Node bar) {
+        for (Object n = target; n instanceof Node node && node != bar; n = node.getParent()) {
             if (node instanceof ButtonBase || node instanceof ComboBoxBase<?> || node instanceof TextInputControl) {
                 return true;
             }

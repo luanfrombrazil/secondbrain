@@ -203,8 +203,18 @@ final class MarksList extends VBox {
                         text.isEmpty() ? null : text, m.text()));
             }
         });
+        MenuItem go = new MenuItem("Ir para");
+        go.getStyleClass().add("menu-main");
+        go.setOnAction(e -> host.open(group.getFirst()));
+        MenuItem copy = new MenuItem("Copiar texto");
+        copy.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(String.join(" ", group.stream().map(Mark::text).filter(java.util.Objects::nonNull).toList()));
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+        });
         MenuItem remove = new MenuItem("Remover");
         remove.setOnAction(e -> host.change(group, m -> null));
-        return new ContextMenu(colors, note, remove);
+        return new ContextMenu(go, new javafx.scene.control.SeparatorMenuItem(), colors, note, copy,
+                new javafx.scene.control.SeparatorMenuItem(), remove);
     }
 }

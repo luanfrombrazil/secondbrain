@@ -252,8 +252,27 @@ public final class NoteEditorPane extends BorderPane {
                 Menus.item("Itálico", Shortcuts.ITALIC, () -> wrapSelection("\\textit{", "}")),
                 Menus.item("Fórmula $…$", () -> wrapSelection("$", "$")),
                 Menus.item("Fórmula em destaque", () -> wrapSelection("\\[\n  ", "\n\\]"))));
+        List<javafx.scene.control.MenuItem> sections = new java.util.ArrayList<>();
+        for (TexEdits.Heading heading : TexEdits.Heading.values()) {
+            if (heading != TexEdits.Heading.TEXT) {
+                sections.add(Menus.item(heading.label(), () -> {
+                    var selection = code.getSelection();
+                    apply(TexEdits.heading(code.getText(), selection.getStart(), selection.getEnd(), heading));
+                }));
+            }
+        }
+        javafx.scene.control.Menu insert = Menus.sub("Inserir", List.of(
+                Menus.item("Citação…", () -> showCitations(m -> code.getCaretBounds()
+                        .ifPresent(b -> m.show(code, b.getMinX(), b.getMaxY())))),
+                Menus.item("Referência a nota…", () -> {
+                    code.insertText(code.getCaretPosition(), LINK_START);
+                    code.requestFocus();
+                }),
+                Menus.item("Figura…", this::insertFigure),
+                Menus.sub("Seção", sections)));
+        javafx.scene.control.MenuItem onPaper = Menus.item("Mostrar no PDF", () -> showOnPaper(code.getCurrentParagraph()));
         javafx.scene.control.ContextMenu menu = Menus.menu(List.of(undo, redo, Menus.line(), cut, copy, paste, Menus.line(),
-                wrap, Menus.line(),
+                wrap, insert, onPaper, Menus.line(),
                 Menus.item("Buscar", Shortcuts.FIND, this::showFind),
                 Menus.item("Selecionar tudo", Shortcuts.SELECT_ALL, code::selectAll), Menus.line(),
                 Menus.item("Compilar", Shortcuts.COMPILE, this::saveAndCompile)));
@@ -264,6 +283,7 @@ public final class NoteEditorPane extends BorderPane {
             cut.setDisable(none);
             copy.setDisable(none);
             wrap.setDisable(none);
+            onPaper.setDisable(syncTex().isEmpty());
             paste.setDisable(!javafx.scene.input.Clipboard.getSystemClipboard().hasString());
         });
         return menu;
@@ -421,7 +441,7 @@ public final class NoteEditorPane extends BorderPane {
         Button figure = toolButton(Icons.icon("image", 16), "Inserir figura");
         figure.setOnAction(e -> insertFigure());
         Button cite = toolButton(Icons.icon("quote", 16), "Inserir citação");
-        cite.setOnAction(e -> showCitations(cite));
+        cite.setOnAction(e -> showCitations(menu -> menu.show(cite, javafx.geometry.Side.BOTTOM, 0, 2)));
         Button link = toolButton(Icons.icon("link", 16), "Ligar a outra nota");
         link.setOnAction(e -> {
             code.insertText(code.getCaretPosition(), LINK_START);
@@ -960,7 +980,7 @@ public final class NoteEditorPane extends BorderPane {
     }
 
     /** Inserir citação: the works linked to the card and those of the Biblioteca, by their key. */
-    private void showCitations(javafx.scene.Node under) {
+    private void showCitations(java.util.function.Consumer<ContextMenu> place) {
         ContextMenu menu = new ContextMenu();
         boolean afterLinked = false;
         for (Citation citation : citations.get()) {
@@ -987,7 +1007,7 @@ public final class NoteEditorPane extends BorderPane {
             none.setDisable(true);
             menu.getItems().add(none);
         }
-        menu.show(under, javafx.geometry.Side.BOTTOM, 0, 2);
+        place.accept(menu);
     }
 
     /** For tests: the text being edited, and where the cursor is. */

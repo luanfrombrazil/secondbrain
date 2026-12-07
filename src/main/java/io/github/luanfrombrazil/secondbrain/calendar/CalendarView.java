@@ -1,6 +1,8 @@
 package io.github.luanfrombrazil.secondbrain.calendar;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import io.github.luanfrombrazil.secondbrain.ui.Menus;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -337,12 +339,49 @@ public final class CalendarView extends BorderPane {
             }
             e.consume();
         });
+        label.setOnContextMenuRequested(e -> {
+            entryMenu(entry).show(label, e.getScreenX(), e.getScreenY());
+            e.consume();
+        });
         return label;
+    }
+
+    /** Right click on a date (menus de contexto, 7.1): the card it belongs to, and the date itself. */
+    javafx.scene.control.ContextMenu entryMenu(CalendarEntry entry) {
+        String id = entry.cardId();
+        if (!source.isCard(id)) {
+            return Menus.menu(List.of(Menus.item("Remover lembrete", Shortcuts.DELETE,
+                    () -> source.removeDate(id, entry.dateUid()))));
+        }
+        return Menus.menu(List.of(
+                Menus.main("Abrir card", Shortcuts.OPEN_CARD, () -> source.openCard(id)),
+                Menus.item("Abrir nota", Shortcuts.OPEN_NOTE, () -> source.openNote(id)),
+                Menus.item("Mostrar no grafo", () -> source.showInGraph(id)),
+                Menus.line(),
+                Menus.item("Editar data…", () -> source.editDate(id, entry.dateUid())),
+                Menus.item("Duplicar data", () -> source.addDate(id, entry.day(), entry.time())),
+                Menus.line(),
+                Menus.item("Remover esta data", Shortcuts.DELETE, () -> source.removeDate(id, entry.dateUid()))));
+    }
+
+    /** Right click on an empty day or hour (7.2). */
+    private javafx.scene.control.ContextMenu cellMenu(Node target, LocalDate day, LocalTime hour, double screenX, double screenY) {
+        return Menus.menu(List.of(
+                Menus.item("Novo card aqui", () -> showCreator(target, day, hour, null, screenX, screenY)),
+                Menus.item("Novo lembrete aqui", () -> {
+                    asReminder = true;
+                    showCreator(target, day, hour, null, screenX, screenY);
+                }),
+                Menus.line(),
+                Menus.item("Ir para hoje", () -> showDay(LocalDate.now()))));
     }
 
     private javafx.stage.Popup creator;
 
     /** The small window of a new card: its title, then Enter creates it with the date shown. */
+    /** The next creator opens on Lembrete, as Novo lembrete aqui asks. */
+    private boolean asReminder;
+
     private void showCreator(Node owner, LocalDate day, LocalTime hour, LocalTime end, double screenX, double screenY) {
         if (creator != null) {
             creator.hide();
@@ -356,6 +395,10 @@ public final class CalendarView extends BorderPane {
         card.setToggleGroup(kinds);
         reminder.setToggleGroup(kinds);
         card.setSelected(true);
+        if (asReminder) {
+            reminder.setSelected(true);
+            asReminder = false;
+        }
         kinds.selectedToggleProperty().addListener((o, was, now) -> {
             if (now == null) {
                 was.setSelected(true);
@@ -414,6 +457,10 @@ public final class CalendarView extends BorderPane {
                 showCreator(target, day, hour, null, e.getScreenX(), e.getScreenY());
                 e.consume();
             }
+        });
+        target.setOnContextMenuRequested(e -> {
+            cellMenu(target, day, hour, e.getScreenX(), e.getScreenY()).show(target, e.getScreenX(), e.getScreenY());
+            e.consume();
         });
         target.setOnDragOver(e -> {
             if (dragged(e) != null) {

@@ -93,6 +93,11 @@ public interface GraphEditor {
     }
 
     /** The same for the empty space; false to show the graph's own Novo. */
+    /** The menu of an arrow (connection) or of a dashed link (not a connection); false shows the space menu. */
+    default boolean edgeMenu(boolean connection, String sourceId, String targetId, double screenX, double screenY) {
+        return false;
+    }
+
     default boolean spaceMenu(double worldX, double worldY, double x, double y, double screenX, double screenY) {
         return false;
     }

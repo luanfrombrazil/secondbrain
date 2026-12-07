@@ -164,6 +164,13 @@ public final class ReaderView extends StackPane {
         getChildren().setAll(paper, pages.node(), controls, drawer, findPanel, aaPanel);
         pages.onMove(this::moved);
         pages.onSelect(this::selected);
+        // Right click on the page, away from a selection: the menu of the page (menus de contexto, 9).
+        pages.node().setOnContextMenuRequested(e -> {
+            if (selectionMenu == null || !selectionMenu.isShowing()) {
+                pageMenu().show(this, e.getScreenX(), e.getScreenY());
+            }
+            e.consume();
+        });
         // A click in the middle of the page shows or hides the controls, as on a Kindle.
         pages.node().addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
             if (e.isStillSincePress() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
@@ -359,6 +366,26 @@ public final class ReaderView extends StackPane {
         return List.copyOf(marks);
     }
 
+    private javafx.scene.control.ContextMenu selectionMenu;
+
+    /** The page without a selection: the bookmark, the contents and the full screen. */
+    javafx.scene.control.ContextMenu pageMenu() {
+        boolean marked = bookmarks.stream().anyMatch(pages::shows);
+        return io.github.luanfrombrazil.secondbrain.ui.Menus.menu(List.of(
+                io.github.luanfrombrazil.secondbrain.ui.Menus.item(marked ? "Tirar marcador da página" : "Marcar página",
+                        this::toggleBookmark),
+                io.github.luanfrombrazil.secondbrain.ui.Menus.item("Sumário", () -> toggleDrawer(ReaderDrawer.Tab.CONTENTS)),
+                io.github.luanfrombrazil.secondbrain.ui.Menus.item("Buscar no livro", this::toggleFind),
+                io.github.luanfrombrazil.secondbrain.ui.Menus.line(),
+                io.github.luanfrombrazil.secondbrain.ui.Menus.item("Tela cheia", () -> host.fullScreen())));
+    }
+
+    /** Copiar com citação: the words between quotes, then the work and the chapter they came from. */
+    static String quoted(String text, String work, String chapter) {
+        String from = chapter == null || chapter.isBlank() ? work : work + ", " + chapter;
+        return "“" + text.strip() + "” (" + from + ")";
+    }
+
     /** Text selected: copy it, mark it in a note's color, mark it with a note, or take a mark away. */
     private void selected(SelectionLayer.Selected selection) {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
@@ -369,6 +396,24 @@ public final class ReaderView extends StackPane {
             javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copy);
+        javafx.scene.control.MenuItem quoted = new javafx.scene.control.MenuItem("Copiar com citação");
+        quoted.setOnAction(e -> {
+            javafx.scene.input.ClipboardContent content = new javafx.scene.input.ClipboardContent();
+            content.putString(quoted(selection.text(), title, pages.chapterTitle()));
+            javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+        });
+        menu.getItems().add(quoted);
+        String words = selection.text().strip().replaceAll("\\s+", " ");
+        javafx.scene.control.MenuItem find = new javafx.scene.control.MenuItem(
+                "Buscar no livro “" + (words.length() > 24 ? words.substring(0, 24) + "…" : words) + "”");
+        find.setOnAction(e -> {
+            closePanels();
+            findButton.pseudoClassStateChanged(ON, true);
+            findPanel.setVisible(true);
+            findPanel.searchFor(words);
+        });
+        menu.getItems().add(find);
+        menu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
         javafx.scene.control.Menu mark = new javafx.scene.control.Menu("Marcar");
         for (String[] color : MARK_COLORS) {
             javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(color[0],
@@ -391,6 +436,7 @@ public final class ReaderView extends StackPane {
             });
             menu.getItems().add(remove);
         }
+        selectionMenu = menu;
         menu.show(this, selection.screenX(), selection.screenY() + 6);
     }
 
@@ -681,6 +727,27 @@ public final class ReaderView extends StackPane {
                 marks.replaceAll(m -> changed.contains(m) ? change.apply(m) : m);
                 marks.removeIf(java.util.Objects::isNull);
                 marksChanged();
+            }
+
+            @Override
+            public void renameBookmark(Pages.Mark bookmark, String name) {
+                bookmarks.replaceAll(b -> b.equals(bookmark) ? new Pages.Mark(b.chapter(), b.block(), b.start(), b.end(),
+                        b.color(), name.isBlank() ? null : name.strip(), b.text()) : b);
+                bookmarksChanged();
+                drawer.refresh(marks, bookmarks);
+            }
+
+            @Override
+            public String askName(String now) {
+                javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(now);
+                dialog.setTitle("Marcador");
+                dialog.setHeaderText(null);
+                dialog.setContentText("Nome:");
+                if (getScene() != null) {
+                    dialog.initOwner(getScene().getWindow());
+                    dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
+                }
+                return dialog.showAndWait().map(String::strip).orElse(null);
             }
 
             @Override

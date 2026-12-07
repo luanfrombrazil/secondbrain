@@ -935,7 +935,11 @@ public final class GraphView extends Region {
             // A right click on the empty space, without dragging, opens the menu to create a card there.
             if (picker == null && e.getButton() == MouseButton.SECONDARY && !dragged && connectingFrom == null
                     && renderer.cardAt(this, camera, e.getX(), e.getY()) == null) {
-                showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
+                String[] edge = renderer.edgeAt(this, camera, e.getX(), e.getY());
+                if (edge == null || editor == null
+                        || !editor.edgeMenu("1".equals(edge[0]), edge[1], edge[2], e.getScreenX(), e.getScreenY())) {
+                    showSpaceMenu(e.getX(), e.getY(), e.getScreenX(), e.getScreenY());
+                }
             } else if (e.getButton() == MouseButton.SECONDARY && !linked && connectingFrom != null) {
                 // A right click on a card, without dragging a connection out of it, opens its menu.
                 showCardMenu(connectingFrom, e.getScreenX(), e.getScreenY());

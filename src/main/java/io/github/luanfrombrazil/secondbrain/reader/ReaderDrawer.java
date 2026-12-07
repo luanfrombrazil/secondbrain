@@ -40,6 +40,15 @@ final class ReaderDrawer extends VBox {
 
     interface Host extends MarksList.Host {
         void removeBookmark(Mark bookmark);
+
+        /** Gives the bookmark a name of its own; "" goes back to the chapter. */
+        default void renameBookmark(Mark bookmark, String name) {
+        }
+
+        /** The name typed for a bookmark, or null when nothing changes. */
+        default String askName(String now) {
+            return askNote(now);
+        }
     }
 
     private static final PseudoClass ON = PseudoClass.getPseudoClass("on");
@@ -121,7 +130,7 @@ final class ReaderDrawer extends VBox {
         List<Label> numbers = new ArrayList<>();
         for (Mark bookmark : bookmarks) {
             String chapter = pages.chapterOf(bookmark);
-            Label name = new Label(chapter.isBlank() ? "Sem capítulo" : chapter);
+            Label name = new Label(bookmark.note() != null ? bookmark.note() : chapter.isBlank() ? "Sem capítulo" : chapter);
             name.setMinWidth(0);
             name.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(name, Priority.ALWAYS);
@@ -135,9 +144,19 @@ final class ReaderDrawer extends VBox {
                 }
             });
             row.setOnContextMenuRequested(e -> {
+                MenuItem go = new MenuItem("Ir para");
+                go.getStyleClass().add("menu-main");
+                go.setOnAction(a -> host.open(bookmark));
+                MenuItem rename = new MenuItem("Renomear…");
+                rename.setOnAction(a -> {
+                    String typed = host.askName(name.getText());
+                    if (typed != null) {
+                        host.renameBookmark(bookmark, typed);
+                    }
+                });
                 MenuItem remove = new MenuItem("Remover");
                 remove.setOnAction(a -> host.removeBookmark(bookmark));
-                new ContextMenu(remove).show(row, e.getScreenX(), e.getScreenY());
+                new ContextMenu(go, rename, new javafx.scene.control.SeparatorMenuItem(), remove).show(row, e.getScreenX(), e.getScreenY());
                 e.consume();
             });
             bookmarkRows.getChildren().add(row);

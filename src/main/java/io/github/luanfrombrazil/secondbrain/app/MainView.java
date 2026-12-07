@@ -1,6 +1,7 @@
 package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
+import io.github.luanfrombrazil.secondbrain.ui.Menus;
 import io.github.luanfrombrazil.secondbrain.card.Card;
 import io.github.luanfrombrazil.secondbrain.filter.Filter;
 import io.github.luanfrombrazil.secondbrain.graph.layout.Layout;
@@ -147,6 +148,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 @Override
                 public void add() {
                     openHome();
+                }
+
+                @Override
+                public void menu(String key, javafx.scene.Node owner, double screenX, double screenY) {
+                    tabMenu(key, owner, screenX, screenY);
                 }
             });
     private io.github.luanfrombrazil.secondbrain.home.HomeView homeView;
@@ -919,10 +925,81 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
     }
 
+    /** The tabs closed, the last on top, for Reabrir aba fechada. */
+    private final java.util.Deque<Doc> closedDocs = new java.util.ArrayDeque<>();
+
+    /** Ctrl Shift T: the last tab closed opens again, if its card or book is still there. */
+    private void reopenDoc() {
+        while (!closedDocs.isEmpty()) {
+            Doc doc = closedDocs.pop();
+            if (doc.reading() && libraryItem(doc.book()).isPresent()) {
+                openBook(doc.book());
+                return;
+            }
+            if (doc.note() && locate(doc.card().id()).isPresent()) {
+                locate(doc.card().id()).ifPresent(where -> run(() -> {
+                    if (editor == null || editor.track() != where.track()) {
+                        openTrack(where.track());
+                    }
+                }));
+                openNoteEditor(doc.card());
+                return;
+            }
+        }
+    }
+
+    /** Right click on a tab (menus de contexto, 3). */
+    private void tabMenu(String key, javafx.scene.Node owner, double screenX, double screenY) {
+        List<javafx.scene.control.MenuItem> items = tabItems(key);
+        if (!items.isEmpty()) {
+            Menus.menu(items).show(owner, screenX, screenY);
+        }
+    }
+
+    private List<javafx.scene.control.MenuItem> tabItems(String key) {
+        Doc doc = docs.stream().filter(d -> d.key().equals(key)).findFirst().orElse(null);
+        if (doc == null) {
+            return List.of();
+        }
+        int index = docs.indexOf(doc);
+        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        items.add(Menus.item("Fechar", Shortcuts.CLOSE_TAB, () -> closeDoc(doc)));
+        items.add(Menus.disabled(Menus.item("Fechar as outras", () -> List.copyOf(docs).stream()
+                .filter(d -> d != doc).forEach(this::closeDoc)), docs.size() < 2));
+        items.add(Menus.disabled(Menus.item("Fechar à direita", () -> List.copyOf(docs.subList(index + 1, docs.size()))
+                .forEach(this::closeDoc)), index == docs.size() - 1));
+        items.add(Menus.item("Fechar todas", () -> List.copyOf(docs).forEach(this::closeDoc)));
+        items.add(Menus.disabled(Menus.item("Reabrir aba fechada", Shortcuts.REOPEN_TAB, this::reopenDoc), closedDocs.isEmpty()));
+        java.nio.file.Path file = null;
+        if (doc.note()) {
+            String id = doc.card().id();
+            file = vault.notePath(doc.card());
+            items.add(Menus.line());
+            items.add(Menus.item("Mostrar no grafo", () -> {
+                showView("graph");
+                openCardInGraph(id);
+            }));
+            items.add(Menus.item("Mostrar no explorador", () -> revealInExplorer(id)));
+        } else if (doc.reading()) {
+            file = libraryItem(doc.book()).map(io.github.luanfrombrazil.secondbrain.library.LibraryItem::file).orElse(null);
+            items.add(Menus.line());
+            items.add(Menus.item("Mostrar na estante", () -> showView(SHELF)));
+        }
+        if (file != null) {
+            java.nio.file.Path path = file;
+            items.add(Menus.item("Copiar caminho", Shortcuts.COPY_PATH, () -> copyText(path.toString())));
+            items.add(Menus.item("Mostrar na pasta do Windows", Shortcuts.SHOW_IN_FOLDER, () -> showInFolder(path)));
+        }
+        return items;
+    }
+
     /** The × of a tab: the document closes; the next tab, or the module that was open, takes its place. */
     private void closeDoc(Doc doc) {
         int index = docs.indexOf(doc);
         docs.remove(doc);
+        if (!doc.home()) {
+            closedDocs.push(doc);
+        }
         if (doc.reading()) {
             var reader = readers.remove(doc.book());
             if (reader != null) {
@@ -999,7 +1076,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
                 @Override
                 public void reveal(String id) {
-                    libraryItem(id).ifPresent(item -> openOutside(item.file().getParent()));
+                    libraryItem(id).ifPresent(item -> showInFolder(item.file()));
+                }
+
+                @Override
+                public void openOutside(String id) {
+                    libraryItem(id).ifPresent(item -> MainView.this.openOutside(item.file()));
                 }
             });
     private boolean scanning;
@@ -1375,8 +1457,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 Map<String, Object> entry = readingEntry(id);
                 List<Map<String, Object>> kept = new ArrayList<>();
                 for (var bookmark : bookmarks) {
-                    kept.add(new HashMap<>(Map.of("chapter", bookmark.chapter(), "block", bookmark.block(),
-                            "start", bookmark.start(), "end", bookmark.end())));
+                    Map<String, Object> saved = new HashMap<>(Map.of("chapter", bookmark.chapter(), "block", bookmark.block(),
+                            "start", bookmark.start(), "end", bookmark.end()));
+                    if (bookmark.note() != null) {
+                        saved.put("note", bookmark.note());
+                    }
+                    kept.add(saved);
                 }
                 entry.put("bookmarks", kept);
                 reading.put(id, entry);
@@ -1680,12 +1766,34 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         items.add(command("Preâmbulo da trilha", "", this::editPreamble));
         items.add(command("Configurações", "", this::openSettings));
+        // What the right-click menus offer here: the selected cards, the graph, the open tab (rule 7).
+        List<javafx.scene.control.MenuItem> actions = new ArrayList<>(paletteActions());
+        if (!actions.isEmpty()) {
+            items.add(heading("Ações"));
+            for (javafx.scene.control.MenuItem action : actions) {
+                items.add(command(action.getText(), action.getAccelerator() == null ? "" : Shortcuts.text(action.getAccelerator()),
+                        action::fire));
+            }
+        }
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         menu.getItems().setAll(items);
         javafx.geometry.Bounds box = near.localToScreen(near.getBoundsInLocal());
         if (box != null) {
             menu.show(near, box.getMinX() + box.getWidth() / 2 - 140, box.getMinY() + 150);
         }
+    }
+
+    /** The items of the menus that apply now, flattened for the palette. */
+    List<javafx.scene.control.MenuItem> paletteActions() {
+        List<javafx.scene.control.MenuItem> actions = new ArrayList<>();
+        if (activeDoc == null && "graph".equals(openView)) {
+            actions.addAll(contextMenus.paletteItems());
+        }
+        if (activeDoc != null) {
+            ContextMenus.flatten(tabItems(activeDoc.key()), "Aba › ", actions);
+        }
+        ContextMenus.flatten(List.of(Menus.item("Recolher tudo no explorador", this::collapseExplorer)), "", actions);
+        return actions;
     }
 
     private static javafx.scene.control.MenuItem command(String name, String keys, Runnable action) {
@@ -3057,7 +3165,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             // Right click on a card or a track: its menu (menus de contexto, 2.1 and 2.2).
             cell.setOnContextMenuRequested(e -> {
                 Entry entry = cell.getItem();
-                if (entry == null || entry.track() == null || entry.card() == null && entry.track() == vault.inbox()) {
+                if (entry == null || entry.track() == null) {
+                    return;
+                }
+                if (entry.card() == null && entry.track() == vault.inbox()) {
+                    e.consume();
                     return;
                 }
                 if (entry.card() != null) {
@@ -3068,6 +3180,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 e.consume();
             });
             return cell;
+        });
+        // Right click below the rows: the menu of the explorer itself (2.4).
+        explorer.setOnContextMenuRequested(e -> {
+            contextMenus.explorerSpace(explorer, e.getScreenX(), e.getScreenY());
+            e.consume();
         });
         // Writing is the center of the app: a double click on a card opens the card and its note together.
         // Read from the selection, not from the cell, because the tree may be rebuilt between the clicks.
@@ -3329,6 +3446,39 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             afterEdit();
             showNewCard(card, NewCardPlace.EXPLORER);
         });
+    }
+
+    /** Novo › Pasta: a Módulo at the root of the track, whose inner graph holds what goes inside it. */
+    void createFolderInTrack(Track track) {
+        ensureTrackView();
+        attempt(() -> {
+            if (editor == null || editor.track() != track) {
+                openTrack(track);
+            }
+            if (editor.parent() != null) {
+                editor.open(null);
+                showLevel(true);
+            }
+            Card card = editor.createCard("Nova pasta", null, null);
+            editor.setShape(card, io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER);
+            afterEdit();
+            showNewCard(card, NewCardPlace.EXPLORER);
+        });
+    }
+
+    /** Recolher tudo: every track and card of the explorer folds down to its own row. */
+    void collapseExplorer() {
+        collapse(explorer.getRoot());
+    }
+
+    private static void collapse(TreeItem<Entry> item) {
+        if (item == null) {
+            return;
+        }
+        for (TreeItem<Entry> child : item.getChildren()) {
+            collapse(child);
+            child.setExpanded(false);
+        }
     }
 
     /** Collapsed, only the module bar is left on the side; only the room on screen changes. */
@@ -3820,6 +3970,32 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     @Override
+    public boolean edgeMenu(boolean connection, String sourceId, String targetId, double screenX, double screenY) {
+        if (editor == null) {
+            return false;
+        }
+        contextMenus.graphEdge(connection, sourceId, targetId, graphView, screenX, screenY);
+        return true;
+    }
+
+    /** Adicionar › Data, Bibliografia or Vídeo: the card editor opens with that field ready. */
+    void addToCard(String id, String section) {
+        openCard(id);
+        if (cardEditor != null && cardEditor.card().id().equals(id)) {
+            cardEditor.focusSection(section);
+        }
+    }
+
+    /** The note of the card, open with this line (from 1) in view. */
+    void openNoteAt(Card card, int line) {
+        openNoteEditor(card);
+        if (noteEditor != null) {
+            NoteEditorPane opened = noteEditor;
+            javafx.application.Platform.runLater(() -> opened.showLine(line));
+        }
+    }
+
+    @Override
     public boolean spaceMenu(double worldX, double worldY, double x, double y, double screenX, double screenY) {
         if (editor == null) {
             return false;
@@ -3985,6 +4161,39 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     editorFor(found.track()).updateDate(found.card(), date.withTime(time));
                     afterEdit();
                 })));
+    }
+
+    @Override
+    public boolean isCard(String cardId) {
+        return !cardId.startsWith(DayBridge.REMINDER);
+    }
+
+    @Override
+    public void openNote(String cardId) {
+        openCardNote(cardId);
+    }
+
+    @Override
+    public void showInGraph(String cardId) {
+        showView("graph");
+        openCardInGraph(cardId);
+    }
+
+    @Override
+    public void editDate(String cardId, String dateUid) {
+        addToCard(cardId, "dates:" + dateUid);
+    }
+
+    @Override
+    public void removeDate(String cardId, String dateUid) {
+        if (cardId.startsWith(DayBridge.REMINDER)) {
+            day.removeReminder(dateUid);
+            return;
+        }
+        locate(cardId).ifPresent(found -> attempt(() -> {
+            editorFor(found.track()).removeDate(found.card(), dateUid);
+            afterEdit();
+        }));
     }
 
     @Override
@@ -4772,6 +4981,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             action = this::goToFileSearch;
         } else if (Shortcuts.matches(Shortcuts.COMMANDS, event)) {
             action = () -> showCommands(workspace);
+        } else if (Shortcuts.matches(Shortcuts.CLOSE_TAB, event) && activeDoc != null) {
+            Doc open = activeDoc;
+            action = () -> closeDoc(open);
+        } else if (Shortcuts.matches(Shortcuts.REOPEN_TAB, event) && !closedDocs.isEmpty()) {
+            action = this::reopenDoc;
         }
         if (action == null) {
             return false;

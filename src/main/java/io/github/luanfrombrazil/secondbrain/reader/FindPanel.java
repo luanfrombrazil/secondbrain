@@ -59,6 +59,12 @@ final class FindPanel extends VBox {
         field.selectAll();
     }
 
+    /** Buscar no livro: the words go in the field and are searched at once. */
+    void searchFor(String words) {
+        field.setText(words);
+        search();
+    }
+
     private void search() {
         String words = field.getText();
         count.setText("Buscando…");

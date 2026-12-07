@@ -558,8 +558,78 @@ public final class GraphRenderer {
                 || Math.max(ay, by) < -gap || Math.min(ay, by) > height + gap;
     }
 
-    private void drawArrow(GraphView t, GraphicsContext g, Camera c, Edge a,
-                              GraphView.Visual o, GraphView.Visual d, boolean fromCenters) {
+    /**
+     * The connection or link drawn under this point, within a few pixels of its line, or null:
+     * {connection, source, target}, with connection "1" for an arrow and "0" for a dashed link.
+     */
+    String[] edgeAt(GraphView t, Camera c, double screenX, double screenY) {
+        double best = EDGE_REACH;
+        String[] found = null;
+        boolean dots = t.level == ZoomLevel.FARTHEST;
+        for (Edge a : t.connections()) {
+            GraphView.Visual o = t.visuals.get(a.source());
+            GraphView.Visual d = t.visuals.get(a.target());
+            if (o == null || d == null) {
+                continue;
+            }
+            double[] p = arrowEnds(t, c, a, o, d, dots);
+            double distance = p[4] == 0
+                    ? toSegment(screenX, screenY, p[0], p[1], p[2], p[3])
+                    : toCurve(screenX, screenY, p[0], p[1], p[2], p[3], p[5]);
+            if (distance < best) {
+                best = distance;
+                found = new String[]{"1", a.source(), a.target()};
+            }
+        }
+        if (found != null) {
+            return found;
+        }
+        for (Edge a : t.graph.links()) {
+            GraphView.Visual o = t.visuals.get(a.source());
+            GraphView.Visual d = t.visuals.get(a.target());
+            if (o != null && d != null) {
+                double distance = toSegment(screenX, screenY,
+                        c.screenX(o.x), c.screenY(o.y), c.screenX(d.x), c.screenY(d.y));
+                if (distance < best) {
+                    best = distance;
+                    found = new String[]{"0", a.source(), a.target()};
+                }
+            }
+        }
+        return found;
+    }
+
+    private static final double EDGE_REACH = 6;
+
+    private static double toSegment(double x, double y, double x1, double y1, double x2, double y2) {
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+        double length = dx * dx + dy * dy;
+        double s = length == 0 ? 0 : Math.clamp(((x - x1) * dx + (y - y1) * dy) / length, 0, 1);
+        return Math.hypot(x - (x1 + s * dx), y - (y1 + s * dy));
+    }
+
+    private static double toCurve(double x, double y, double x1, double y1, double x2, double y2, double gap) {
+        double[] xs = {x1, x1 + gap, x2 - gap, x2};
+        double[] ys = {y1, y1, y2, y2};
+        double best = Double.MAX_VALUE;
+        double previousX = x1;
+        double previousY = y1;
+        for (int i = 1; i <= 24; i++) {
+            double s = i / 24.0;
+            double u = 1 - s;
+            double px = u * u * u * xs[0] + 3 * u * u * s * xs[1] + 3 * u * s * s * xs[2] + s * s * s * xs[3];
+            double py = u * u * u * ys[0] + 3 * u * u * s * ys[1] + 3 * u * s * s * ys[2] + s * s * s * ys[3];
+            best = Math.min(best, toSegment(x, y, previousX, previousY, px, py));
+            previousX = px;
+            previousY = py;
+        }
+        return best;
+    }
+
+    /** Where an arrow starts and ends on screen: {x1, y1, x2, y2, curved (0 or 1), gap of the curve}. */
+    private double[] arrowEnds(GraphView t, Camera c, Edge a,
+                               GraphView.Visual o, GraphView.Visual d, boolean fromCenters) {
         List<String> siblings = t.graph.dependentsOf(a.source());
         List<String> parents = t.graph.dependenciesOf(a.target());
         boolean horizontal = t.layout.curvesConnections() && d.x > o.x;
@@ -574,13 +644,11 @@ public final class GraphRenderer {
             ex = d.x;
             ey = d.y;
         } else if (horizontal) {
-            // An open Módulo keeps the arrows on its own border, at the middle of its height (D-95).
             CardData from = t.cards.get(a.source());
             CardData to = t.cards.get(a.target());
             boolean fromOpen = from != null && showsExpanded(t, from) && ExpandedForms.applies(from);
             boolean toOpen = to != null && showsExpanded(t, to) && ExpandedForms.applies(to);
             sx = fromOpen ? o.x - Node.WIDTH / 2 + ExpandedForms.size(from)[0] : o.x + Node.WIDTH / 2;
-            // A curve leaves from the middle of its border; a straight arrow stays level, at the height of the card.
             sy = fromOpen && curved ? o.y - height(from) / 2 + ExpandedForms.size(from)[1] / 2 : o.y;
             ex = d.x - Node.WIDTH / 2;
             ey = toOpen && curved ? d.y - height(to) / 2 + ExpandedForms.size(to)[1] / 2 : d.y;
@@ -592,11 +660,22 @@ public final class GraphRenderer {
             ex = arrival[0];
             ey = arrival[1];
         }
-
         double x1 = c.screenX(sx);
-        double y1 = c.screenY(sy);
         double x2 = c.screenX(ex);
-        double y2 = c.screenY(ey);
+        return new double[]{x1, c.screenY(sy), x2, c.screenY(ey), curved ? 1 : 0,
+                Math.max(30 * c.scale(), (x2 - x1) / 2)};
+    }
+
+    private void drawArrow(GraphView t, GraphicsContext g, Camera c, Edge a,
+                              GraphView.Visual o, GraphView.Visual d, boolean fromCenters) {
+        // An open Módulo keeps the arrows on its own border, at the middle of its height (D-95); a curve
+        // leaves from the middle of its border, a straight arrow stays level, at the height of the card.
+        double[] ends = arrowEnds(t, c, a, o, d, fromCenters);
+        double x1 = ends[0];
+        double y1 = ends[1];
+        double x2 = ends[2];
+        double y2 = ends[3];
+        boolean curved = ends[4] == 1;
         double head = fromCenters ? 0 : Math.clamp(11 * c.scale(), 5, 13) * Math.max(1, t.parameters().arrowWidth / 2.2);
         double lineEnd = head * LINE_STOP;
         if (!curved) {

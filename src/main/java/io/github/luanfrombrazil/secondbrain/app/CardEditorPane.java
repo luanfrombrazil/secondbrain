@@ -450,6 +450,7 @@ final class CardEditorPane extends BorderPane {
 
     private Node dateFields(DateProperty date) {
         TextField name = new TextField(date.name());
+        name.setId("dates-field");
         name.setPromptText("Nome (prova, entrega...)");
         commitOnEnterOrLeave(name, text -> {
             if (!text.strip().equals(date.name())) {
@@ -738,12 +739,12 @@ final class CardEditorPane extends BorderPane {
             Tooltip.install(row, new Tooltip(video.url()));
             section.getChildren().add(row);
         }
-        section.getChildren().add(addField("Colar link do YouTube", text -> {
+        section.getChildren().add(withId("videos-field", addField("Colar link do YouTube", text -> {
             if (io.github.luanfrombrazil.secondbrain.video.YouTube.isVideo(text)) {
                 apply(() -> editor.addVideo(card, text));
                 host.fetchVideos(card);
             }
-        }));
+        })));
         return section;
     }
 
@@ -805,6 +806,7 @@ final class CardEditorPane extends BorderPane {
         Node box = addField("Adicionar da Biblioteca", text -> {
         });
         TextField field = (TextField) ((StackPane) box).getChildren().getFirst();
+        field.setId("bibliography-field");
         ContextMenu matches = new ContextMenu();
         matches.getStyleClass().add("work-matches");
         Runnable show = () -> {
@@ -984,6 +986,43 @@ final class CardEditorPane extends BorderPane {
     }
 
     /** "+ Adicionar..." that turns into a field: Enter adds, Esc gives up. */
+    /** The field inside an add box, named so Adicionar › can put the keyboard in it. */
+    private static Node withId(String id, Node box) {
+        ((StackPane) box).getChildren().getFirst().setId(id);
+        return box;
+    }
+
+    /**
+     * Adicionar › Data, Bibliografia or Vídeo: the section opens and its field takes the keyboard;
+     * a date is added on the day, open for editing.
+     */
+    void focusSection(String key) {
+        if (key.startsWith("dates:")) {
+            // Editar data…, from the calendar: that date open.
+            editingDate = key.substring("dates:".length());
+            key = "dates";
+        } else if ("dates".equals(key)) {
+            DateProperty date = DateProperty.onDay("Data", java.time.LocalDate.now());
+            editingDate = date.uid();
+            apply(() -> editor.addDate(card, date));
+        }
+        String section = key;
+        folded.remove(section);
+        refresh();
+        javafx.application.Platform.runLater(() -> {
+            Node field = box.lookup("#" + section + "-field");
+            if (field != null) {
+                field.requestFocus();
+                ScrollPane scroll = (ScrollPane) getCenter();
+                double height = box.getBoundsInLocal().getHeight() - scroll.getViewportBounds().getHeight();
+                if (height > 0) {
+                    double y = box.sceneToLocal(field.localToScene(0, 0)).getY();
+                    scroll.setVvalue(Math.clamp(y / height, 0, 1));
+                }
+            }
+        });
+    }
+
     private Node addField(String prompt, Consumer<String> onSubmit) {
         TextField field = new TextField();
         field.setPromptText(prompt);

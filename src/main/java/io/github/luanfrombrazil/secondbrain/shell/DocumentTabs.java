@@ -36,6 +36,10 @@ public final class DocumentTabs extends HBox {
 
         /** The + after the last tab: a new tab with the start page. */
         void add();
+
+        /** Right click on a tab: its menu. */
+        default void menu(String key, javafx.scene.Node owner, double screenX, double screenY) {
+        }
     }
 
     private final List<Tab> tabs = new ArrayList<>();
@@ -96,6 +100,10 @@ public final class DocumentTabs extends HBox {
                 } else if (e.getButton() == MouseButton.PRIMARY) {
                     host.select(tab.key());
                 }
+            });
+            box.setOnContextMenuRequested(e -> {
+                host.menu(tab.key(), box, e.getScreenX(), e.getScreenY());
+                e.consume();
             });
             Tooltip.install(box, new Tooltip(tab.title()));
             getChildren().add(box);

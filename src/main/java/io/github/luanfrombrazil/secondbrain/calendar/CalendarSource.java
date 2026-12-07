@@ -57,4 +57,26 @@ public interface CalendarSource {
 
     /** A double click on a date. */
     void openCard(String cardId);
+
+    /** Whether the entry is a date of a card, and not a reminder of no card. */
+    default boolean isCard(String cardId) {
+        return true;
+    }
+
+    /** Abrir nota, from the menu of a date. */
+    default void openNote(String cardId) {
+    }
+
+    /** Mostrar no grafo, from the menu of a date. */
+    default void showInGraph(String cardId) {
+    }
+
+    /** Editar data…: the card's editor, with the date open. */
+    default void editDate(String cardId, String dateUid) {
+        openCard(cardId);
+    }
+
+    /** Remover esta data: the card stays; a reminder goes away. */
+    default void removeDate(String cardId, String dateUid) {
+    }
 }

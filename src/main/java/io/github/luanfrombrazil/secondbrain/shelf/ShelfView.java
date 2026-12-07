@@ -1,6 +1,8 @@
 package io.github.luanfrombrazil.secondbrain.shelf;
 
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.ui.Icons;
+import io.github.luanfrombrazil.secondbrain.ui.Menus;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -113,6 +115,10 @@ public final class ShelfView extends BorderPane {
         default void reveal(String id) {
         }
 
+        /** Abrir com o programa padrão: the file in the program the system opens it with. */
+        default void openOutside(String id) {
+        }
+
         /** Files dropped on the shelf: they go into the Biblioteca, as that kind (null for the folder they land in). */
         default void filesDropped(java.util.List<java.nio.file.Path> files, Kind kind) {
         }
@@ -166,6 +172,12 @@ public final class ShelfView extends BorderPane {
     public ShelfView(Host host) {
         this.host = host;
         getStyleClass().add("shelf");
+        setOnContextMenuRequested(e -> {
+            if (!(e.getTarget() instanceof TextField)) {
+                shelfMenu().show(this, e.getScreenX(), e.getScreenY());
+                e.consume();
+            }
+        });
         Label title = new Label("Estante");
         title.getStyleClass().add("shelf-title");
         count.getStyleClass().add("home-meta");
@@ -548,7 +560,7 @@ public final class ShelfView extends BorderPane {
         box.getStyleClass().add("shelf-item");
         box.setOnContextMenuRequested(e -> {
             select(book.id());
-            kindMenu(book).show(box, e.getScreenX(), e.getScreenY());
+            coverMenu(book).show(box, e.getScreenX(), e.getScreenY());
             e.consume();
         });
         // A book dragged out of the shelf carries its file, as one from the file manager would.
@@ -770,18 +782,35 @@ public final class ShelfView extends BorderPane {
         return page;
     }
 
-    /** Right click on a cover: Livro, Slides or Artigo. */
-    private ContextMenu kindMenu(Book book) {
-        ContextMenu menu = new ContextMenu();
-        ToggleGroup group = new ToggleGroup();
+    /** Right click on a cover (menus de contexto, 8.1). */
+    ContextMenu coverMenu(Book book) {
+        String id = book.id();
+        java.nio.file.Path file = host.file(id);
+        List<MenuItem> kinds = new ArrayList<>();
         for (Kind option : Kind.values()) {
-            RadioMenuItem item = new RadioMenuItem(singular(option));
-            item.setToggleGroup(group);
-            item.setSelected(option == book.kind());
-            item.setOnAction(e -> host.classify(book.id(), option));
-            menu.getItems().add(item);
+            kinds.add(Menus.choice(singular(option), option == book.kind(), () -> host.classify(id, option)));
         }
-        return menu;
+        List<MenuItem> items = new ArrayList<>();
+        items.add(Menus.main("Continuar leitura", Shortcuts.OPEN_CARD, () -> host.open(id)));
+        items.add(Menus.disabled(Menus.item("Abrir com o programa padrão", () -> host.openOutside(id)), file == null));
+        items.add(Menus.line());
+        items.add(Menus.sub("Tipo", kinds));
+        items.add(Menus.line());
+        if (book.citation() != null) {
+            items.add(Menus.item("Copiar citação BibTeX", () -> host.copy(book.citation())));
+        }
+        items.add(Menus.item("Copiar chave \\cite", () -> host.copy("\\cite{" + id + "}")));
+        items.add(Menus.line());
+        items.add(Menus.disabled(Menus.item("Mostrar na pasta do Windows", Shortcuts.SHOW_IN_FOLDER, () -> host.reveal(id)),
+                file == null));
+        items.add(Menus.disabled(Menus.item("Copiar caminho", Shortcuts.COPY_PATH,
+                () -> host.copy(file == null ? "" : file.toString())), file == null));
+        return Menus.menu(items);
+    }
+
+    /** Right click on the shelf, off the covers (8.2). */
+    private ContextMenu shelfMenu() {
+        return Menus.menu(List.of(Menus.item("Abrir a pasta da biblioteca", host::openFolder)));
     }
 
     /** The same choice in the panel, as three small buttons. */
