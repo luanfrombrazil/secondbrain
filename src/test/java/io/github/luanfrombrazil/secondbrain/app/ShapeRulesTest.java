@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Which shapes a card may take (D-109). */
+/** Which shapes a card may take (D-111). */
 class ShapeRulesTest {
 
     @TempDir

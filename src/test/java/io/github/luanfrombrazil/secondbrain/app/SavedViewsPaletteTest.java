@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The saved views have no menu on the bar, only the filter; they are saved, opened and deleted
- * from the palette (D-110), and a view saved before still opens from there.
+ * from the palette (D-112), and a view saved before still opens from there.
  * Only runs with: mvn test -Dcapture=true -Dtest=SavedViewsPaletteTest
  */
 @EnabledIfSystemProperty(named = "capture", matches = "true")

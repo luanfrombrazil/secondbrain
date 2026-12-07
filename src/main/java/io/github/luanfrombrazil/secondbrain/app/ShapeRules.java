@@ -7,7 +7,7 @@ import io.github.luanfrombrazil.secondbrain.property.VideosProperty;
 import java.util.Collection;
 
 /**
- * Which shapes a card may take (D-105, D-109): a shape is offered only when the card has what the
+ * Which shapes a card may take (D-105, D-111): a shape is offered only when the card has what the
  * shape shows. The menus, the card editor and the change of type all ask here.
  * <ul>
  *     <li>A card with an inner graph is a Módulo, and nothing else.</li>

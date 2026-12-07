@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The Explorador is a view in the center with the vault's files in detail, and the side panel
- * opens and closes only by its own button, kept between sessions (D-111).
+ * opens and closes only by its own button, kept between sessions (D-113).
  * Only runs with: mvn test -Dcapture=true -Dtest=ExplorerViewCaptureTest
  */
 @EnabledIfSystemProperty(named = "capture", matches = "true")

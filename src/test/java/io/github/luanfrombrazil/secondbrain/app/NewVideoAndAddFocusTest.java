@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 /**
- * Novo › Vídeo asks for the link, and nothing but a link takes the new card away (D-109);
+ * Novo › Vídeo asks for the link, and nothing but a link takes the new card away (D-111);
  * Adicionar › puts the keyboard in the field of its section, even with another card open.
  * Only runs with: mvn test -Dcapture=true -Dtest=NewVideoAndAddFocusTest
  */

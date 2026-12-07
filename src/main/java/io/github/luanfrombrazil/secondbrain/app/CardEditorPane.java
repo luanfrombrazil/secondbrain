@@ -320,7 +320,7 @@ final class CardEditorPane extends BorderPane {
         // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.
         CardShape shape = TrackGraphBridge.shape(track, card);
         if (card.innerCards().isEmpty()) {
-            // Only the shapes the card can have (D-109): Vídeo waits for a video.
+            // Only the shapes the card can have (D-111): Vídeo waits for a video.
             chips.getChildren().add(chip(SHAPES.stream().filter(c -> c.id().equals(shape.key())
                             || ShapeRules.allowed(card, CardShape.fromKey(c.id()))).toList(),
                     shape.key(),

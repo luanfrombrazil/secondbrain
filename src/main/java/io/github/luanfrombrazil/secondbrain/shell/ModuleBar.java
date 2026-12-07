@@ -63,7 +63,7 @@ public final class ModuleBar extends VBox {
         default void panelOnRight(boolean right) {
         }
 
-        /** The side panel's button on top of the bar, there while the panel is closed (D-111). */
+        /** The side panel's button on top of the bar, there while the panel is closed (D-113). */
         default void expandPanel() {
         }
     }

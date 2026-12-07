@@ -140,7 +140,7 @@ class ListAndFilterMouseTest {
         hands.check(() -> !view.graphView().currentLayout().name().equals(first[0]), () -> "the layout did not come back");
     }
 
-    /** Abrir visualização › name, from the palette (D-110). */
+    /** Abrir visualização › name, from the palette (D-112). */
     private void paletteView(String name) {
         List<javafx.scene.control.MenuItem> items = new java.util.ArrayList<>();
         ContextMenus.flatten(view.viewItems(), "", items);
