@@ -92,6 +92,10 @@ final class SettingsWindow {
         }
     }
 
+    void hide() {
+        stage.hide();
+    }
+
     /** For tests: the window's scene, to take a picture of it. */
     Scene scene() {
         return stage.getScene();

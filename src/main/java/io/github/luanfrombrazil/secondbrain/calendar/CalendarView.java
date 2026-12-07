@@ -367,7 +367,8 @@ public final class CalendarView extends BorderPane {
     /** Right click on an empty day or hour (7.2). */
     private javafx.scene.control.ContextMenu cellMenu(Node target, LocalDate day, LocalTime hour, double screenX, double screenY) {
         return Menus.menu(List.of(
-                Menus.item("Novo card aqui", () -> showCreator(target, day, hour, null, screenX, screenY)),
+                Menus.disabled(Menus.item("Novo card aqui", () -> showCreator(target, day, hour, null, screenX, screenY)),
+                        !source.canCreateCard()),
                 Menus.item("Novo lembrete aqui", () -> {
                     asReminder = true;
                     showCreator(target, day, hour, null, screenX, screenY);
@@ -395,10 +396,11 @@ public final class CalendarView extends BorderPane {
         card.setToggleGroup(kinds);
         reminder.setToggleGroup(kinds);
         card.setSelected(true);
-        if (asReminder) {
+        if (asReminder || !source.canCreateCard()) {
             reminder.setSelected(true);
             asReminder = false;
         }
+        card.setDisable(!source.canCreateCard());
         kinds.selectedToggleProperty().addListener((o, was, now) -> {
             if (now == null) {
                 was.setSelected(true);

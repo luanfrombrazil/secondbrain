@@ -862,6 +862,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         explorerView.show(rows.items());
     }
 
+    /** The vault with no track: a + and Nova trilha, in the middle of the space. */
+    javafx.scene.Node emptyState() {
+        Button add = new Button("Nova trilha", io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 16));
+        add.getStyleClass().add("empty-state-button");
+        add.setOnAction(e -> createTrack());
+        StackPane pane = new StackPane(add);
+        pane.getStyleClass().add("empty-state");
+        return pane;
+    }
+
     /** For tests: the Explorador in the center. */
     io.github.luanfrombrazil.secondbrain.explorer.ExplorerView explorerView() {
         return explorerView;
@@ -870,6 +880,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private javafx.scene.Node viewArea() {
         if (openView == null) {
             return homeView;
+        }
+        // With no track, the views of a track and an empty Explorador show only the way to make one.
+        if (editor == null && TRACK_VIEWS.contains(openView)
+                || EXPLORER.equals(openView) && vault.tracks().isEmpty()) {
+            return emptyState();
         }
         return switch (openView) {
             case "calendar" -> calendarView;
@@ -910,7 +925,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         } else if (node != noteArea) {
             workspace.setRight(null);
         }
-        boolean onTrack = shownModule() != null;
+        boolean onTrack = shownModule() != null && editor != null;
         path.setVisible(onTrack);
         path.setManaged(onTrack);
         pathDivider.setVisible(onTrack);
@@ -1829,7 +1844,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             items.add(command("Buscar livro", "", () -> searchLibrary(null, "")));
             items.add(command("Compor documento", "", this::composeDocument));
         }
-        items.add(command("Preâmbulo da trilha", "", this::editPreamble));
+        if (editor != null) {
+            items.add(command("Preâmbulo da trilha", "", this::editPreamble));
+        }
         items.add(command("Configurações", "", this::openSettings));
         // What the right-click menus offer here: the selected cards, the graph, the open tab (rule 7).
         List<javafx.scene.control.MenuItem> actions = new ArrayList<>(paletteActions());
@@ -1851,7 +1868,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     /** The items of the menus that apply now, flattened for the palette. */
     List<javafx.scene.control.MenuItem> paletteActions() {
         List<javafx.scene.control.MenuItem> actions = new ArrayList<>();
-        if (activeDoc == null && "graph".equals(openView)) {
+        if (activeDoc == null && "graph".equals(openView) && editor != null) {
             actions.addAll(contextMenus.paletteItems());
         }
         if (activeDoc != null) {
@@ -1964,7 +1981,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private javafx.scene.Node trackPage(java.util.function.Function<Track, javafx.scene.Node> page) {
         Track track = settingsTrack();
         if (track == null) {
-            return new VBox();
+            Button add = new Button("Nova trilha", io.github.luanfrombrazil.secondbrain.ui.Icons.icon("plus", 16));
+            add.getStyleClass().addAll("empty-state-button", "settings-empty");
+            add.setOnAction(e -> {
+                settingsWindow.hide();
+                createTrack();
+            });
+            return new VBox(add);
         }
         ComboBox<Track> choice = new ComboBox<>();
         choice.getItems().setAll(vault.tracks());
@@ -3101,6 +3124,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (!confirmByName(track)) {
             return;
         }
+        removeTrack(track);
+    }
+
+    /** Takes the track out, with no question: the last one too, leaving the vault empty. */
+    void removeTrack(Track track) {
         attempt(() -> {
             for (Doc doc : List.copyOf(docs)) {
                 if (doc.note() && locate(doc.card().id()).map(found -> found.track() == track).orElse(false)) {
@@ -3122,13 +3150,16 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 } else {
                     graphView.show(new io.github.luanfrombrazil.secondbrain.graph.Graph(List.of(), List.of(), List.of()),
                             Map.of(), List.of());
-                    openView = null;
-                    if (activeDoc == null) {
-                        showCenter(viewArea());
-                    }
                 }
             }
             rebuildExplorer();
+            // The open view stays, now with the empty state when no track is left.
+            if (activeDoc == null && openView != null) {
+                if (EXPLORER.equals(openView)) {
+                    refreshExplorerView();
+                }
+                showCenter(viewArea());
+            }
             saveSettings();
             status.setText("Trilha apagada. A pasta foi para a lixeira.");
         });
@@ -3720,6 +3751,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         editors.put(track, editor);
         editor.open(null);
         showLevel(true);
+        // The first track of an empty vault takes the place of the empty state.
+        if (activeDoc == null && workspace.getCenter() != null
+                && workspace.getCenter().getStyleClass().contains("empty-state")) {
+            if (EXPLORER.equals(openView)) {
+                refreshExplorerView();
+            }
+            showCenter(viewArea());
+        }
     }
 
     private void reveal(Entry entry) {
@@ -4231,6 +4270,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     @Override
     public void openToday() {
         openTodayNote();
+    }
+
+    @Override
+    public boolean canCreateCard() {
+        return editor != null;
     }
 
     /** The filter of the calendar's view is of the open track, and holds for the cards of all of them. */

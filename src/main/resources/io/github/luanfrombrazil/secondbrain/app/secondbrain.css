@@ -3006,3 +3006,24 @@
     -fx-font-size: 11px;
     -fx-text-fill: -sb-text-3;
 }
+
+/* Acervo sem trilhas: só o caminho para criar uma. */
+.empty-state {
+    -fx-background-color: -sb-app;
+}
+.empty-state-button {
+    -fx-background-color: transparent;
+    -fx-border-color: -sb-border;
+    -fx-border-style: segments(4, 4);
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 14 22 14 18;
+    -fx-graphic-text-gap: 8;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+.empty-state-button:hover {
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: -sb-text;
+}

@@ -47,6 +47,11 @@ public interface CalendarSource {
     default void setDateEnd(String cardId, String dateUid, LocalTime end) {
     }
 
+    /** False while the vault has no track, so a card has nowhere to go. */
+    default boolean canCreateCard() {
+        return true;
+    }
+
     /** A reminder of no card, made where a card would be. */
     default void createReminder(String text, LocalDate day, LocalTime time) {
     }
