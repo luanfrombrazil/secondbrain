@@ -2959,3 +2959,50 @@
 .tex-code .tex-placeholder {
     -fx-fill: -sb-text-3;
 }
+
+/* The Explorador in the center (D-111): the vault's files in detail, as the start page. */
+.explorer-view,
+.explorer-view > .viewport,
+.explorer-page {
+    -fx-background-color: -sb-app;
+}
+
+.explorer-header {
+    -fx-border-color: -sb-border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.explorer-column {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+
+.explorer-row {
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.explorer-row:hover {
+    -fx-background-color: -sb-panel;
+}
+
+.explorer-row.selected {
+    -fx-background-color: -sb-selected;
+}
+
+.explorer-name {
+    -fx-text-fill: -sb-text;
+}
+
+.explorer-meta {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+}
+
+.explorer-mono {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 11px;
+    -fx-text-fill: -sb-text-3;
+}

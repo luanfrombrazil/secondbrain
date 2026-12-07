@@ -62,6 +62,29 @@ public final class ModuleBar extends VBox {
         /** "Mover painel lateral": true puts the side panel on the right of the center. */
         default void panelOnRight(boolean right) {
         }
+
+        /** The side panel's button on top of the bar, there while the panel is closed (D-111). */
+        default void expandPanel() {
+        }
+    }
+
+    private final Button panelButton = new Button();
+    private boolean panelClosed;
+
+    /** Shows the side panel's button on top of the bar: only while the panel is closed. */
+    public void showPanelButton(boolean closed) {
+        panelClosed = closed;
+        rebuild();
+    }
+
+    /** For tests: whether the side panel's button is on the bar. */
+    public boolean panelButtonShown() {
+        return top.getChildren().contains(panelButton);
+    }
+
+    /** For tests: a click on the side panel's button. */
+    public void clickPanelButton() {
+        panelButton.fire();
     }
 
     private final List<BarModule> modules;
@@ -185,6 +208,19 @@ public final class ModuleBar extends VBox {
         top.getChildren().clear();
         bottom.getChildren().clear();
         buttons.clear();
+        if (panelClosed) {
+            panelButton.getStyleClass().setAll("button", "module-button", "panel-button");
+            panelButton.setFocusTraversable(false);
+            panelButton.setTooltip(new Tooltip("Expandir o painel lateral"));
+            panelButton.setAccessibleText("Painel lateral");
+            StackPane graphic = new StackPane(Icons.icon("panel", ICON, IDLE));
+            graphic.setMinSize(WIDTH, 40);
+            graphic.setPrefSize(WIDTH, 40);
+            graphic.setMaxSize(WIDTH, 40);
+            panelButton.setGraphic(graphic);
+            panelButton.setOnAction(e -> host.expandPanel());
+            top.getChildren().add(panelButton);
+        }
         for (BarModule module : modules) {
             if (hidden.contains(module.id())) {
                 continue;

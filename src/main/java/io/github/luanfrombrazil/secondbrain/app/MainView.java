@@ -185,6 +185,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String HIDDEN_MODULES = "hiddenModules";
     private static final String BAR_ON_RIGHT = "moduleBarOnRight";
     private static final String PANEL_ON_RIGHT = "sidePanelOnRight";
+    private static final String SIDE_COLLAPSED = "sidePanelCollapsed";
     /** What a track without its own display uses, and what a new track starts with (item 19). */
     private static final String DEFAULT_DISPLAY = "defaultDisplay";
     private Track.Display defaultDisplay = Track.Display.NONE;
@@ -274,6 +275,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         io.github.luanfrombrazil.secondbrain.note.NoteEditorPane.setVimOn(Boolean.TRUE.equals(saved.get(VIM)));
         barOnRight = Boolean.TRUE.equals(saved.get(BAR_ON_RIGHT));
         panelOnRight = Boolean.TRUE.equals(saved.get(PANEL_ON_RIGHT));
+        sideCollapsed = Boolean.TRUE.equals(saved.get(SIDE_COLLAPSED));
         if (saved.get(DEFAULT_DISPLAY) instanceof Map<?, ?> shown) {
             defaultDisplay = new Track.Display(shown.get("layout") instanceof String l ? l : null,
                     shown.get("backdrop") instanceof String b ? b : null,
@@ -341,6 +343,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     }
 
                     @Override
+                    public void expandPanel() {
+                        setExplorerCollapsed(false);
+                    }
+
+                    @Override
                     public void hiddenChanged(java.util.Set<String> hidden) {
                         moduleHidden(hidden);
                     }
@@ -377,6 +384,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         expandedExplorer = explorerPanel();
         sidePanel.getChildren().setAll(expandedExplorer);
         arrangeSides();
+        moduleBar.showPanelButton(sideCollapsed);
         // The center shrinks before the side panel and the module bar, which keep their width.
         workspace.setMinWidth(0);
         noteArea.setMinWidth(0);
@@ -724,7 +732,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String VAULT = "vault";
     private static final String FOCUS = "focus";
     private static final String SHELF = "shelf";
-    private static final List<String> VIEWS = List.of("graph", "kanban", LIST, "calendar", SHELF);
+    private static final List<String> VIEWS = List.of(EXPLORER, "graph", "kanban", LIST, "calendar", SHELF);
     /** The views of a track, where the card editor and the filter belong. */
     private static final List<String> TRACK_VIEWS = List.of("graph", "kanban", LIST);
     private static final String CALENDAR = "calendar";
@@ -734,7 +742,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         var panel = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.PANEL;
         var action = io.github.luanfrombrazil.secondbrain.shell.BarModule.Kind.ACTION;
         return List.of(
-                new io.github.luanfrombrazil.secondbrain.shell.BarModule(EXPLORER, "Explorador", "folder", shift(KeyCode.E), panel, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(EXPLORER, "Explorador", "folder", shift(KeyCode.E), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("graph", "Grafo", "graph", shift(KeyCode.G), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("kanban", "Kanban", "kanban", shift(KeyCode.K), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(LIST, "Lista", "list", shift(KeyCode.I), view, false),
@@ -792,8 +800,71 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             refreshCalendar();
         } else if (SHELF.equals(id)) {
             scanLibrary();
+        } else if (EXPLORER.equals(id)) {
+            refreshExplorerView();
         }
         showCenter(viewArea());
+    }
+
+    /**
+     * The Explorador in the center (D-111): the files of the vault in detail. A row works as in
+     * the side panel: a card opens with its note, a track in the graph, a file in its program.
+     */
+    private final io.github.luanfrombrazil.secondbrain.explorer.ExplorerView explorerView =
+            new io.github.luanfrombrazil.secondbrain.explorer.ExplorerView(new io.github.luanfrombrazil.secondbrain.explorer.ExplorerView.Host() {
+                @Override
+                public void open(io.github.luanfrombrazil.secondbrain.explorer.ExplorerView.Item item) {
+                    Object ref = explorerRefs.get(item.id());
+                    if (ref instanceof Card card) {
+                        openCardNote(card.id());
+                    } else if (ref instanceof Track track) {
+                        attempt(() -> openTrack(track));
+                        showView("graph");
+                    } else if (ref instanceof java.nio.file.Path file) {
+                        openOutside(file);
+                    }
+                }
+
+                @Override
+                public void menu(io.github.luanfrombrazil.secondbrain.explorer.ExplorerView.Item item, javafx.scene.Node at,
+                                 double screenX, double screenY) {
+                    Object ref = explorerRefs.get(item.id());
+                    if (ref instanceof Card card) {
+                        contextMenus.explorerCard(card.id(), at, screenX, screenY);
+                    } else if (ref instanceof Track track && track != vault.inbox()) {
+                        contextMenus.explorerTrack(track, at, screenX, screenY);
+                    } else if (ref instanceof java.nio.file.Path file) {
+                        Menus.menu(List.of(Menus.main("Abrir com o programa padrão", null, () -> openOutside(file)),
+                                Menus.item("Mostrar na pasta", () -> showInFolder(file)),
+                                Menus.item("Copiar caminho", () -> copyText(file.toString())))).show(at, screenX, screenY);
+                    } else {
+                        contextMenus.explorerSpace(at, screenX, screenY);
+                    }
+                }
+
+                @Override
+                public void spaceMenu(javafx.scene.Node at, double screenX, double screenY) {
+                    contextMenus.explorerSpace(at, screenX, screenY);
+                }
+            });
+    private Map<String, Object> explorerRefs = Map.of();
+
+    private void refreshExplorerView() {
+        java.nio.file.Path library;
+        try {
+            library = vault.libraryFolder();
+        } catch (IOException e) {
+            library = null;
+        }
+        ExplorerBridge.Rows rows = ExplorerBridge.build(vault.root(), tracksAndInbox().stream()
+                .filter(t -> t != vault.inbox() || !t.cards().isEmpty()).toList(), library);
+        explorerRefs = rows.refs();
+        explorerView.show(rows.items());
+    }
+
+    /** For tests: the Explorador in the center. */
+    io.github.luanfrombrazil.secondbrain.explorer.ExplorerView explorerView() {
+        return explorerView;
     }
 
     private javafx.scene.Node viewArea() {
@@ -805,6 +876,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             case "kanban" -> kanbanView;
             case LIST -> listView;
             case SHELF -> shelfView;
+            case EXPLORER -> explorerView;
             default -> graphArea;
         };
     }
@@ -865,15 +937,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         documentTabs.setTabs(docs.stream().map(this::tab).toList(), activeDoc == null ? null : activeDoc.key());
     }
 
-    /** The blue mark: the module in the center or, on the start page and documents, the open side panel. */
+    /** The blue mark: the module in the center; none on the start page and documents (D-111). */
     private void refreshBarMark() {
-        if (activeDoc == null && openView != null) {
-            moduleBar.setActive(openView);
-        } else if (sideCollapsed) {
-            moduleBar.setActive(null);
-        } else {
-            moduleBar.setActive(EXPLORER);
-        }
+        moduleBar.setActive(activeDoc == null ? openView : null);
     }
 
     private io.github.luanfrombrazil.secondbrain.shell.DocumentTabs.Tab tab(Doc doc) {
@@ -2169,10 +2235,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 showCenter(viewArea());
             }
         }
-        boolean explorerGone = hidden.contains(EXPLORER) && sidePanel.getChildren().contains(expandedExplorer);
-        if (explorerGone) {
-            setExplorerCollapsed(true);
-        }
         saveSettings();
     }
 
@@ -3219,7 +3281,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
         Button add = iconButton("plus", "Nova trilha");
         add.setOnAction(e -> createTrack());
-        Button collapse = iconButton("panel", "Recolher o explorador");
+        Button collapse = iconButton("panel", "Recolher o painel lateral");
         collapse.setOnAction(e -> setExplorerCollapsed(true));
         Pane space = new Pane();
         HBox.setHgrow(space, Priority.ALWAYS);
@@ -3522,10 +3584,23 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /** Collapsed, only the module bar is left on the side; only the room on screen changes. */
+    /**
+     * The side panel opens and closes only by its own button (D-111): on top of the bar while it
+     * is closed, in the corner of the panel's header while it is open. Kept between sessions.
+     */
     void setExplorerCollapsed(boolean collapsed) {
+        boolean changed = sideCollapsed != collapsed;
         sideCollapsed = collapsed;
         arrangeSides();
         refreshBarMark();
+        moduleBar.showPanelButton(collapsed);
+        if (changed) {
+            saveSettings();
+        }
+    }
+
+    boolean sideCollapsed() {
+        return sideCollapsed;
     }
 
     /** Ctrl F outside a note: the explorer opens, with its search field ready. */
@@ -3749,6 +3824,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             root.getChildren().add(new TreeItem<>(new Entry(null, null, null)));
         }
         explorer.setRoot(root);
+        if (activeDoc == null && EXPLORER.equals(openView)) {
+            refreshExplorerView();
+        }
     }
 
     /** While searching, every card whose title matches shows, with the cards above it, at any depth. */
@@ -5147,6 +5225,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             settings.put(HIDDEN_MODULES, new ArrayList<>(moduleBar.hidden()));
             settings.put(BAR_ON_RIGHT, barOnRight);
             settings.put(PANEL_ON_RIGHT, panelOnRight);
+            settings.put(SIDE_COLLAPSED, sideCollapsed);
             Map<String, Object> shown = new HashMap<>();
             if (defaultDisplay.layout() != null) {
                 shown.put("layout", defaultDisplay.layout());
