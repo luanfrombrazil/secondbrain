@@ -9,7 +9,7 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 
 /**
- * Ctrl Alt Espaço in any program of Windows, through user32 itself. The shortcut belongs to the thread
+ * The shortcut of the inbox (Ctrl Alt Espaço by default) in any program of Windows, through user32 itself. The shortcut belongs to the thread
  * that asks for it, which then waits for it.
  */
 public final class WindowsKeys implements AutoCloseable {
@@ -30,6 +30,7 @@ public final class WindowsKeys implements AutoCloseable {
     private static final long MESSAGE_SIZE = 48;
 
     private final MethodHandle registerHotKey;
+    private final MethodHandle unregisterHotKey;
     private final MethodHandle getMessage;
     private final MethodHandle postThreadMessage;
     private final MethodHandle keyState;
@@ -44,6 +45,8 @@ public final class WindowsKeys implements AutoCloseable {
         SymbolLookup kernel = SymbolLookup.libraryLookup("kernel32", Arena.global());
         registerHotKey = linker.downcallHandle(user.findOrThrow("RegisterHotKey"), FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+        unregisterHotKey = linker.downcallHandle(user.findOrThrow("UnregisterHotKey"), FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
         getMessage = linker.downcallHandle(user.findOrThrow("GetMessageW"), FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
         postThreadMessage = linker.downcallHandle(user.findOrThrow("PostThreadMessageW"), FunctionDescriptor.of(
@@ -58,30 +61,100 @@ public final class WindowsKeys implements AutoCloseable {
                 FunctionDescriptor.of(ValueLayout.JAVA_INT));
     }
 
-    /** Null outside Windows. The action runs on the thread of the shortcut. */
-    public static WindowsKeys listen(java.util.function.Consumer<WindowsKeys> action) {
+    /**
+     * Null outside Windows. The action runs on the thread of the shortcut; taken is told, with the
+     * keys, each time they cannot be registered because another program holds them.
+     */
+    public static WindowsKeys listen(javafx.scene.input.KeyCombination keys, java.util.function.Consumer<WindowsKeys> action,
+                                     java.util.function.Consumer<javafx.scene.input.KeyCombination> taken) {
         if (!System.getProperty("os.name").startsWith("Windows")) {
             return null;
         }
-        WindowsKeys keys = new WindowsKeys();
-        Thread thread = new Thread(() -> keys.loop(action), "shortcut");
+        WindowsKeys listener = new WindowsKeys();
+        listener.wanted = keys;
+        listener.taken = taken;
+        Thread thread = new Thread(() -> listener.loop(action), "shortcut");
         thread.setDaemon(true);
         thread.start();
-        return keys;
+        return listener;
     }
+
+    private volatile javafx.scene.input.KeyCombination wanted;
+    private java.util.function.Consumer<javafx.scene.input.KeyCombination> taken = keys -> {
+    };
+
+    /** Other keys: registered again on the thread of the shortcut, which owns them. */
+    public void use(javafx.scene.input.KeyCombination keys) {
+        if (java.util.Objects.equals(keys, wanted)) {
+            return;
+        }
+        wanted = keys;
+        try {
+            int ignored = (int) postThreadMessage.invokeExact(threadId, WM_REGISTER, 0L, 0L);
+        } catch (Throwable e) {
+            System.err.println("Shortcut: " + e);
+        }
+    }
+
+    /** Asks the thread to register the keys again. */
+    private static final int WM_REGISTER = 0x8001;
+
+    private void register() throws Throwable {
+        int ignored = (int) unregisterHotKey.invokeExact(MemorySegment.NULL, 1);
+        javafx.scene.input.KeyCombination keys = wanted;
+        int[] hotKey = hotKey(keys);
+        if (hotKey == null) {
+            return;
+        }
+        int registered = (int) registerHotKey.invokeExact(MemorySegment.NULL, 1, hotKey[0] | NO_REPEAT, hotKey[1]);
+        if (registered == 0) {
+            taken.accept(keys);
+        }
+    }
+
+    /**
+     * The modifiers and the virtual key of Windows for these keys, or null when they cannot be a
+     * shortcut of the whole system: none, or without Ctrl, Alt or Windows.
+     */
+    static int[] hotKey(javafx.scene.input.KeyCombination keys) {
+        if (!(keys instanceof javafx.scene.input.KeyCodeCombination combination)) {
+            return null;
+        }
+        int modifiers = 0;
+        if (combination.getAlt() == javafx.scene.input.KeyCombination.ModifierValue.DOWN) {
+            modifiers |= ALT;
+        }
+        if (combination.getControl() == javafx.scene.input.KeyCombination.ModifierValue.DOWN
+                || combination.getShortcut() == javafx.scene.input.KeyCombination.ModifierValue.DOWN) {
+            modifiers |= CONTROL;
+        }
+        if (combination.getShift() == javafx.scene.input.KeyCombination.ModifierValue.DOWN) {
+            modifiers |= SHIFT;
+        }
+        if (combination.getMeta() == javafx.scene.input.KeyCombination.ModifierValue.DOWN) {
+            modifiers |= WINDOWS;
+        }
+        if ((modifiers & (ALT | CONTROL | WINDOWS)) == 0) {
+            return null;
+        }
+        // The codes of JavaFX are the virtual keys of Windows for letters, digits, space and F keys.
+        return new int[]{modifiers, combination.getCode().getCode()};
+    }
+
+    private static final int SHIFT = 4;
+    private static final int WINDOWS = 8;
 
     private void loop(java.util.function.Consumer<WindowsKeys> action) {
         try (Arena arena = Arena.ofConfined()) {
             threadId = (int) currentThread.invokeExact();
-            int registered = (int) registerHotKey.invokeExact(MemorySegment.NULL, 1, CONTROL | ALT | NO_REPEAT, SPACE);
-            if (registered == 0) {
-                System.err.println("Ctrl Alt Espaço is taken by another program");
-                return;
-            }
+            register();
             MemorySegment message = arena.allocate(MESSAGE_SIZE, 8);
             while ((int) getMessage.invokeExact(message, MemorySegment.NULL, 0, 0) > 0) {
-                if (message.get(ValueLayout.JAVA_INT, MESSAGE_OFFSET) == WM_HOTKEY) {
+                int kind = message.get(ValueLayout.JAVA_INT, MESSAGE_OFFSET);
+                if (kind == WM_HOTKEY) {
                     action.accept(this);
+                } else if (kind == WM_REGISTER) {
+                    register();
                 }
             }
         } catch (Throwable e) {

@@ -299,7 +299,8 @@ public final class NoteEditorPane extends BorderPane {
         this.title = title;
         this.cacheFolder = cacheFolder;
 
-        code = new CodeArea(NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8))) {
+        known = Files.readString(texFile.get(), StandardCharsets.UTF_8);
+        code = new CodeArea(NoteDocument.source(known)) {
             /** Pasted lines keep their nesting, moved to the indent of the place. */
             @Override
             public void paste() {
@@ -1032,14 +1033,20 @@ public final class NoteEditorPane extends BorderPane {
      * asks whether to reload it or keep this version (D-63).
      */
     public void externalChange() {
-        String onDisk;
+        String raw;
         try {
-            onDisk = NoteDocument.source(Files.readString(texFile.get(), StandardCharsets.UTF_8));
+            raw = Files.readString(texFile.get(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             status.setText("A nota não está mais no disco.");
             return;
         }
+        // The app's own save, seen by the watcher a moment later: the text typed since then is not a conflict.
+        if (raw.equals(known) || conflict != null) {
+            return;
+        }
+        String onDisk = NoteDocument.source(raw);
         if (onDisk.equals(code.getText().strip())) {
+            known = raw;
             return;
         }
         typingPause.stop();
@@ -1049,15 +1056,45 @@ public final class NoteEditorPane extends BorderPane {
                 "A nota foi alterada fora do app. Recarregar a versão do disco ou manter a que está aqui?",
                 reload, keep);
         alert.setHeaderText("Nota alterada por fora");
-        alert.initOwner(getScene().getWindow());
-        if (alert.showAndWait().orElse(keep) == reload) {
-            code.replaceText(onDisk);
-            typingPause.stop();
-            status.setText("Recarregada do disco");
-        } else {
-            saveNow();
-            status.setText("Mantida a sua versão");
+        if (getScene() != null) {
+            alert.initOwner(getScene().getWindow());
         }
+        conflict = alert;
+        // Not waited for: the change is seen from an animation, where a dialog cannot block.
+        alert.setOnHidden(e -> {
+            conflict = null;
+            if (alert.getResult() == reload) {
+                String latest = raw;
+                try {
+                    latest = Files.readString(texFile.get(), StandardCharsets.UTF_8);
+                } catch (IOException ignored) {
+                    // the version read before stays
+                }
+                known = latest;
+                code.replaceText(NoteDocument.source(latest));
+                typingPause.stop();
+                status.setText("Recarregada do disco");
+            } else {
+                known = null;
+                saveNow();
+                status.setText("Mantida a sua versão");
+            }
+        });
+        javafx.application.Platform.runLater(() -> {
+            if (conflict == alert && !alert.isShowing()) {
+                alert.show();
+            }
+        });
+    }
+
+    /** The file as the app last read or wrote it: a change seen with this text is the app's own. */
+    private String known;
+    /** The question about a change from outside, while it is open: one at a time for the note. */
+    private Alert conflict;
+
+    /** For tests: the question about a change from outside, or null. */
+    Alert conflict() {
+        return conflict;
     }
 
     /** Reading shows the paper alone, saved and compiled from what is in the editor now. */
@@ -1087,6 +1124,7 @@ public final class NoteEditorPane extends BorderPane {
                 Files.writeString(texFile.get(), text, StandardCharsets.UTF_8);
                 onSaved.run();
             }
+            known = text;
         } catch (IOException e) {
             status.setText("Erro ao salvar: " + e.getMessage());
         }

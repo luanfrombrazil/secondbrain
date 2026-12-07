@@ -239,6 +239,58 @@ class NoteEditorKeysTest {
         });
     }
 
+    @Test
+    void theAppsOwnSaveIsNotAChangeFromOutside() throws Exception {
+        run("texto", pane -> {
+            CodeArea code = pane.area();
+            code.appendText(" salvo");
+            pane.saveNow();
+            // Typed after the save, before the watcher tells of it.
+            code.appendText(" e mais");
+            pane.externalChange();
+            check(pane.conflict() == null, "the app's own save was taken for a change from outside");
+        });
+    }
+
+    @Test
+    void aChangeFromOutsideAsksOnceWithoutBlockingTheAnimation() throws Exception {
+        run("texto", pane -> {
+            try {
+                Path tex = pane.texFile();
+                Files.writeString(tex, Files.readString(tex).replace("texto", "mudado por fora"));
+                // As the folder watcher does: from the end of an animation, twice in a row.
+                Throwable[] failed = new Throwable[1];
+                Object key = new Object();
+                javafx.animation.PauseTransition pause = new javafx.animation.PauseTransition(javafx.util.Duration.millis(1));
+                pause.setOnFinished(e -> {
+                    try {
+                        pane.externalChange();
+                        pane.externalChange();
+                    } catch (Throwable t) {
+                        failed[0] = t;
+                    }
+                    Platform.runLater(() -> Platform.exitNestedEventLoop(key, null));
+                });
+                pause.play();
+                Platform.enterNestedEventLoop(key);
+                check(failed[0] == null, "the change from outside failed in the animation: " + failed[0]);
+                javafx.scene.control.Alert asked = pane.conflict();
+                check(asked != null, "the change from outside was not asked about");
+                waitForLater();
+                check(asked.isShowing(), "the question did not show");
+                pane.externalChange();
+                check(pane.conflict() == asked, "a second question opened for the same note");
+                asked.setResult(asked.getButtonTypes().getLast());
+                asked.close();
+                check(pane.conflict() == null, "the question stayed after the answer");
+                check(Files.readString(tex).contains("texto") && !Files.readString(tex).contains("mudado"),
+                        "keeping my version did not write it");
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
     /** Lets what the editor left for later run. */
     static void waitForLater() {
         Object key = new Object();

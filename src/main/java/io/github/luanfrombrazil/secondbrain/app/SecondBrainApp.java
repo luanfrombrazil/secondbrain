@@ -2,6 +2,7 @@ package io.github.luanfrombrazil.secondbrain.app;
 
 import io.github.luanfrombrazil.secondbrain.desk.TrayDesk;
 import io.github.luanfrombrazil.secondbrain.desk.WindowsKeys;
+import io.github.luanfrombrazil.secondbrain.shell.Shortcuts;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import io.github.luanfrombrazil.secondbrain.vault.VaultInUseException;
 import javafx.animation.Animation;
@@ -136,7 +137,11 @@ public class SecondBrainApp extends Application {
             mainView.day().setDesk(tray);
         }
         if (keys == null) {
-            keys = WindowsKeys.listen(this::capture);
+            keys = WindowsKeys.listen(Shortcuts.of(Shortcuts.CAPTURE), this::capture, this::captureTaken);
+            if (keys != null) {
+                // Other keys in Configurações › Atalhos take effect at once.
+                Shortcuts.addListener(() -> keys.use(Shortcuts.of(Shortcuts.CAPTURE)));
+            }
         }
         clock.getKeyFrames().setAll(new KeyFrame(Duration.seconds(1), e -> {
             mainView.tick(LocalDateTime.now());
@@ -147,6 +152,25 @@ public class SecondBrainApp extends Application {
         clock.setCycleCount(Animation.INDEFINITE);
         clock.playFromStart();
     }
+
+    /** The keys of the inbox are held by another program: said once for each keys, in the tray. */
+    private void captureTaken(javafx.scene.input.KeyCombination taken) {
+        System.err.println(Shortcuts.text(taken) + " is taken by another program");
+        javafx.application.Platform.runLater(() -> {
+            if (tray != null && warnedTaken.add(Shortcuts.text(taken))) {
+                tray.notice("Atalho em uso", takenNotice(taken), () -> javafx.application.Platform.runLater(() -> {
+                    showWindow();
+                    mainView.openSettings(SettingsWindow.SHORTCUTS, null);
+                }));
+            }
+        });
+    }
+
+    static String takenNotice(javafx.scene.input.KeyCombination taken) {
+        return Shortcuts.text(taken) + " está em uso por outro programa. Troque em Configurações › Atalhos.";
+    }
+
+    private final java.util.Set<String> warnedTaken = new java.util.HashSet<>();
 
     private void showWindow() {
         window.show();
