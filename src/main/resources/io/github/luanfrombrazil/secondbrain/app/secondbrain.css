@@ -2128,6 +2128,14 @@
     -fx-font-size: 11px;
 }
 
+/* A day of a weekly repetition, on: filled in the accent. */
+.weekday-toggle:selected,
+.weekday-toggle:selected:hover {
+    -fx-background-color: -sb-accent;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: white;
+}
+
 /* Novo, as IntelliJ's New: search on top, the plain card, a line and the types, each with its icon. */
 .new-menu {
     -fx-background-color: -sb-raised;

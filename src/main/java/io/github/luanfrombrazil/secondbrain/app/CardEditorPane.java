@@ -393,6 +393,7 @@ final class CardEditorPane extends BorderPane {
             String when = io.github.luanfrombrazil.secondbrain.property.DateText.describe(date);
             Label detail = new Label(when);
             detail.getStyleClass().add("row-detail");
+            detail.setWrapText(true);
             VBox text = new VBox(1, name, detail);
             HBox.setHgrow(text, Priority.ALWAYS);
             Button remove = removeButton(() -> apply(() -> editor.removeDate(card, date.uid())));
@@ -408,14 +409,76 @@ final class CardEditorPane extends BorderPane {
                 section.getChildren().add(dateFields(date));
             }
         }
-        Button add = addButton("Adicionar data");
-        add.setOnAction(e -> {
-            DateProperty date = DateProperty.onDay("Data", java.time.LocalDate.now());
-            editingDate = date.uid();
-            apply(() -> editor.addDate(card, date));
-        });
-        section.getChildren().add(add);
+        if (pickingDate) {
+            section.getChildren().add(newDatePicker());
+        } else {
+            Button add = addButton("Adicionar data");
+            add.setOnAction(e -> pickNewDate());
+            section.getChildren().add(add);
+        }
         return section;
+    }
+
+    /** "+ Adicionar data" became the calendar to pick the day of the new date. */
+    private boolean pickingDate;
+
+    /**
+     * A new date starts by its day (minimum clicks): the calendar opens at once, the day picked
+     * makes the date and puts the keyboard in its name; closed with no day, no date is made.
+     */
+    private void pickNewDate() {
+        pickingDate = true;
+        folded.remove("dates");
+        refresh();
+        javafx.application.Platform.runLater(() -> {
+            if (box.lookup("#dates-new") instanceof DatePicker picker && picker.getScene() != null
+                    && picker.getScene().getWindow() != null && picker.getScene().getWindow().isShowing()) {
+                picker.requestFocus();
+                picker.show();
+            }
+        });
+    }
+
+    private DatePicker newDatePicker() {
+        DatePicker picker = new DatePicker();
+        picker.setId("dates-new");
+        picker.setPromptText("Dia da data");
+        picker.setMaxWidth(Double.MAX_VALUE);
+        picker.setOnAction(e -> {
+            if (picker.getValue() != null && pickingDate) {
+                picker.hide();
+                pickingDate = false;
+                DateProperty date = DateProperty.onDay("Data", picker.getValue());
+                editingDate = date.uid();
+                apply(() -> editor.addDate(card, date));
+                refresh();
+                focusDateName();
+            }
+        });
+        picker.setOnHidden(e -> javafx.application.Platform.runLater(() -> {
+            if (pickingDate && picker.getValue() == null) {
+                pickingDate = false;
+                refresh();
+            }
+        }));
+        picker.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE && !picker.isShowing()) {
+                pickingDate = false;
+                refresh();
+                e.consume();
+            }
+        });
+        return picker;
+    }
+
+    /** The name of the date being edited takes the keyboard, all selected, to be typed over. */
+    private void focusDateName() {
+        javafx.application.Platform.runLater(() -> {
+            if (box.lookup("#dates-field") instanceof TextField name) {
+                name.requestFocus();
+                name.selectAll();
+            }
+        });
     }
 
     /** The notices of a date, each with its ×, and the button that adds one. */
@@ -461,7 +524,9 @@ final class CardEditorPane extends BorderPane {
             }
         });
         DatePicker day = new DatePicker(date.day());
-        day.setPrefWidth(130);
+        day.setId("date-day");
+        day.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(day, Priority.ALWAYS);
         day.setOnAction(e -> {
             if (day.getValue() != null && !day.getValue().equals(date.day())) {
                 apply(() -> editor.updateDate(card, date.movedTo(day.getValue())));
@@ -470,6 +535,7 @@ final class CardEditorPane extends BorderPane {
         TextField time = new TextField(date.time() == null ? "" : date.time().toString());
         time.setPromptText("hh:mm");
         time.setPrefWidth(64);
+        time.setMinWidth(64);
         commitOnEnterOrLeave(time, text -> {
             java.time.LocalTime parsed = parseTime(text);
             if (text.isBlank() ? date.time() != null : parsed != null && !parsed.equals(date.time())) {
@@ -505,18 +571,25 @@ final class CardEditorPane extends BorderPane {
                 save.accept(null);
             } else if (io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.FREQUENCIES.contains(chosen.replace("FREQ=", ""))) {
                 String next = chosen.substring("FREQ=".length());
-                save.accept(rule == null
+                var changed = rule == null
                         ? io.github.luanfrombrazil.secondbrain.property.RecurrenceRule.every(next)
-                        : rule.withFrequency(next));
+                        : rule.withFrequency(next);
+                // Toda semana starts on the weekday of the date, marked and written in BYDAY.
+                if ("WEEKLY".equals(next) && changed.days().isEmpty()) {
+                    changed = changed.withDays(java.util.EnumSet.of(date.day().getDayOfWeek()));
+                }
+                save.accept(changed);
             }
         });
+        frequency.setMaxWidth(Double.MAX_VALUE);
         List<Node> rows = new ArrayList<>(List.of(frequency));
         if (rule == null) {
             return rows;
         }
         javafx.scene.control.Spinner<Integer> interval = new javafx.scene.control.Spinner<>(1, 99, rule.interval());
         interval.setEditable(true);
-        interval.setPrefWidth(70);
+        interval.setPrefWidth(80);
+        interval.setMinWidth(80);
         interval.valueProperty().addListener((o, was, now) -> {
             if (now != null && now != rule.interval()) {
                 save.accept(rule.withInterval(now));
@@ -541,6 +614,7 @@ final class CardEditorPane extends BorderPane {
             for (java.time.DayOfWeek weekday : java.time.DayOfWeek.values()) {
                 javafx.scene.control.ToggleButton toggle = new javafx.scene.control.ToggleButton(initials[weekday.getValue() - 1]);
                 toggle.getStyleClass().add("weekday-toggle");
+                toggle.setId("weekday-" + weekday.getValue());
                 toggle.setSelected(chosen.contains(weekday));
                 toggle.setTooltip(new Tooltip(weekday.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.of("pt", "BR"))));
                 toggle.setOnAction(e -> {
@@ -551,7 +625,12 @@ final class CardEditorPane extends BorderPane {
                     } else {
                         next.remove(weekday);
                     }
-                    save.accept(rule.withDays(next.isEmpty() ? java.util.EnumSet.of(date.day().getDayOfWeek()) : next));
+                    if (next.isEmpty()) {
+                        // The last day left stays on: a weekly repetition needs one.
+                        toggle.setSelected(true);
+                        return;
+                    }
+                    save.accept(rule.withDays(next));
                 });
                 days.getChildren().add(toggle);
             }
@@ -569,12 +648,17 @@ final class CardEditorPane extends BorderPane {
                 save.accept(rule.endless());
             }
         });
-        HBox endRow = new HBox(6, end);
+        // The ending takes its own line, and the count or the day the next one, so nothing is cut.
+        end.setMaxWidth(Double.MAX_VALUE);
+        rows.add(end);
+        HBox endRow = new HBox(6);
         endRow.setAlignment(Pos.CENTER_LEFT);
         if (rule.count() != null) {
             javafx.scene.control.Spinner<Integer> times = new javafx.scene.control.Spinner<>(1, 999, rule.count());
             times.setEditable(true);
-            times.setPrefWidth(76);
+            times.setId("repeat-count");
+            times.setPrefWidth(90);
+            times.setMinWidth(90);
             times.valueProperty().addListener((o, was, now) -> {
                 if (now != null && !now.equals(rule.count())) {
                     save.accept(rule.endingAfter(now));
@@ -583,7 +667,9 @@ final class CardEditorPane extends BorderPane {
             endRow.getChildren().addAll(times, new Label(rule.count() == 1 ? "vez" : "vezes"));
         } else if (rule.until() != null) {
             DatePicker until = new DatePicker(rule.until());
-            until.setPrefWidth(130);
+            until.setId("repeat-until");
+            until.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(until, Priority.ALWAYS);
             until.setOnAction(e -> {
                 if (until.getValue() != null && !until.getValue().equals(rule.until())) {
                     save.accept(rule.endingOn(until.getValue()));
@@ -591,7 +677,9 @@ final class CardEditorPane extends BorderPane {
             });
             endRow.getChildren().add(until);
         }
-        rows.add(endRow);
+        if (!endRow.getChildren().isEmpty()) {
+            rows.add(endRow);
+        }
         return rows;
     }
 
@@ -728,6 +816,7 @@ final class CardEditorPane extends BorderPane {
             Label detail = new Label(String.join(" · ", about));
             detail.getStyleClass().add("row-detail");
             detail.setWrapText(true);
+            detail.setWrapText(true);
             VBox text = new VBox(2, title, detail);
             text.setMinWidth(0);
             HBox.setHgrow(text, Priority.ALWAYS);
@@ -769,6 +858,7 @@ final class CardEditorPane extends BorderPane {
             title.setWrapText(true);
             Label detail = new Label(work.author() == null ? "" : work.author());
             detail.getStyleClass().add("row-detail");
+            detail.setWrapText(true);
             detail.setWrapText(true);
             VBox text = new VBox(2, title);
             if (work.author() != null) {
@@ -1005,9 +1095,10 @@ final class CardEditorPane extends BorderPane {
             editingDate = key.substring("dates:".length());
             key = "dates";
         } else if ("dates".equals(key)) {
-            DateProperty date = DateProperty.onDay("Data", java.time.LocalDate.now());
-            editingDate = date.uid();
-            apply(() -> editor.addDate(card, date));
+            // Adicionar › Data: the same as "+ Adicionar data", the calendar open for the day.
+            pickNewDate();
+            scrollTo("#dates-new");
+            return;
         }
         String section = key;
         folded.remove(section);
@@ -1016,7 +1107,16 @@ final class CardEditorPane extends BorderPane {
             Node field = box.lookup("#" + section + "-field");
             if (field != null) {
                 field.requestFocus();
-                ScrollPane scroll = (ScrollPane) getCenter();
+            }
+        });
+        scrollTo("#" + section + "-field");
+    }
+
+    /** Scrolls the panel so the node is in view, once laid out. */
+    private void scrollTo(String selector) {
+        javafx.application.Platform.runLater(() -> {
+            Node field = box.lookup(selector);
+            if (field != null && getCenter() instanceof ScrollPane scroll) {
                 double height = box.getBoundsInLocal().getHeight() - scroll.getViewportBounds().getHeight();
                 if (height > 0) {
                     double y = box.sceneToLocal(field.localToScene(0, 0)).getY();
@@ -1034,6 +1134,15 @@ final class CardEditorPane extends BorderPane {
             String text = field.getText().strip();
             if (!text.isEmpty()) {
                 onSubmit.accept(text);
+                // The panel is drawn again: the new field keeps the keyboard, for the next one.
+                String id = field.getId();
+                if (id != null) {
+                    javafx.application.Platform.runLater(() -> {
+                        if (this.box.lookup("#" + id) instanceof TextField next) {
+                            next.requestFocus();
+                        }
+                    });
+                }
             }
         });
         Node plus = Icons.icon("plus", 14);

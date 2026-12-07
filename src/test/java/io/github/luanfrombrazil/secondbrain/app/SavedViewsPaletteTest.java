@@ -43,6 +43,7 @@ class SavedViewsPaletteTest {
             } catch (IllegalStateException alreadyStarted) {
                 // started by another test
             }
+            Platform.setImplicitExit(false);
             Platform.runLater(() -> {
                 try {
                     MainView view = new MainView(vault);

@@ -81,8 +81,11 @@ class NewVideoAndAddFocusTest {
                         view.addToCard(open.id(), "videos");
                         waitFor(() -> focused(scene, "videos-field"), () -> {
                             view.addToCard(open.id(), "dates");
-                            waitFor(() -> focused(scene, "dates-field"), () -> done.complete(null),
-                                    done, "Data did not focus its field");
+                            // Data opens the calendar for the day, in place of "+ Adicionar data".
+                            waitFor(() -> scene.lookup("#dates-new") != null, () -> {
+                                ((javafx.scene.control.DatePicker) scene.lookup("#dates-new")).hide();
+                                done.complete(null);
+                            }, done, "Data did not open the calendar for the day");
                         }, done, "Vídeo did not focus its field");
                     }, done, "Bibliografia did not focus its field");
                 }, done, "Tarefa did not focus its field");
@@ -102,6 +105,7 @@ class NewVideoAndAddFocusTest {
         } catch (IllegalStateException alreadyStarted) {
             // started by another test
         }
+        Platform.setImplicitExit(false);
         Platform.runLater(() -> {
             try {
                 MainView view = new MainView(vault);
