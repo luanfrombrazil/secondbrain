@@ -109,8 +109,9 @@ public final class LevelEditor {
                         created[0].setFixedPoint(fixedPoint);
                         if (type != null) {
                             applyType(created[0], type, type.id());
-                        } else if (NEW_VIDEO.equals(typeId)) {
-                            created[0].setShape(CardShape.VIDEO);
+                        } else if (typeId != null && typeId.startsWith(NEW_SHAPE)) {
+                            // Novo › Atividade, Módulo, Nota or Vídeo: a blank card in that shape.
+                            created[0].setShape(CardShape.fromKey(typeId.substring(NEW_SHAPE.length())));
                         }
                         vault.saveCard(track, created[0], owner);
                     } else {
@@ -283,8 +284,9 @@ public final class LevelEditor {
         return module[0];
     }
 
-    /** Novo › Vídeo: not a type, only a blank card with that shape. */
-    static final String NEW_VIDEO = "shape:video";
+    /** Novo › a shape: not a type, only a blank card with that shape ("shape:task"). */
+    static final String NEW_SHAPE = "shape:";
+    static final String NEW_VIDEO = NEW_SHAPE + CardShape.VIDEO.key();
 
     /** Files dropped on a card: added to the vault and linked to the card by hand. */
     public void addFiles(Card card, List<java.nio.file.Path> files, boolean move) throws IOException {
@@ -777,7 +779,7 @@ public final class LevelEditor {
             if (type.initialProperties() != null) {
                 type.initialProperties().forEach(entry -> TypeTemplate.apply(track, c, entry));
             }
-            // The type never forces a shape the card cannot have (D-109): a card with an inner graph
+            // The type never forces a shape the card cannot have (D-111): a card with an inner graph
             // stays a Módulo, and one with no video does not become a Vídeo; it keeps its shape then.
             if (ShapeRules.allowed(c, type.shape())) {
                 c.setShape(type.shape());
@@ -946,7 +948,7 @@ public final class LevelEditor {
                     videos.videos().remove(index);
                     if (videos.videos().isEmpty()) {
                         c.properties().remove(videos);
-                        // A Vídeo with no video left goes back to the plain card (D-109).
+                        // A Vídeo with no video left goes back to the plain card (D-111).
                         if (TrackGraphBridge.shape(track, c) == CardShape.VIDEO) {
                             c.setShape(CardShape.TOPIC);
                         }

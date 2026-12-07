@@ -807,7 +807,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /**
-     * The Explorador in the center (D-111): the files of the vault in detail. A row works as in
+     * The Explorador in the center (D-113): the files of the vault in detail. A row works as in
      * the side panel: a card opens with its note, a track in the graph, a file in its program.
      */
     private final io.github.luanfrombrazil.secondbrain.explorer.ExplorerView explorerView =
@@ -937,7 +937,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         documentTabs.setTabs(docs.stream().map(this::tab).toList(), activeDoc == null ? null : activeDoc.key());
     }
 
-    /** The blue mark: the module in the center; none on the start page and documents (D-111). */
+    /** The blue mark: the module in the center; none on the start page and documents (D-113). */
     private void refreshBarMark() {
         moduleBar.setActive(activeDoc == null ? openView : null);
     }
@@ -2591,7 +2591,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /**
-     * The filter with the count of its rules. The saved views have no button on the bar (D-110):
+     * The filter with the count of its rules. The saved views have no button on the bar (D-112):
      * they are saved, opened and deleted from the palette.
      */
     private void viewTools() {
@@ -2615,7 +2615,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     /**
-     * The saved views of the module shown, for the palette (D-110): Salvar visualização names the
+     * The saved views of the module shown, for the palette (D-112): Salvar visualização names the
      * one shown as a new one; Abrir and Excluir list the others. Nothing when no module with views is shown.
      */
     List<javafx.scene.control.MenuItem> viewItems() {
@@ -3413,7 +3413,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     void showNewCard(Card card, NewCardPlace place) {
         graphView.focusCard(card.id());
         javafx.application.Platform.runLater(() -> graphView.focusCard(card.id()));
-        // A new Vídeo is born asking for its link, in the field where a name would be typed (D-109).
+        // A new Vídeo is born asking for its link, in the field where a name would be typed (D-111).
         boolean link = editor != null && TrackGraphBridge.shape(editor.track(), card)
                 == io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO && !ShapeRules.hasVideo(card);
         awaitingLink = link ? card.id() : null;
@@ -3499,16 +3499,28 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         showView(moduleBar.isShown("graph") || !moduleBar.isShown("kanban") ? "graph" : "kanban");
     }
 
-    /** The + of a track in the explorer: with types, the Novo menu with Card and them; without, a card at once. */
+    /** The + of a track in the explorer: the Novo menu, with Card, the shapes and the types. */
     void createCardInTrack(Track track, Button under) {
-        if (track.types().isEmpty()) {
-            createCardInTrack(track, (String) null);
-            return;
-        }
         javafx.geometry.Bounds box = under.localToScreen(under.getBoundsInLocal());
         io.github.luanfrombrazil.secondbrain.ui.NewMenu.show(under, box.getMinX(), box.getMaxY() + 4,
-                new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(null, "Card", "card"), newMenuTypes(track),
-                typeId -> createCardInTrack(track, typeId));
+                NEW_HEADS, newMenuTypes(track), typeId -> createCardInTrack(track, typeId));
+    }
+
+    /**
+     * The top of every Novo, in this order, each with the icon of its shape: Card, Atividade,
+     * Módulo, Nota and Vídeo; the types of the track come after a line.
+     */
+    static final List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> NEW_HEADS = List.of(
+            new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(null, "Card", "card"),
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, "Atividade"),
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, "Módulo"),
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE, "Nota"),
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO, "Vídeo"));
+
+    private static io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item newShape(
+            io.github.luanfrombrazil.secondbrain.card.CardShape shape, String name) {
+        return new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(LevelEditor.NEW_SHAPE + shape.key(), name,
+                io.github.luanfrombrazil.secondbrain.card.CardType.shapeIcon(shape));
     }
 
     /** The types of the track as rows of the Novo menu, each with its icon. */
@@ -3517,15 +3529,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         for (io.github.luanfrombrazil.secondbrain.card.CardType type : track.types()) {
             items.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(type.id(), type.name(), type.shownIcon()));
         }
-        if (offersVideo(track)) {
-            items.add(new io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item(LevelEditor.NEW_VIDEO, "Vídeo", "video"));
-        }
         return items;
-    }
-
-    /** Novo has a Vídeo of its own unless the track has a type with that name. */
-    private static boolean offersVideo(Track track) {
-        return track.types().stream().noneMatch(type -> "Vídeo".equalsIgnoreCase(type.name().strip()));
     }
 
     /** The + of a track in the explorer: a card at the root of that track, opened in the editor. */
@@ -3585,7 +3589,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Collapsed, only the module bar is left on the side; only the room on screen changes. */
     /**
-     * The side panel opens and closes only by its own button (D-111): on top of the bar while it
+     * The side panel opens and closes only by its own button (D-113): on top of the bar while it
      * is closed, in the corner of the panel's header while it is open. Kept between sessions.
      */
     void setExplorerCollapsed(boolean collapsed) {
@@ -3919,7 +3923,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
                 icons.put(type.id(), type.shownIcon());
             }
-            icons.put(LevelEditor.NEW_VIDEO, "video");
+            NEW_HEADS.stream().filter(head -> head.id() != null).forEach(head -> icons.put(head.id(), head.icon()));
         }
         return icons;
     }
@@ -3928,11 +3932,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     public java.util.Map<String, String> cardKinds() {
         java.util.Map<String, String> kinds = new java.util.LinkedHashMap<>();
         if (editor != null) {
+            NEW_HEADS.stream().filter(head -> head.id() != null).forEach(head -> kinds.put(head.id(), head.name()));
             for (io.github.luanfrombrazil.secondbrain.card.CardType type : editor.track().types()) {
                 kinds.put(type.id(), type.name());
-            }
-            if (offersVideo(editor.track())) {
-                kinds.put(LevelEditor.NEW_VIDEO, "Vídeo");
             }
         }
         return kinds;
@@ -4706,7 +4708,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             LevelEditor owner = editor != null && editor.track() == found.get().track() ? editor
                     : new LevelEditor(vault, found.get().track());
             boolean changed = owner.learnVideo(found.get().card(), learned);
-            // A Vídeo made from a link takes the title of its video (D-109).
+            // A Vídeo made from a link takes the title of its video (D-111).
             if (learned.known() && titleFromVideo.remove(card.id())) {
                 owner.setTitle(found.get().card(), learned.title());
                 changed = true;

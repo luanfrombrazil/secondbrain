@@ -81,14 +81,9 @@ final class ContextMenus {
         items.add(Menus.item(inner ? "Abrir grafo interno" : "Criar grafo interno", () -> main.openInnerGraph(id)));
         items.add(Menus.line());
         List<MenuItem> fresh = new ArrayList<>();
-        fresh.add(Menus.item("Card dependente", () -> createConnected(card, null, true)));
-        fresh.add(Menus.item("Card pré-requisito", () -> createConnected(card, null, false)));
-        if (!track.types().isEmpty()) {
-            fresh.add(Menus.line());
-            for (CardType type : track.types()) {
-                fresh.add(Menus.item(type.name(), () -> createConnected(card, type.id(), true)));
-            }
-        }
+        fresh.add(Menus.withIcon(Menus.item("Card dependente", () -> createConnected(card, null, true)), "card"));
+        fresh.add(Menus.withIcon(Menus.item("Card pré-requisito", () -> createConnected(card, null, false)), "card"));
+        fresh.addAll(newKinds(track, false, kind -> createConnected(card, kind, true)));
         items.add(Menus.sub("Novo", fresh));
         items.add(Menus.line());
         items.add(stateMenu(List.of(card)));
@@ -261,12 +256,7 @@ final class ContextMenus {
         LevelEditor editor = main.levelEditor();
         Track track = editor.track();
         List<MenuItem> fresh = new ArrayList<>();
-        fresh.add(Menus.item("Card", () -> main.createCardAt(worldX, worldY, x, y, null)));
-        if (!main.cardKinds().isEmpty()) {
-            fresh.add(Menus.line());
-            main.cardKinds().forEach((kindId, name) ->
-                    fresh.add(Menus.item(name, () -> main.createCardAt(worldX, worldY, x, y, kindId))));
-        }
+        fresh.addAll(newKinds(track, true, kind -> main.createCardAt(worldX, worldY, x, y, kind)));
         List<MenuItem> layouts = new ArrayList<>();
         Layout current = main.graphView().currentLayout();
         for (Layout layout : main.layouts()) {
@@ -304,13 +294,8 @@ final class ContextMenus {
         boolean inner = !card.innerCards().isEmpty();
         Track track = main.levelEditor().track();
         List<MenuItem> fresh = new ArrayList<>();
-        fresh.add(Menus.item("Card dependente", () -> createConnected(card, null, true)));
-        if (!track.types().isEmpty()) {
-            fresh.add(Menus.line());
-            for (CardType type : track.types()) {
-                fresh.add(Menus.item(type.name(), () -> createConnected(card, type.id(), true)));
-            }
-        }
+        fresh.add(Menus.withIcon(Menus.item("Card dependente", () -> createConnected(card, null, true)), "card"));
+        fresh.addAll(newKinds(track, false, kind -> createConnected(card, kind, true)));
         List<MenuItem> items = new ArrayList<>();
         items.add(Menus.main("Abrir", Shortcuts.OPEN_CARD, () -> main.editCard(id)));
         items.add(Menus.item("Abrir nota", Shortcuts.OPEN_NOTE, () -> main.openCardNote(id)));
@@ -341,14 +326,9 @@ final class ContextMenus {
     /** 2.1: a track in the explorer. */
     void explorerTrack(Track track, Node owner, double screenX, double screenY) {
         List<MenuItem> fresh = new ArrayList<>();
-        fresh.add(Menus.item("Card", () -> main.createCardInTrack(track, (String) null)));
-        List<io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item> kinds = MainView.newMenuTypes(track);
-        if (!kinds.isEmpty()) {
-            fresh.add(Menus.line());
-            kinds.forEach(kind -> fresh.add(Menus.item(kind.name(), () -> main.createCardInTrack(track, kind.id()))));
-        }
+        fresh.addAll(newKinds(track, true, kind -> main.createCardInTrack(track, kind)));
         fresh.add(Menus.line());
-        fresh.add(Menus.item("Pasta", () -> main.createFolderInTrack(track)));
+        fresh.add(Menus.withIcon(Menus.item("Pasta", () -> main.createFolderInTrack(track)), "folder"));
         List<MenuItem> views = new ArrayList<>();
         for (String[] view : List.of(new String[]{"graph", "Grafo"}, new String[]{"kanban", "Kanban"},
                 new String[]{"list", "Lista"}, new String[]{"calendar", "Calendário"})) {
@@ -464,23 +444,23 @@ final class ContextMenus {
     private MenuItem typeMenu(List<Card> cards) {
         LevelEditor editor = main.levelEditor();
         List<MenuItem> types = new ArrayList<>();
-        types.add(Menus.choice("Nenhum", cards.stream().allMatch(c -> c.typeId() == null), () -> main.edit(() -> {
+        types.add(Menus.withIcon(Menus.choice("Nenhum", cards.stream().allMatch(c -> c.typeId() == null), () -> main.edit(() -> {
             for (Card card : cards) {
                 editor.setType(card, null);
             }
-        })));
+        })), null));
         for (CardType type : editor.track().types()) {
-            types.add(Menus.choice(type.name(), cards.stream().allMatch(c -> type.id().equals(c.typeId())), () -> main.edit(() -> {
+            types.add(Menus.withIcon(Menus.choice(type.name(), cards.stream().allMatch(c -> type.id().equals(c.typeId())), () -> main.edit(() -> {
                 for (Card card : cards) {
                     editor.setType(card, type.id());
                 }
-            })));
+            })), type.shownIcon()));
         }
         return Menus.sub("Tipo", types);
     }
 
     /**
-     * Only the shapes every card picked can have are offered (D-109): a card with an inner graph
+     * Only the shapes every card picked can have are offered (D-111): a card with an inner graph
      * stays a Módulo, and Vídeo needs a video; the others are grey.
      */
     private MenuItem shapeMenu(List<Card> cards) {
@@ -489,11 +469,11 @@ final class ContextMenus {
         for (int i = 0; i < MainView.TYPE_SHAPES.size(); i++) {
             CardShape shape = MainView.TYPE_SHAPES.get(i);
             boolean all = cards.stream().allMatch(c -> TrackGraphBridge.shape(editor.track(), c) == shape);
-            shapes.add(Menus.disabled(Menus.choice(MainView.TYPE_SHAPE_NAMES.get(i), all, () -> main.edit(() -> {
+            shapes.add(Menus.withIcon(Menus.disabled(Menus.choice(MainView.TYPE_SHAPE_NAMES.get(i), all, () -> main.edit(() -> {
                 for (Card card : cards) {
                     editor.setShape(card, shape);
                 }
-            })), !ShapeRules.allowed(cards, shape)));
+            })), !ShapeRules.allowed(cards, shape)), CardType.shapeIcon(shape)));
         }
         return Menus.sub("Forma", shapes);
     }
@@ -595,6 +575,29 @@ final class ContextMenus {
     }
 
     /** Novo › Card dependente or pré-requisito: born connected to the card, its name open for typing. */
+    /**
+     * The rows of Novo, each with its icon as IntelliJ's New: Card (when asked), Atividade,
+     * Módulo, Nota and Vídeo, then a line and the types of the track.
+     */
+    static List<MenuItem> newKinds(Track track, boolean withCard, java.util.function.Consumer<String> create) {
+        List<MenuItem> items = new ArrayList<>();
+        if (!withCard) {
+            items.add(Menus.line());
+        }
+        for (var head : MainView.NEW_HEADS) {
+            if (head.id() != null || withCard) {
+                items.add(Menus.withIcon(Menus.item(head.name(), () -> create.accept(head.id())), head.icon()));
+            }
+        }
+        if (!track.types().isEmpty()) {
+            items.add(Menus.line());
+            for (CardType type : track.types()) {
+                items.add(Menus.withIcon(Menus.item(type.name(), () -> create.accept(type.id())), type.shownIcon()));
+            }
+        }
+        return items;
+    }
+
     private void createConnected(Card card, String typeId, boolean dependent) {
         LevelEditor editor = main.levelEditor();
         Card[] created = new Card[1];

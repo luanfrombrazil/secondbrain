@@ -69,6 +69,23 @@ public final class Menus {
         return item;
     }
 
+    /**
+     * The item with a small icon of 16 px before its name, as IntelliJ's New; with no icon, an
+     * empty space of the same width, so the names stay in one column.
+     */
+    public static MenuItem withIcon(MenuItem item, String icon) {
+        if (icon == null || icon.isBlank()) {
+            javafx.scene.layout.Region blank = new javafx.scene.layout.Region();
+            blank.setMinSize(16, 16);
+            blank.setPrefSize(16, 16);
+            blank.setMaxSize(16, 16);
+            item.setGraphic(blank);
+        } else {
+            item.setGraphic(Icons.icon(icon, 16));
+        }
+        return item;
+    }
+
     public static Menu sub(String text, List<MenuItem> items) {
         Menu menu = new Menu(text);
         menu.getItems().setAll(tidy(items));

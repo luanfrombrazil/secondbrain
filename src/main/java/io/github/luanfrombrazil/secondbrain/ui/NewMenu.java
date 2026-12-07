@@ -35,7 +35,7 @@ public final class NewMenu {
     private final VBox content = new VBox();
     private final TextField search = new TextField();
     private final VBox rows = new VBox();
-    private final Item first;
+    private final List<Item> firsts;
     private final List<Item> others;
     private final Consumer<String> chosen;
     private final List<Item> shown = new ArrayList<>();
@@ -50,7 +50,16 @@ public final class NewMenu {
      * @param chosen gets the id of the row taken
      */
     public NewMenu(Item first, List<Item> others, Consumer<String> chosen) {
-        this.first = first;
+        this(first == null ? List.of() : List.of(first), others, chosen);
+    }
+
+    /**
+     * @param firsts the items always on top, in this order: the plain card and the shapes
+     * @param others the types of the track, set in alphabetical order after a line
+     * @param chosen gets the id of the row taken
+     */
+    public NewMenu(List<Item> firsts, List<Item> others, Consumer<String> chosen) {
+        this.firsts = List.copyOf(firsts);
         this.others = others.stream()
                 .sorted(Comparator.comparing((Item item) -> plain(item.name())).thenComparing(Item::name)).toList();
         this.chosen = chosen;
@@ -80,7 +89,12 @@ public final class NewMenu {
     /** Opens the menu at that point of the screen, with the search field ready. */
     public static NewMenu show(Node owner, double screenX, double screenY, Item first, List<Item> others,
                                Consumer<String> chosen) {
-        NewMenu menu = new NewMenu(first, others, chosen);
+        return show(owner, screenX, screenY, first == null ? List.of() : List.of(first), others, chosen);
+    }
+
+    public static NewMenu show(Node owner, double screenX, double screenY, List<Item> firsts, List<Item> others,
+                               Consumer<String> chosen) {
+        NewMenu menu = new NewMenu(firsts, others, chosen);
         Popup popup = new Popup();
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
@@ -132,10 +146,9 @@ public final class NewMenu {
         shown.clear();
         shownRows.clear();
         rows.getChildren().clear();
-        boolean firstShown = first != null && plain(first.name()).contains(wanted);
-        if (firstShown) {
-            add(first);
-        }
+        List<Item> heads = firsts.stream().filter(item -> plain(item.name()).contains(wanted)).toList();
+        boolean firstShown = !heads.isEmpty();
+        heads.forEach(this::add);
         List<Item> matching = others.stream().filter(item -> plain(item.name()).contains(wanted)).toList();
         if (firstShown && !matching.isEmpty()) {
             Separator line = new Separator();

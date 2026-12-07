@@ -58,8 +58,8 @@ class NewMenuScreenshotTest {
                     if (!"flask".equals(labItem.icon()) || !"group".equals(courseItem.icon())) {
                         throw new AssertionError("Icons: " + types);
                     }
-                    NewMenu menu = new NewMenu(new NewMenu.Item(null, "Card", "card"), types, chosen::complete);
-                    if (!menu.shownNames().equals(List.of("Card", "asdasd", "Aula", "Disciplina", "Laboratório"))) {
+                    NewMenu menu = new NewMenu(MainView.NEW_HEADS, types, chosen::complete);
+                    if (!menu.shownNames().equals(List.of("Card", "Atividade", "Módulo", "Nota", "Vídeo", "asdasd", "Aula", "Disciplina", "Laboratório"))) {
                         throw new AssertionError("Order: " + menu.shownNames());
                     }
                     Scene scene = new Scene(new Group(menu.node()));
@@ -74,8 +74,9 @@ class NewMenuScreenshotTest {
                     ((javafx.scene.Parent) menu.node()).layout();
                     write(scene.snapshot(null), folder.resolve("new-menu-search.png"));
                     menu.type("");
-                    menu.move(1);
-                    menu.move(1);
+                    for (int i = 0; i < 6; i++) {
+                        menu.move(1);
+                    }
                     if (!"Aula".equals(menu.markedName())) {
                         throw new AssertionError("Arrows: " + menu.markedName());
                     }
