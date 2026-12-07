@@ -94,7 +94,7 @@ class ListAndFilterMouseTest {
         hands.pause(10);
         hands.check(() -> titles().size() == 3, () -> "filtered " + titles());
         hands.capture("fase6-filtro.png");
-        hands.click(() -> hands.find("Salvar como visualização"));
+        hands.then(() -> view.nameView("list", null));
         hands.type("Em curso");
         hands.key(KeyCode.ENTER);
         hands.check(() -> hands.shows("Em curso"), () -> "the view was not saved");
@@ -127,20 +127,25 @@ class ListAndFilterMouseTest {
         hands.pause(10);
         String[] first = new String[1];
         hands.then(() -> first[0] = view.graphView().currentLayout().name());
-        hands.click(() -> hands.find(".views-button"));
-        hands.click(() -> hands.find("Salvar como visualização"));
+        hands.then(() -> view.nameView("graph", null));
         hands.type("Outra");
         hands.key(KeyCode.ENTER);
         hands.then(() -> view.chooseLayout(view.layoutsForTest().stream()
                 .filter(l -> !l.name().equals(first[0])).toList().getLast()));
         hands.pause(20);
-        hands.click(() -> hands.find(".views-button"));
-        hands.click(() -> hands.find("Grafo"));
+        hands.then(() -> paletteView("Grafo"));
         hands.check(() -> view.graphView().currentLayout().name().equals(first[0]),
                 () -> "layout " + view.graphView().currentLayout().name());
-        hands.click(() -> hands.find(".views-button"));
-        hands.click(() -> hands.find("Outra"));
+        hands.then(() -> paletteView("Outra"));
         hands.check(() -> !view.graphView().currentLayout().name().equals(first[0]), () -> "the layout did not come back");
+    }
+
+    /** Abrir visualização › name, from the palette (D-110). */
+    private void paletteView(String name) {
+        List<javafx.scene.control.MenuItem> items = new java.util.ArrayList<>();
+        ContextMenus.flatten(view.viewItems(), "", items);
+        items.stream().filter(i -> i.getText().equals("Abrir visualização › " + name)).findFirst()
+                .orElseThrow(() -> new AssertionError("no view " + name)).fire();
     }
 
     private static Node row(Hands hands, String name) {

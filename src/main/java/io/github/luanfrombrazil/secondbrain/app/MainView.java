@@ -199,7 +199,6 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             new io.github.luanfrombrazil.secondbrain.list.CardListView();
     private final HBox listTools = new HBox(8);
     private final HBox viewTools = new HBox(6);
-    private final Button viewsButton = new Button();
     private final Button filterButton = iconButton("filter", "Filtro");
     private javafx.stage.Popup filterPopup;
     /** Set while the board's controls are filled in by code, so they do not count as the user's choice. */
@@ -1793,6 +1792,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             ContextMenus.flatten(tabItems(activeDoc.key()), "Aba › ", actions);
         }
         ContextMenus.flatten(List.of(Menus.item("Recolher tudo no explorador", this::collapseExplorer)), "", actions);
+        ContextMenus.flatten(viewItems(), "", actions);
         return actions;
     }
 
@@ -2528,16 +2528,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         });
     }
 
-    /** The view's name, opening the saved views, and the filter with the count of its rules. */
+    /**
+     * The filter with the count of its rules. The saved views have no button on the bar (D-110):
+     * they are saved, opened and deleted from the palette.
+     */
     private void viewTools() {
-        viewsButton.getStyleClass().add("views-button");
-        viewsButton.setGraphic(io.github.luanfrombrazil.secondbrain.ui.Icons.icon("chevron-down", 12));
-        viewsButton.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
-        viewsButton.setTooltip(new javafx.scene.control.Tooltip("Visualizações"));
-        viewsButton.setOnAction(e -> showViewsMenu());
         filterButton.setOnAction(e -> toggleFilter());
         filterButton.setContentDisplay(javafx.scene.control.ContentDisplay.LEFT);
-        viewTools.getChildren().setAll(viewsButton, filterButton);
+        viewTools.getChildren().setAll(filterButton);
         viewTools.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         viewTools.setVisible(false);
         viewTools.setManaged(false);
@@ -2549,55 +2547,52 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             return;
         }
         SavedViews.View view = views(module).current();
-        viewsButton.setText(view.name());
         int rules = Filter.ruleCount(view.filter());
         filterButton.setText(rules == 0 ? null : String.valueOf(rules));
         filterButton.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"), rules > 0);
     }
 
-    /** The saved views of the module: pick one, save the one shown as a new one, rename or delete it. */
-    private void showViewsMenu() {
+    /**
+     * The saved views of the module shown, for the palette (D-110): Salvar visualização names the
+     * one shown as a new one; Abrir and Excluir list the others. Nothing when no module with views is shown.
+     */
+    List<javafx.scene.control.MenuItem> viewItems() {
         String module = filteredModule();
-        if (module == null) {
-            return;
+        if (module == null || editor == null) {
+            return List.of();
         }
         SavedViews saved = views(module);
-        ToggleGroup choices = new ToggleGroup();
-        List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        String current = saved.current().id();
+        List<javafx.scene.control.MenuItem> open = new ArrayList<>();
+        List<javafx.scene.control.MenuItem> delete = new ArrayList<>();
         for (SavedViews.View view : saved.all()) {
-            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(view.name());
-            item.setToggleGroup(choices);
-            item.setSelected(view.id().equals(saved.current().id()));
-            item.setOnAction(a -> {
-                if ("graph".equals(module)) {
-                    keepGraphChoices(saved);
-                }
-                saved.select(view.id());
-                viewChosen(module);
-            });
-            items.add(item);
+            open.add(Menus.disabled(Menus.item(view.name(), () -> openSavedView(module, view.id())), view.id().equals(current)));
+            delete.add(Menus.disabled(Menus.item(view.name(), () -> deleteSavedView(module, view.id())), saved.all().size() <= 1));
         }
-        items.add(new javafx.scene.control.SeparatorMenuItem());
-        javafx.scene.control.MenuItem saveAs = new javafx.scene.control.MenuItem("Salvar como visualização");
-        saveAs.setOnAction(a -> nameView(module, null));
-        javafx.scene.control.MenuItem rename = new javafx.scene.control.MenuItem("Renomear");
-        rename.setOnAction(a -> nameView(module, saved.current()));
-        javafx.scene.control.MenuItem delete = new javafx.scene.control.MenuItem("Excluir visualização");
-        delete.setDisable(saved.all().size() <= 1);
-        delete.setOnAction(a -> {
-            SavedViews fresh = views(module);
-            if (fresh.delete(fresh.current().id())) {
-                viewChosen(module);
-            }
-        });
-        items.addAll(List.of(saveAs, rename, delete));
-        showMenu(viewsButton, items);
+        return List.of(Menus.item("Salvar visualização", () -> nameView(module, null)),
+                Menus.disabled(Menus.sub("Abrir visualização", open), saved.all().size() <= 1),
+                Menus.disabled(Menus.sub("Excluir visualização", delete), saved.all().size() <= 1));
     }
 
-    /** The name of a new view, or of the one shown, typed in place of the views' button. */
+    void openSavedView(String module, String id) {
+        SavedViews saved = views(module);
+        if ("graph".equals(module)) {
+            keepGraphChoices(saved);
+        }
+        saved.select(id);
+        viewChosen(module);
+    }
+
+    void deleteSavedView(String module, String id) {
+        if (views(module).delete(id)) {
+            viewChosen(module);
+        }
+    }
+
+    /** The name of a new view, or of the one shown, typed on the bar, before the filter. */
     void nameView(String module, SavedViews.View renaming) {
         Runnable back = () -> {
-            viewTools.getChildren().setAll(viewsButton, filterButton);
+            viewTools.getChildren().setAll(filterButton);
             refreshViewTools();
         };
         TextField field = renaming == null
@@ -2633,10 +2628,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         io.github.luanfrombrazil.secondbrain.filter.FilterPanel panel = new io.github.luanfrombrazil.secondbrain.filter.FilterPanel(
                 FilterBridge.fields(editor.track()), views(module).current().filter(),
-                filter -> changeView(module, view -> view.withFilter(filter)), () -> {
-                    filterPopup.hide();
-                    nameView(module, null);
-                });
+                filter -> changeView(module, view -> view.withFilter(filter)), null);
         panel.getStylesheets().setAll(getScene() == null ? List.of() : getScene().getStylesheets());
         filterPopup = new javafx.stage.Popup();
         filterPopup.setAutoHide(true);

@@ -50,7 +50,7 @@ public final class FilterPanel extends VBox {
     private final Runnable saveAsView;
     private final EditedGroup root;
 
-    /** @param saveAsView keeps the rules as a view of their own */
+    /** @param saveAsView keeps the rules as a view of their own; null shows no button for it */
     public FilterPanel(List<Field> fields, Filter.Group filter, Consumer<Filter.Group> changed, Runnable saveAsView) {
         this.saveAsView = saveAsView;
         this.fields = List.copyOf(fields);
@@ -83,11 +83,14 @@ public final class FilterPanel extends VBox {
             });
             head.getChildren().add(clear);
         }
-        Button save = new Button("Salvar como visualização");
-        save.setOnAction(e -> saveAsView.run());
-        HBox foot = new HBox(space(), save);
-        foot.getStyleClass().add("filter-foot");
-        getChildren().setAll(head, groupBox(root, null), foot);
+        getChildren().setAll(head, groupBox(root, null));
+        if (saveAsView != null) {
+            Button save = new Button("Salvar como visualização");
+            save.setOnAction(e -> saveAsView.run());
+            HBox foot = new HBox(space(), save);
+            foot.getStyleClass().add("filter-foot");
+            getChildren().add(foot);
+        }
         // The panel is as wide as its rules ask for.
         if (getScene() != null && getScene().getWindow() != null) {
             getScene().getWindow().sizeToScene();

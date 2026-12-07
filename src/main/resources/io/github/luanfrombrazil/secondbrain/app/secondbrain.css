@@ -2367,21 +2367,7 @@
     -fx-text-fill: -sb-text-3;
 }
 
-/* The saved views and the filter, on the bar of the graph, the board and the list. */
-.views-button {
-    -fx-background-color: transparent;
-    -fx-text-fill: -sb-text-2;
-    -fx-font-size: 12px;
-    -fx-background-radius: 6;
-    -fx-padding: 4 8 4 8;
-    -fx-graphic-text-gap: 6;
-}
-
-.views-button:hover {
-    -fx-background-color: -sb-hover;
-    -fx-text-fill: -sb-text;
-}
-
+/* The filter, on the bar of the graph, the board, the list and the calendar. */
 .icon-button:active {
     -fx-background-color: -sb-selected;
     -fx-text-fill: -sb-text;
