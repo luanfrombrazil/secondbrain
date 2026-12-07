@@ -182,6 +182,44 @@ class NoteEditorKeysTest {
     }
 
     @Test
+    void whatIsWrittenInACellTakesThePlaceOfThePlaceholder() throws Exception {
+        run("texto", pane -> {
+            CodeArea code = pane.area();
+            code.replaceText("\\begin{document}\n\n\\end{document}");
+            code.moveTo(1, 0);
+            pane.insertTable(2, 3);
+            // Typed with the caret after the dot, as a click or the arrows leave it.
+            press(code, KeyCode.RIGHT, false);
+            type(code, "A");
+            check(code.getText().contains("    A & · & · \\\\"), "typing kept the dot:\n" + code.getText());
+            // Before the dot, as Shift Tab and End leave it.
+            int second = code.getText().indexOf("& ·") + 2;
+            code.moveTo(second);
+            type(code, "B");
+            check(code.getText().contains("    A & B & · \\\\"), "typing before the dot kept it:\n" + code.getText());
+            // Pasted or completed: any replace at the caret.
+            int third = code.getText().indexOf("·", second) + 1;
+            code.moveTo(third);
+            code.replaceText(third, third, "\\alpha");
+            check(code.getText().contains("    A & B & \\alpha \\\\"), "the completion kept the dot:\n" + code.getText());
+            check(code.getCaretPosition() == code.getText().indexOf("\\alpha") + "\\alpha".length(), "the caret is not after it");
+            // A space keeps the placeholder; a cell with text is left as it is.
+            int next = code.getText().indexOf("·");
+            code.moveTo(next + 1);
+            type(code, " ");
+            check(code.getText().indexOf("·") == next, "a space took the dot away");
+            code.moveTo(code.getText().indexOf("A") + 1);
+            type(code, "x");
+            check(code.getText().contains("    Ax & B"), "a written cell changed:\n" + code.getText());
+            // Outside a table, a dot is only a dot.
+            code.appendText("\n· fora");
+            code.moveTo(code.getLength());
+            type(code, "!");
+            check(code.getText().endsWith("· fora!"), "the dot outside a table went");
+        });
+    }
+
+    @Test
     void tabAndEnterWalkTheCellsOfATable() throws Exception {
         run("texto", pane -> {
             CodeArea code = pane.area();

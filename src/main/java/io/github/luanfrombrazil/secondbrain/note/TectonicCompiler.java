@@ -164,7 +164,7 @@ public final class TectonicCompiler {
         Files.createDirectories(outputFolder);
         String fileName = texFile.getFileName().toString();
         Path copy = outputFolder.resolve(fileName);
-        Files.writeString(copy, content, StandardCharsets.UTF_8);
+        Files.writeString(copy, TexTable.blankPlaceholders(content), StandardCharsets.UTF_8);
         // The pictures of the note live in the card's folder, named like the note.
         String stem = fileName.endsWith(".tex") ? fileName.substring(0, fileName.length() - 4) : fileName;
         Path folder = texFile.toAbsolutePath().getParent().resolve(stem);

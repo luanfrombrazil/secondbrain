@@ -209,6 +209,75 @@ public final class TexTable {
         return new TexEdits.Edit(body[0], body[1], written, selectStart, selectEnd);
     }
 
+    /**
+     * Where the placeholder is when an edit of [start, end) falls in a cell of a table that holds
+     * only the placeholder (spaces around it aside): what is typed, pasted or completed there takes
+     * its place. -1 when the edit is anywhere else.
+     */
+    public static int placeholderAt(String text, int start, int end) {
+        int lineStart = TexEnter.lineStart(text, start);
+        int lineEnd = TexEnter.lineEnd(text, start);
+        if (end > lineEnd || body(text, start) == null) {
+            return -1;
+        }
+        String line = text.substring(lineStart, lineEnd);
+        for (int[] cell : cells(line)) {
+            int from = lineStart + cell[0];
+            int to = lineStart + cell[1];
+            if (start >= from && end <= to) {
+                String rest = text.substring(from, start) + text.substring(end, to);
+                if (!rest.strip().equals(PLACEHOLDER)) {
+                    return -1;
+                }
+                int dot = text.indexOf(PLACEHOLDER, from);
+                return dot >= start && dot < end ? -1 : dot;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The text to compile: a cell of a table that still holds only the placeholder comes out empty
+     * in the PDF. The placeholder becomes a space, so every line and column stays where it was.
+     */
+    public static String blankPlaceholders(String text) {
+        if (!text.contains(PLACEHOLDER)) {
+            return text;
+        }
+        StringBuilder out = new StringBuilder(text);
+        int at = 0;
+        while (at < text.length()) {
+            int lineEnd = TexEnter.lineEnd(text, at);
+            String line = text.substring(at, lineEnd);
+            if (line.contains(PLACEHOLDER) && body(text, at) != null) {
+                for (int[] cell : cells(line)) {
+                    String content = line.substring(cell[0], cell[1]);
+                    if (content.strip().equals(PLACEHOLDER)) {
+                        out.setCharAt(at + cell[0] + content.indexOf(PLACEHOLDER), ' ');
+                    }
+                }
+            }
+            at = lineEnd + 1;
+        }
+        return out.toString();
+    }
+
+    /** The cells of a line as [from, to) in it: between the unescaped &, and before its \. */
+    private static List<int[]> cells(String line) {
+        String code = TexEnter.uncommented(line);
+        int end = rowEnd(code);
+        int stop = end < 0 ? code.length() : end;
+        List<int[]> cells = new ArrayList<>();
+        int from = 0;
+        for (int i = 0; i <= stop; i++) {
+            if (i == stop || code.charAt(i) == '&' && !TexEnter.escaped(code, i)) {
+                cells.add(new int[]{from, i});
+                from = i + 1;
+            }
+        }
+        return cells;
+    }
+
     private static String pad(String cell, int width, boolean last) {
         return cell + " ".repeat(Math.max(0, width - cell.length()));
     }

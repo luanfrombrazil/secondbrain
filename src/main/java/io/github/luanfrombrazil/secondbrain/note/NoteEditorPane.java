@@ -321,6 +321,25 @@ public final class NoteEditorPane extends BorderPane {
 
         known = Files.readString(texFile.get(), StandardCharsets.UTF_8);
         code = new CodeArea(NoteDocument.source(known)) {
+            /**
+             * Every edit passes here (typing, paste, completion, Vim): one that writes in a cell of a
+             * table holding only the placeholder takes its place, wherever the caret came from.
+             */
+            @Override
+            public void replace(int start, int end,
+                                org.fxmisc.richtext.model.StyledDocument<java.util.Collection<String>, String, java.util.Collection<String>> replacement) {
+                String written = replacement.getText();
+                int dot = written.isBlank() ? -1 : TexTable.placeholderAt(getText(), start, end);
+                if (dot < 0) {
+                    super.replace(start, end, replacement);
+                    return;
+                }
+                int from = start == end ? dot : Math.min(start, dot);
+                int to = start == end ? dot + TexTable.PLACEHOLDER.length() : Math.max(end, dot + TexTable.PLACEHOLDER.length());
+                super.replace(from, to, replacement);
+                moveTo(from + written.length());
+            }
+
             /** Pasted lines keep their nesting, moved to the indent of the place. */
             @Override
             public void paste() {

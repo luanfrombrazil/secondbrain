@@ -78,4 +78,28 @@ class TexTableTest {
         assertNull(move(TABLE.replaceFirst("\\\\hline", "\\\\hline@"), TexTable.Move.NEXT));
         assertNull(move("texto@", TexTable.Move.DOWN));
     }
+
+    @Test
+    void theCellsLeftWithTheDotComeOutEmpty() {
+        String filled = TABLE.replaceFirst("·", "Nome").replace("\\caption{}", "\\caption{Um · no texto}");
+        String compiled = TexTable.blankPlaceholders(filled);
+        assertEquals(filled.length(), compiled.length());
+        assertEquals(filled.lines().count(), compiled.lines().count());
+        assertEquals(false, compiled.substring(0, compiled.indexOf("\\end{tabular}")).contains("·"));
+        assertEquals(true, compiled.contains("Nome & "));
+        assertEquals(true, compiled.contains("\\caption{Um · no texto}"));
+        assertEquals("sem tabela · aqui", TexTable.blankPlaceholders("sem tabela · aqui"));
+    }
+
+    @Test
+    void anEditInACellWithTheDotFindsIt() {
+        int dot = TABLE.indexOf("·");
+        assertEquals(dot, TexTable.placeholderAt(TABLE, dot + 1, dot + 1));
+        assertEquals(dot, TexTable.placeholderAt(TABLE, dot, dot));
+        assertEquals(-1, TexTable.placeholderAt(TABLE, dot, dot + 1));
+        String filled = TABLE.replaceFirst("·", "Nome");
+        assertEquals(-1, TexTable.placeholderAt(filled, filled.indexOf("Nome") + 4, filled.indexOf("Nome") + 4));
+        int caption = TABLE.indexOf("\\caption{") + 9;
+        assertEquals(-1, TexTable.placeholderAt(TABLE, caption, caption));
+    }
 }
