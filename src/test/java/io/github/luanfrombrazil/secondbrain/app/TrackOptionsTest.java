@@ -27,7 +27,7 @@ class TrackOptionsTest {
         try (Vault vault = Vault.open(root)) {
             Track track = vault.createTrack("Cálculo");
             TrackOptions options = new TrackOptions(vault, track);
-            StateOption review = options.addState("Revisando", "#123456", StateOption.Category.IN_PROGRESS);
+            StateOption review = options.addState("Revisando", "#123456");
             Card card = new LevelEditor(vault, track).createCard("Limites", null);
             card.properties().removeIf(p -> p instanceof StateProperty);
             card.properties().add(new StateProperty(review.id()));
@@ -38,15 +38,24 @@ class TrackOptionsTest {
     }
 
     @Test
-    void theLastStateStays() throws Exception {
+    void theBaseStatesStayAndANewStateIsInProgress() throws Exception {
         try (Vault vault = Vault.open(root)) {
             Track track = vault.createTrack("Cálculo");
             TrackOptions options = new TrackOptions(vault, track);
-            for (StateOption state : List.copyOf(track.states()).subList(1, track.states().size())) {
-                assertTrue(options.removeState(state.id()));
+            for (StateOption state : List.copyOf(track.states())) {
+                assertTrue(state.base(), state.name());
+                assertFalse(options.removeState(state.id()), state.name());
             }
-            assertFalse(options.removeState(track.states().getFirst().id()));
-            assertEquals(1, track.states().size());
+            assertEquals(4, track.states().size());
+            StateOption mine = options.addState("Revisando", "#123456");
+            assertFalse(mine.base());
+            assertEquals(StateOption.Category.IN_PROGRESS, mine.category());
+            // A base state renamed and recolored keeps its category, whatever is asked.
+            options.changeState("blocked", "Travado", "#ff0000", StateOption.Category.DONE);
+            StateOption blocked = track.states().stream().filter(s -> s.id().equals("blocked")).findFirst().orElseThrow();
+            assertEquals("Travado", blocked.name());
+            assertEquals(StateOption.Category.BLOCKED, blocked.category());
+            assertTrue(track.firstOption(StateOption.Category.BLOCKED).isPresent());
         }
     }
 

@@ -12,7 +12,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ColorPicker;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
@@ -183,21 +182,6 @@ final class SettingsPages {
                     attempt.run(() -> options.changeState(state.id(), name.getText(), null, null));
                 }
             });
-            ComboBox<StateOption.Category> category = new ComboBox<>();
-            category.getItems().setAll(StateOption.Category.values());
-            category.setConverter(new javafx.util.StringConverter<>() {
-                @Override
-                public String toString(StateOption.Category value) {
-                    return value == null ? "" : categoryName(value);
-                }
-
-                @Override
-                public StateOption.Category fromString(String text) {
-                    return null;
-                }
-            });
-            category.setValue(state.category());
-            category.setOnAction(e -> attempt.run(() -> options.changeState(state.id(), null, null, category.getValue())));
             Button up = iconButton("chevron-up", () -> attempt.run(() -> {
                 options.moveState(state.id(), -1);
                 refresh.run();
@@ -210,16 +194,18 @@ final class SettingsPages {
                 options.removeState(state.id());
                 refresh.run();
             }));
-            remove.setDisable(track.states().size() <= 1);
-            HBox row = new HBox(8, color, name, category, new Pane(), up, down, remove);
-            HBox.setHgrow(row.getChildren().get(3), Priority.ALWAYS);
+            // The four base states never go: no trash, with its place kept so the rows line up.
+            remove.setVisible(!state.base());
+            remove.getStyleClass().add("state-remove");
+            HBox row = new HBox(8, color, name, new Pane(), up, down, remove);
+            HBox.setHgrow(row.getChildren().get(2), Priority.ALWAYS);
             row.setAlignment(Pos.CENTER_LEFT);
             row.getStyleClass().add("settings-row");
             page.getChildren().add(row);
         }
         Button addState = new Button("Novo estado", Icons.icon("plus", 14));
         addState.setOnAction(e -> attempt.run(() -> {
-            options.addState("Novo estado", "#9da0a8", StateOption.Category.AVAILABLE);
+            options.addState("Novo estado", "#9da0a8");
             refresh.run();
         }));
         page.getChildren().add(new HBox(addState));
@@ -277,16 +263,6 @@ final class SettingsPages {
             page.getChildren().add(block);
         }
         return page;
-    }
-
-    /** The names of the categories, as the screens write them. */
-    static String categoryName(StateOption.Category category) {
-        return switch (category) {
-            case BLOCKED -> "Bloqueado";
-            case AVAILABLE -> "A fazer";
-            case IN_PROGRESS -> "Em andamento";
-            case DONE -> "Concluído";
-        };
     }
 
     static String hex(Color color) {

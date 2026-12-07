@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Changes to the states and selections of a track (Configurações › Estados e seleções): names,
- * colors, categories and options. A state or option taken away never leaves a card pointing at
+ * colors and options. A state or option taken away never leaves a card pointing at
  * nothing: the cards that had it move to another state, or lose that selection.
  */
 final class TrackOptions {
@@ -36,15 +36,18 @@ final class TrackOptions {
             StateOption state = states.get(i);
             if (state.id().equals(id)) {
                 states.set(i, new StateOption(id, name == null || name.isBlank() ? state.name() : name.strip(),
-                        color == null ? state.color() : color, category == null ? state.category() : category));
+                        color == null ? state.color() : color,
+                        category == null || state.base() ? state.category() : category));
                 vault.saveTrack(track);
                 return;
             }
         }
     }
 
-    StateOption addState(String name, String color, StateOption.Category category) throws IOException {
-        StateOption state = new StateOption(UUID.randomUUID().toString(), name.strip(), color, category);
+    /** A state of the user's own, which counts as in progress. */
+    StateOption addState(String name, String color) throws IOException {
+        StateOption state = new StateOption(UUID.randomUUID().toString(), name.strip(), color,
+                StateOption.Category.IN_PROGRESS);
         track.states().add(state);
         vault.saveTrack(track);
         return state;
@@ -52,13 +55,13 @@ final class TrackOptions {
 
     /**
      * Takes a state away; its cards go to the first other state of the same category, or else to
-     * the first state. The last state of a track stays.
+     * the first state. The base states and the last state of a track stay.
      *
      * @return whether it was taken away
      */
     boolean removeState(String id) throws IOException {
         StateOption gone = track.states().stream().filter(s -> s.id().equals(id)).findFirst().orElse(null);
-        if (gone == null || track.states().size() <= 1) {
+        if (gone == null || gone.base() || track.states().size() <= 1) {
             return false;
         }
         StateOption heir = track.states().stream().filter(s -> !s.id().equals(id) && s.category() == gone.category())
