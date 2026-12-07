@@ -261,19 +261,35 @@ public final class KanbanView extends ScrollPane {
      * Esc the old one.
      */
     public void startRename(String cardId, java.util.function.Consumer<String> renamed) {
+        startRename(cardId, null, null, renamed, () -> {
+        });
+    }
+
+    /**
+     * The field over the title of a card, with this text and hint (null keeps the title and no hint);
+     * ended runs once the field closes, typed into or not.
+     */
+    public void startRename(String cardId, String text, String prompt, java.util.function.Consumer<String> renamed,
+                            Runnable ended) {
         Node node = cardNodes.get(cardId);
         if (!(node instanceof VBox box) || box.getChildren().size() < 2 || !(box.getChildren().get(1) instanceof VBox body)
                 || body.getChildren().isEmpty() || !(body.getChildren().getFirst() instanceof Label title)) {
+            ended.run();
             return;
         }
-        javafx.scene.control.TextField field = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(title.getText(),
+        javafx.scene.control.TextField field = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(
+                text == null ? title.getText() : text,
                 renamed, () -> {
                     int at = body.getChildren().indexOf(renaming);
                     if (at >= 0) {
                         body.getChildren().set(at, title);
                     }
                     renaming = null;
+                    ended.run();
                 });
+        if (prompt != null) {
+            field.setPromptText(prompt);
+        }
         renaming = field;
         body.getChildren().set(0, field);
     }

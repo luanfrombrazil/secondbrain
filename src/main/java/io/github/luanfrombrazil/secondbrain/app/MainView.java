@@ -3359,27 +3359,75 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     void showNewCard(Card card, NewCardPlace place) {
         graphView.focusCard(card.id());
         javafx.application.Platform.runLater(() -> graphView.focusCard(card.id()));
+        // A new Vídeo is born asking for its link, in the field where a name would be typed (D-109).
+        boolean link = editor != null && TrackGraphBridge.shape(editor.track(), card)
+                == io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO && !ShapeRules.hasVideo(card);
+        awaitingLink = link ? card.id() : null;
+        java.util.function.Consumer<String> typed = text -> attempt(() -> {
+            editor.setTitle(card, text);
+            afterEdit();
+        });
         switch (place) {
             case EXPLORER -> {
                 renamingInExplorer = card.id();
-                explorerRename = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(card.title(),
-                        typed -> attempt(() -> {
-                            editor.setTitle(card, typed);
-                            afterEdit();
-                        }),
+                String[] given = {""};
+                explorerRename = io.github.luanfrombrazil.secondbrain.ui.InlineName.rename(link ? "" : card.title(),
+                        link ? text -> given[0] = text : typed,
                         () -> {
                             renamingInExplorer = null;
                             explorerRename = null;
+                            if (link) {
+                                videoLinkTyped(card, given[0]);
+                            }
                             rebuildExplorer();
                         });
+                if (link) {
+                    explorerRename.setPromptText(VIDEO_LINK_PROMPT);
+                }
                 rebuildExplorer();
             }
-            case KANBAN -> kanbanView.startRename(card.id(), typed -> attempt(() -> {
-                editor.setTitle(card, typed);
-                afterEdit();
-            }));
+            case KANBAN -> {
+                if (link) {
+                    String[] given = {""};
+                    kanbanView.startRename(card.id(), "", VIDEO_LINK_PROMPT, text -> given[0] = text,
+                            () -> videoLinkTyped(card, given[0]));
+                } else {
+                    kanbanView.startRename(card.id(), typed);
+                }
+            }
             default -> graphView.renameWhenStill(card.id());
         }
+    }
+
+    private static final String VIDEO_LINK_PROMPT = "Cole o link do vídeo";
+    /** The new Vídeo waiting for its link; null when none. */
+    private String awaitingLink;
+    /** The Vídeos whose title comes from the video once its data arrives. */
+    private final java.util.Set<String> titleFromVideo = new java.util.HashSet<>();
+
+    /**
+     * The link typed for a new Vídeo. A link of YouTube becomes its video, and the title, channel,
+     * picture, date and length are fetched; nothing, or anything else, takes the new card away,
+     * so no empty Vídeo is left.
+     */
+    void videoLinkTyped(Card card, String text) {
+        if (!card.id().equals(awaitingLink)) {
+            return;
+        }
+        awaitingLink = null;
+        String link = text == null ? "" : text.strip();
+        attempt(() -> {
+            if (io.github.luanfrombrazil.secondbrain.video.YouTube.isVideo(link)) {
+                editor.addVideo(card, link);
+                titleFromVideo.add(card.id());
+                afterEdit();
+                fetchVideos(card);
+            } else {
+                // The card was the last edit: undoing it takes it away, with its note.
+                editor.undo();
+                afterEdit();
+            }
+        });
     }
 
     /** The card whose name is being typed in its row of the explorer, and the field; null when none. */
@@ -3743,8 +3791,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         if (card == null) {
             return;
         }
-        TextField title = new TextField(card.title());
+        boolean link = id.equals(awaitingLink);
+        TextField title = new TextField(link ? "" : card.title());
         title.getStyleClass().add("rename-field");
+        if (link) {
+            title.setPromptText(VIDEO_LINK_PROMPT);
+        }
         title.setPrefWidth(Math.max(140, width));
         title.relocate(x - 6, y - 16);
         overlay.getChildren().setAll(title);
@@ -3756,7 +3808,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             done[0] = true;
             String text = title.getText() == null ? "" : title.getText().strip();
             overlay.getChildren().clear();
-            if (!text.isEmpty() && !text.equals(card.title())) {
+            if (link) {
+                videoLinkTyped(card, text);
+            } else if (!text.isEmpty() && !text.equals(card.title())) {
                 attempt(() -> {
                     editor.setTitle(card, text);
                     afterEdit();
@@ -3768,6 +3822,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             if (e.getCode() == KeyCode.ESCAPE) {
                 done[0] = true;
                 overlay.getChildren().clear();
+                if (link) {
+                    videoLinkTyped(card, "");
+                }
                 e.consume();
             }
         });
@@ -4578,7 +4635,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         attempt(() -> {
             LevelEditor owner = editor != null && editor.track() == found.get().track() ? editor
                     : new LevelEditor(vault, found.get().track());
-            if (owner.learnVideo(found.get().card(), learned) && editor != null) {
+            boolean changed = owner.learnVideo(found.get().card(), learned);
+            // A Vídeo made from a link takes the title of its video (D-109).
+            if (learned.known() && titleFromVideo.remove(card.id())) {
+                owner.setTitle(found.get().card(), learned.title());
+                changed = true;
+            }
+            if (changed && editor != null) {
                 afterEdit();
             }
         });

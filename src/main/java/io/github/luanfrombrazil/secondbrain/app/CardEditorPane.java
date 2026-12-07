@@ -320,7 +320,10 @@ final class CardEditorPane extends BorderPane {
         // inner graph is always a Módulo, and the chip offers nothing else while the graph is there.
         CardShape shape = TrackGraphBridge.shape(track, card);
         if (card.innerCards().isEmpty()) {
-            chips.getChildren().add(chip(SHAPES, shape.key(),
+            // Only the shapes the card can have (D-109): Vídeo waits for a video.
+            chips.getChildren().add(chip(SHAPES.stream().filter(c -> c.id().equals(shape.key())
+                            || ShapeRules.allowed(card, CardShape.fromKey(c.id()))).toList(),
+                    shape.key(),
                     key -> apply(() -> editor.setShape(card, CardShape.fromKey(key)))));
         } else {
             ComboBox<Choice> module = chip(SHAPES.subList(0, 1), CardShape.CONTAINER.key(), key -> {
@@ -639,7 +642,7 @@ final class CardEditorPane extends BorderPane {
             row.getStyleClass().add("editor-row");
             section.getChildren().add(row);
         }
-        section.getChildren().add(addField("Adicionar tarefa", text -> apply(() -> editor.addTask(card, text))));
+        section.getChildren().add(withId("tasks-field", addField("Adicionar tarefa", text -> apply(() -> editor.addTask(card, text)))));
         return section;
     }
 

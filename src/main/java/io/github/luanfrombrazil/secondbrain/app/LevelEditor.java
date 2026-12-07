@@ -774,16 +774,24 @@ public final class LevelEditor {
     private void applyType(Card c, CardType type, String typeId) {
         c.setTypeId(typeId);
         if (type != null) {
-            // A card with an inner graph stays a Módulo (D-105).
-            c.setShape(c.innerCards().isEmpty() ? type.shape() : CardShape.CONTAINER);
             if (type.initialProperties() != null) {
                 type.initialProperties().forEach(entry -> TypeTemplate.apply(track, c, entry));
+            }
+            // The type never forces a shape the card cannot have (D-109): a card with an inner graph
+            // stays a Módulo, and one with no video does not become a Vídeo; it keeps its shape then.
+            if (ShapeRules.allowed(c, type.shape())) {
+                c.setShape(type.shape());
+            } else if (!c.innerCards().isEmpty()) {
+                c.setShape(CardShape.CONTAINER);
             }
         }
     }
 
     /** The shape of this card alone (D-105); its type and the other cards of the type stay as they are. */
     public void setShape(Card card, CardShape shape) throws IOException {
+        if (!ShapeRules.allowed(card, shape)) {
+            return;
+        }
         editCard(card, c -> c.setShape(shape), false);
     }
 
@@ -938,6 +946,10 @@ public final class LevelEditor {
                     videos.videos().remove(index);
                     if (videos.videos().isEmpty()) {
                         c.properties().remove(videos);
+                        // A Vídeo with no video left goes back to the plain card (D-109).
+                        if (TrackGraphBridge.shape(track, c) == CardShape.VIDEO) {
+                            c.setShape(CardShape.TOPIC);
+                        }
                     }
                 }), false);
     }

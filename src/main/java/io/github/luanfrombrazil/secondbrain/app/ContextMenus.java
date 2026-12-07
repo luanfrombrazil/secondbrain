@@ -98,10 +98,7 @@ final class ContextMenus {
             items.add(noteColorMenu(card));
         }
         items.add(Menus.sub("Adicionar", List.of(
-                Menus.item("Tarefa", () -> {
-                    main.edit(() -> editor.addTasks(card));
-                    main.openCard(id);
-                }),
+                Menus.item("Tarefa", () -> main.addToCard(id, "tasks")),
                 Menus.item("Data", () -> main.addToCard(id, "dates")),
                 Menus.item("Bibliografia", () -> main.addToCard(id, "bibliography")),
                 Menus.item("Vídeo", () -> main.addToCard(id, "videos")))));
@@ -482,19 +479,21 @@ final class ContextMenus {
         return Menus.sub("Tipo", types);
     }
 
-    /** A card with an inner graph stays a Módulo (D-105), so its other shapes are grey. */
+    /**
+     * Only the shapes every card picked can have are offered (D-109): a card with an inner graph
+     * stays a Módulo, and Vídeo needs a video; the others are grey.
+     */
     private MenuItem shapeMenu(List<Card> cards) {
         LevelEditor editor = main.levelEditor();
         List<MenuItem> shapes = new ArrayList<>();
         for (int i = 0; i < MainView.TYPE_SHAPES.size(); i++) {
             CardShape shape = MainView.TYPE_SHAPES.get(i);
             boolean all = cards.stream().allMatch(c -> TrackGraphBridge.shape(editor.track(), c) == shape);
-            List<Card> changing = cards.stream().filter(c -> shape == CardShape.CONTAINER || c.innerCards().isEmpty()).toList();
             shapes.add(Menus.disabled(Menus.choice(MainView.TYPE_SHAPE_NAMES.get(i), all, () -> main.edit(() -> {
-                for (Card card : changing) {
+                for (Card card : cards) {
                     editor.setShape(card, shape);
                 }
-            })), changing.isEmpty()));
+            })), !ShapeRules.allowed(cards, shape)));
         }
         return Menus.sub("Forma", shapes);
     }
