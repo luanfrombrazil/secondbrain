@@ -48,7 +48,7 @@ Quando não há nada aberto no centro aparece o **Início B**: os atalhos **Nova
 
 Uma aba das configurações com os ajustes do grafo que vieram do laboratório. Os valores e o que cada um faz estão em [grafo-e-conexoes.md, "Ajustes do grafo"](grafo-e-conexoes.md).
 
-- **Cinco grupos, em duas colunas:** Setas (espessura), Por dependência e Radial à esquerda; Por forças e Zoom semântico à direita. O fundo não tem controles aqui: o tipo de fundo fica em Visualização padrão, e o desenho da grade é fixo. O resfriamento e o raio magnético do card solto são fixos e não aparecem.
+- **Quatro grupos, em duas colunas:** Setas (espessura), Por dependência e Radial à esquerda; Por forças à direita. O zoom semântico não tem ajuste: as trocas são fixas (07/12/2026). O fundo não tem controles aqui: o tipo de fundo fica em Visualização padrão, e o desenho da grade é fixo. O resfriamento e o raio magnético do card solto são fixos e não aparecem.
 - **Cada ajuste é uma linha** com o nome, um controle deslizante e o valor ao lado, que também aceita digitar. Sem texto de ajuda na tela.
 - **Prévia ao vivo:** um grafo pequeno abaixo dos controles, com o fundo, se rearruma enquanto o controle desliza. A prévia mostra a disposição do grupo que está sendo mexido. Na tela do Figma ela está em Por forças, com as conexões retas.
 - **Restaurar padrões** no rodapé volta todos os valores ao padrão.

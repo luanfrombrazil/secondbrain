@@ -169,7 +169,7 @@ flowchart LR
 | **Compilador LaTeX** | Usa o Tectonic embutido ou o TeX instalado na máquina. | Conversa de 07/11 |
 | **Módulos** | Quais módulos aparecem na barra da esquerda (D-84). É o mesmo que o clique direito na barra. | Figma, Barra de módulos |
 | **Visualização padrão** | Com que módulo uma trilha nova abre (grafo, kanban, lista, calendário), e no grafo a disposição, o fundo, mostrar links, mostrar conexões e os concluídos (normais, apagados ou ocultos). Cada trilha pode mudar. | Telas v2 |
-| **Ajustes do grafo** | Mexe nas folgas, na física da disposição por forças e nos limites do zoom semântico, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
+| **Ajustes do grafo** | Mexe nas folgas e na física da disposição por forças, vendo o grafo se rearrumar. **Restaurar padrões** volta aos valores do laboratório. | Laboratório do grafo, 08/11 |
 | **Tema** | Escuro por enquanto. Outros temas ficam para o futuro. | Proposta |
 | **Atalhos** | Ctrl Espaço (runner), Ctrl F (busca na trilha), Ctrl P (paleta de comandos) e os do editor. Clicar numa tecla grava a combinação nova; conflitos aparecem marcados. | Telas v2, inspirada no Obsidian |
 
@@ -1242,7 +1242,7 @@ Regras que valem para todas as linhas:
 | **LaTeX** | Tectonic embutido ou o TeX da máquina (latexmk, ou pdflatex, achado no PATH), cada um com o caminho onde foi achado; o que falta fica cinza e "não encontrado". Abaixo, o preâmbulo da trilha. Compila só com Ctrl S ou o botão Compilar (D-80). | Com o TeX da máquina, as pastas de figuras e a `.bib` entram por `TEXINPUTS` e `BIBINPUTS`. |
 | **Editor** | Modo Vim (desligado por padrão). | Seção 5.9 (D-108). Vale para o editor do `.tex`; muda na hora nas notas abertas. |
 | **Visualização padrão** | Trilha nova abre em grafo, kanban, lista ou calendário; disposição, fundo, mostrar links, mostrar conexões e concluídos (normais, apagados, ocultos). | Cada trilha pode mudar depois. |
-| **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta) e as três trocas do zoom semântico. O resfriamento (0,08) e o raio magnético (200) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
+| **Grafo** | Os ajustes do laboratório: espessura das setas, folgas da disposição por dependência, distância entre anéis da radial, as forças da simulação (repulsão, força e comprimento da mola, gravidade, atrito, atração da pasta). O resfriamento (0,08), o raio magnético (200) e as trocas do zoom semântico (14%, 41,25% e 70,25%) são fixos. Prévia ao vivo e **Restaurar padrões**. | Valem para todas as trilhas (proposta). Valores e faixas em `grafo-e-conexoes.md`, "Ajustes do grafo". |
 | **Calendário** | Conectar a conta do Google, escolher quais calendários do Google são importados, e ligar ou desligar a sincronização. | Seção 6. Cada trilha exporta para um calendário do Google com o seu nome e cor. |
 | **Módulos** | Uma caixa por módulo da barra, como no clique direito (D-84). | |
 | **Biblioteca** | Por padrão `.secondbrain/library/`, ignorada pelo git. **Usar uma pasta externa** aponta para outra pasta e **Voltar à pasta do acervo** desfaz (D-96). | Mudar a pasta não move os arquivos; a Estante passa a ler a pasta nova. |

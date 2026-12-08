@@ -62,13 +62,13 @@ O que aparece depende da distância. As posições são as mesmas em todos os n�
 | Nível | O card mostra | O que mais aparece |
 |---|---|---|
 | Bolinha (abaixo de 14%) | Uma **bolinha** na cor do estado | Clusters que se formam sozinhos: quanto mais duas notas se referenciam, mais perto ficam. O tamanho da bolinha segue o peso do card. |
-| Miniatura (14% a 55%) | Uma **miniatura sem texto**, só a faixa do estado e o progresso | As conexões |
-| Médio (55% a 86%) | O card menor, com título e progresso legíveis | Só as conexões |
-| Próximo (86% ou mais) | O card completo, com tarefas e botões | Notas pontuais (livros avulsos, artigos, PDFs) e os links |
+| Miniatura (14% a 41,25%) | Uma **miniatura sem texto**, só a faixa do estado e o progresso | As conexões |
+| Médio (41,25% a 70,25%) | O card menor, com título e progresso legíveis | Só as conexões |
+| Próximo (70,25% ou mais) | O card completo, com tarefas e botões | Notas pontuais (livros avulsos, artigos, PDFs) e os links |
 
 - **Hover:** nos níveis afastados, passar o mouse mostra o nome do card perto dele, como o nome de um nó no grafo, e destaca as suas conexões.
 - **Cada card tem um peso** (principal ou pontual), que decide em que nível ele aparece.
-- As trocas de nível são ajustáveis (ver "Ajustes do grafo"). Cada troca tem uma margem de 5% para o card não piscar quando o zoom para em cima do limite.
+- As trocas de nível são fixas no sistema, sem ajuste nas Configurações (07/12/2026): são os níveis 5, 25 e 45 que o antigo ajuste mostrava. Cada troca tem uma margem de 5% para o card não piscar quando o zoom para em cima do limite.
 - O zoom vai de **3% a 250%**. Centralizar o grafo nunca passa de 100%.
 
 ## Ajustes do grafo
@@ -122,17 +122,19 @@ A simulação é determinística: o mesmo grafo com os mesmos ajustes dá sempre
 
 ### Zoom semântico
 
-| Troca | Padrão | Faixa |
-|---|---|---|
-| **Bolinha → miniatura** | 14% | 5% a 150% |
-| **Miniatura → médio** | 55% | 5% a 150% |
-| **Médio → próximo** | 86% | 5% a 150% |
+Saiu dos ajustes em 07/12/2026: as trocas são fixas no sistema, com os valores que estavam em uso (os níveis 5, 25 e 45 do antigo ajuste). Um valor guardado antes é ignorado e some do arquivo de configurações no próximo salvamento.
 
-Cada valor é o zoom em que o card passa de um nível para o próximo. Os três ficam sempre em ordem crescente. Não há o nível intermediário que simulava o card com texto pequeno: ao aproximar, a miniatura sem texto passa direto para o card médio (decidido em 08/11/2026).
+| Troca | Zoom fixo |
+|---|---|
+| **Bolinha → miniatura** | 14% |
+| **Miniatura → médio** | 41,25% |
+| **Médio → próximo** | 70,25% |
+
+Cada valor é o zoom em que o card passa de um nível para o próximo. Não há o nível intermediário que simulava o card com texto pequeno: ao aproximar, a miniatura sem texto passa direto para o card médio (decidido em 08/11/2026).
 
 ### O que não é ajustável
 
-O **resfriamento** (0,08: quanto a agitação da simulação por forças cai a cada quadro), o **raio magnético** do card solto (200 px de folga em volta dele, de onde os vizinhos são empurrados; ver "Edição no espaço"), os números do **fundo** (ver "Fundo" acima), o zoom mínimo e máximo, a margem de 5% das trocas de nível, a força relativa dos links (35% da mola), a folga de 16 px entre cards e o peso maior do card solto na repulsão (3 vezes) são fixos.
+O **resfriamento** (0,08: quanto a agitação da simulação por forças cai a cada quadro), o **raio magnético** do card solto (200 px de folga em volta dele, de onde os vizinhos são empurrados; ver "Edição no espaço"), os números do **fundo** (ver "Fundo" acima), o zoom mínimo e máximo, as trocas de nível do zoom semântico e a margem de 5% delas, a força relativa dos links (35% da mola), a folga de 16 px entre cards e o peso maior do card solto na repulsão (3 vezes) são fixos.
 
 ## Grade de Engenharia de Computação (exemplo usado nos protótipos)
 

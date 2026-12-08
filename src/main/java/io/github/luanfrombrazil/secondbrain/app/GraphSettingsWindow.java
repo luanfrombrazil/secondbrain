@@ -17,8 +17,6 @@ import java.util.function.DoubleSupplier;
 /** Configurações › Grafo: the numbers the user tunes, saved with the vault. */
 final class GraphSettingsWindow {
 
-    private static final String[] ZOOM_LABELS = {"Bolinha → miniatura", "Miniatura → médio", "Médio → próximo"};
-
     private GraphSettingsWindow() {
     }
 
@@ -33,11 +31,6 @@ final class GraphSettingsWindow {
         if (saved.get("arrowWidth") instanceof Number value) {
             view.arrowWidth = value.doubleValue();
         }
-        for (int i = 0; i < ZOOM_LABELS.length; i++) {
-            if (saved.get("zoom" + i) instanceof Number value) {
-                view.zoomThresholds[i] = value.doubleValue();
-            }
-        }
     }
 
     static Map<String, Object> collect(List<Layout> layouts, ViewParameters view) {
@@ -48,9 +41,6 @@ final class GraphSettingsWindow {
             }
         }
         values.put("arrowWidth", view.arrowWidth);
-        for (int i = 0; i < ZOOM_LABELS.length; i++) {
-            values.put("zoom" + i, view.zoomThresholds[i]);
-        }
         return values;
     }
 
@@ -79,14 +69,6 @@ final class GraphSettingsWindow {
             view.arrowWidth = value;
             onViewChange.run();
         });
-        title(box, "Zoom semântico");
-        for (int i = 0; i < ZOOM_LABELS.length; i++) {
-            int index = i;
-            slider(box, ZOOM_LABELS[i], 0.05, 1.5, () -> view.zoomThresholds[index], value -> {
-                view.zoomThresholds[index] = value;
-                onViewChange.run();
-            });
-        }
         return box;
     }
 
