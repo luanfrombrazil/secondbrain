@@ -217,6 +217,20 @@ public final class Pen {
         public void stroke(GraphicsContext g) {
             g.strokePolygon(xs, ys, n);
         }
+
+        /** Limits what is painted next to the inside of the outline, until the next restore. */
+        public void clip(GraphicsContext g) {
+            g.beginPath();
+            for (int i = 0; i < n; i++) {
+                if (i == 0) {
+                    g.moveTo(xs[i], ys[i]);
+                } else {
+                    g.lineTo(xs[i], ys[i]);
+                }
+            }
+            g.closePath();
+            g.clip();
+        }
     }
 
     /** The top band of a rounded card, following its corners. */

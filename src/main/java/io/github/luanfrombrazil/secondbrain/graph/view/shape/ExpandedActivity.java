@@ -43,11 +43,13 @@ final class ExpandedActivity implements ExpandedForm {
     private static final double DONE_ROW = 24;
     private static final Color LATE = Color.web("#f08a8d");
     private static final Color TODAY = Color.web("#e0b450");
+    private static final Color OVERDUE = Color.web("#e5484d");
+    private static final Color CRUMPLED = Color.web("#73363a");
 
     @Override
     public double[] size(CardData card) {
         Look.Task look = (Look.Task) card.look();
-        if (look.done()) {
+        if (look.done() || overdue(look)) {
             int shown = Math.min(DONE_TASKS, card.tasks().size());
             boolean more = card.tasks().size() > DONE_TASKS;
             return new double[]{DONE_WIDTH, Math.max(DONE_MIN, 96 + shown * DONE_ROW + (more ? DONE_ROW : 0) + 10)};
@@ -64,7 +66,13 @@ final class ExpandedActivity implements ExpandedForm {
     /** The torn stub of A3 has a shadow of its own. */
     @Override
     public double shadowLeft(CardData card) {
-        return ((Look.Task) card.look()).done() ? DONE_BODY : 0;
+        Look.Task look = (Look.Task) card.look();
+        return look.done() || overdue(look) ? DONE_BODY : 0;
+    }
+
+    /** The deadline passed and it was not done (D-110). */
+    static boolean overdue(Look.Task look) {
+        return !look.done() && look.due() != null && look.due().isBefore(LocalDate.now());
     }
 
     /** A block of the right column: its title and its lines. */
@@ -122,8 +130,9 @@ final class ExpandedActivity implements ExpandedForm {
 
     @Override
     public void paint(Pen pen, CardData card, Frame f) {
-        if (((Look.Task) card.look()).done()) {
-            paintDone(pen, card, f);
+        Look.Task look = (Look.Task) card.look();
+        if (look.done() || overdue(look)) {
+            paintDone(pen, card, f, overdue(look));
         } else {
             paintOpen(pen, card, f);
         }
@@ -189,7 +198,7 @@ final class ExpandedActivity implements ExpandedForm {
         double left = x + BODY_LEFT * e;
         double right = x + w - 16 * e;
         double titleY = y + 26 * e;
-        circle(pen, f, left + 8 * e, titleY, 8 * e, false);
+        circle(pen, f, left + 8 * e, titleY, 8 * e, false, Pen.TEXT_DIM);
         double titleX = left + 26 * e;
         double titleRoom = right - 56 * e - titleX;
         pen.text(card.title(), titleX, titleY, titleRoom, 16 * e, true, Pen.TEXT);
@@ -288,7 +297,7 @@ final class ExpandedActivity implements ExpandedForm {
     }
 
     /** The small circle before the title: a click marks the activity done, or no longer. */
-    private static void circle(Pen pen, Frame f, double cx, double cy, double radius, boolean done) {
+    private static void circle(Pen pen, Frame f, double cx, double cy, double radius, boolean done, Color ring) {
         GraphicsContext g = pen.g();
         double e = f.e();
         double target = Math.max(16, 2 * radius + 6 * e);
@@ -298,7 +307,7 @@ final class ExpandedActivity implements ExpandedForm {
             g.fillOval(cx - radius, cy - radius, 2 * radius, 2 * radius);
             pen.check(cx, cy, radius * 0.9, Pen.TEXT, Math.max(1, 1.6 * e));
         } else {
-            g.setStroke(hovered ? Pen.DONE : Pen.TEXT_DIM);
+            g.setStroke(hovered ? Pen.DONE : ring);
             g.setLineWidth(Math.max(1, 1.4 * e));
             g.strokeOval(cx - radius, cy - radius, 2 * radius, 2 * radius);
         }
@@ -306,7 +315,11 @@ final class ExpandedActivity implements ExpandedForm {
 
     // A3
 
-    private static void paintDone(Pen pen, CardData card, Frame f) {
+    /**
+     * A3 once done, green and stamped ENTREGUE; the same loose stub when the deadline passed (D-110),
+     * red, crumpled and stamped VENCIDA, with the circle red and empty and the bar red.
+     */
+    private static void paintDone(Pen pen, CardData card, Frame f, boolean late) {
         Look.Task look = (Look.Task) card.look();
         GraphicsContext g = pen.g();
         double e = f.e();
@@ -316,9 +329,9 @@ final class ExpandedActivity implements ExpandedForm {
         double h = f.h();
         double r = Math.max(3, 14 * e);
         double n = NOTCH * e;
-        Color green = Pen.DONE;
+        Color green = late ? OVERDUE : Pen.DONE;
 
-        // The stub, torn off and a little tilted, stamped ENTREGUE.
+        // The stub, torn off and a little tilted, stamped ENTREGUE (or crumpled and stamped VENCIDA).
         double stubW = DONE_STUB * e;
         double stubH = Math.min(h - 16 * e, 200 * e);
         double sx = x;
@@ -327,17 +340,21 @@ final class ExpandedActivity implements ExpandedForm {
         g.translate(sx + stubW / 2, sy + stubH / 2);
         g.rotate(-4);
         g.translate(-stubW / 2, -stubH / 2);
-        g.setFill(Color.web("#000000", 0.25));
-        TaskPainter.stub(2 * e, 4 * e, stubH, r, stubW + 2 * e, n).fill(g);
-        g.setFill(Pen.CARD);
-        TaskPainter.stub(0, 0, stubH, r, stubW, n).fill(g);
-        g.setFill(Pen.alpha(green, 0.2));
-        TaskPainter.stub(0, 0, stubH, r, stubW, n).fill(g);
-        g.setStroke(Pen.alpha(green, 0.6));
-        g.setLineWidth(1);
-        g.setLineDashes(Math.max(2, 4 * e), Math.max(2, 4 * e));
-        g.strokeLine(stubW, n + 4 * e, stubW, stubH - n - 4 * e);
-        g.setLineDashes((double[]) null);
+        if (late) {
+            crumpled(g, stubW, stubH, e, card.id());
+        } else {
+            g.setFill(Color.web("#000000", 0.25));
+            TaskPainter.stub(2 * e, 4 * e, stubH, r, stubW + 2 * e, n).fill(g);
+            g.setFill(Pen.CARD);
+            TaskPainter.stub(0, 0, stubH, r, stubW, n).fill(g);
+            g.setFill(Pen.alpha(green, 0.2));
+            TaskPainter.stub(0, 0, stubH, r, stubW, n).fill(g);
+            g.setStroke(Pen.alpha(green, 0.6));
+            g.setLineWidth(1);
+            g.setLineDashes(Math.max(2, 4 * e), Math.max(2, 4 * e));
+            g.strokeLine(stubW, n + 4 * e, stubW, stubH - n - 4 * e);
+            g.setLineDashes((double[]) null);
+        }
         double cx = stubW / 2;
         LocalDate due = look.due();
         if (due != null) {
@@ -348,17 +365,25 @@ final class ExpandedActivity implements ExpandedForm {
         }
         g.save();
         g.translate(cx, stubH / 2 + 30 * e);
-        g.rotate(-14);
+        g.rotate(late ? -8 : -14);
         double stampW = 88 * e;
         double stampH = 26 * e;
         g.setStroke(green);
         g.setLineWidth(Math.max(1.2, 2 * e));
         g.strokeRoundRect(-stampW / 2, -stampH / 2, stampW, stampH, 6 * e, 6 * e);
-        pen.centered("ENTREGUE", 0, 0, 12.5 * e, true, green);
+        pen.centered(late ? "VENCIDA" : "ENTREGUE", 0, 0, 12.5 * e, true, green);
         g.restore();
         if (due != null) {
-            pen.centered(String.format("%02d/%02d", due.getDayOfMonth(), due.getMonthValue()), cx, stubH - 22 * e,
-                    11 * e, false, Pen.TEXT_DIM);
+            String day = String.format("%02d/%02d", due.getDayOfMonth(), due.getMonthValue());
+            About about = card.about();
+            if (late) {
+                if (about != null && about.time() != null) {
+                    day += " · " + about.time();
+                }
+                pen.mono(day, cx, stubH - 22 * e, stubW, 10.5 * e, Pen.alpha(Pen.TEXT, 0.55), TextAlignment.CENTER);
+            } else {
+                pen.centered(day, cx, stubH - 22 * e, 11 * e, false, Pen.TEXT_DIM);
+            }
         }
         g.restore();
 
@@ -370,16 +395,16 @@ final class ExpandedActivity implements ExpandedForm {
         double left = bx + 22 * e;
         double right = x + w - 16 * e;
         double titleY = y + 26 * e;
-        circle(pen, f, left + 8 * e, titleY, 9 * e, true);
+        circle(pen, f, left + 8 * e, titleY, 9 * e, !late, green);
         double titleX = left + 26 * e;
         double titleRoom = right - 56 * e - titleX;
         pen.text(card.title(), titleX, titleY, titleRoom, 16 * e, true, Pen.TEXT);
         f.control(Control.Kind.TITLE, -1, titleX - 4 * e, titleY - 12 * e,
                 Math.min(titleRoom, pen.textWidth(card.title(), 16 * e, true, titleRoom)) + 8 * e, 24 * e);
         Sheet.buttons(pen, f, right + 4 * e, titleY, Pen.TEXT_DIM);
-        String where = where(card.about());
+        String where = late ? lateFor(due, LocalDate.now()) : where(card.about());
         if (where != null) {
-            pen.text(where, titleX, titleY + 22 * e, titleRoom, 11.5 * e, false, Pen.TEXT_DIM);
+            pen.text(where, titleX, titleY + 20 * e, titleRoom, 11.5 * e, false, late ? green : Pen.TEXT_DIM);
         }
         double row = y + 70 * e;
         if (!card.tasks().isEmpty()) {
@@ -405,6 +430,76 @@ final class ExpandedActivity implements ExpandedForm {
         if (card.inError()) {
             pen.errorMarks(bx, y, x + w - bx, h, r);
         }
+    }
+
+    /** What shows under the title of an activity past its deadline. */
+    static String lateFor(LocalDate due, LocalDate today) {
+        long days = ChronoUnit.DAYS.between(due, today);
+        return days == 1 ? "venceu ontem" : "venceu há " + days + " dias";
+    }
+
+    /**
+     * The stub of an activity past its deadline, crumpled: an irregular outline and small facets in
+     * reds very close to each other, the same for the same card at every paint.
+     */
+    private static void crumpled(GraphicsContext g, double w, double h, double e, String id) {
+        java.util.Random random = new java.util.Random(id == null ? 0 : id.hashCode());
+        double step = 9 * e;
+        double jag = 3 * e;
+        Pen.Outline edge = new Pen.Outline();
+        for (double t = 0; t < w; t += step) {
+            edge.add(t, (random.nextDouble() - 0.5) * jag);
+        }
+        for (double t = 0; t < h; t += step) {
+            edge.add(w + (random.nextDouble() - 0.5) * jag, t);
+        }
+        for (double t = w; t > 0; t -= step) {
+            edge.add(t, h + (random.nextDouble() - 0.5) * jag);
+        }
+        for (double t = h; t > 0; t -= step) {
+            edge.add((random.nextDouble() - 0.5) * jag, t);
+        }
+        g.setFill(Color.web("#000000", 0.3));
+        g.save();
+        g.translate(2 * e, 4 * e);
+        edge.fill(g);
+        g.restore();
+        g.save();
+        edge.clip(g);
+        g.setFill(CRUMPLED);
+        g.fillRect(-jag, -jag, w + 2 * jag, h + 2 * jag);
+        int cols = Math.max(2, (int) Math.round(w / (16 * e)));
+        int rows = Math.max(2, (int) Math.round(h / (16 * e)));
+        double cw = (w + 2 * jag) / cols;
+        double ch = (h + 2 * jag) / rows;
+        double[][] px = new double[rows + 1][cols + 1];
+        double[][] py = new double[rows + 1][cols + 1];
+        for (int i = 0; i <= rows; i++) {
+            for (int j = 0; j <= cols; j++) {
+                boolean inner = i > 0 && i < rows && j > 0 && j < cols;
+                px[i][j] = -jag + j * cw + (inner ? (random.nextDouble() - 0.5) * cw * 0.7 : 0);
+                py[i][j] = -jag + i * ch + (inner ? (random.nextDouble() - 0.5) * ch * 0.7 : 0);
+            }
+        }
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < cols; j++) {
+                facet(g, random, px[i][j], py[i][j], px[i][j + 1], py[i][j + 1], px[i + 1][j], py[i + 1][j]);
+                facet(g, random, px[i][j + 1], py[i][j + 1], px[i + 1][j + 1], py[i + 1][j + 1], px[i + 1][j],
+                        py[i + 1][j]);
+            }
+        }
+        g.restore();
+        g.setStroke(Pen.alpha(OVERDUE, 0.55));
+        g.setLineWidth(1);
+        edge.stroke(g);
+    }
+
+    private static void facet(GraphicsContext g, java.util.Random random, double x0, double y0, double x1, double y1,
+                              double x2, double y2) {
+        double shade = (random.nextDouble() - 0.5) * 0.14;
+        g.setFill(shade >= 0 ? CRUMPLED.interpolate(Color.web("#a0494d"), shade * 4)
+                : CRUMPLED.interpolate(Color.web("#4a2023"), -shade * 4));
+        g.fillPolygon(new double[]{x0, x1, x2}, new double[]{y0, y1, y2}, 3);
     }
 
     /** The ticket right of the perforation: half notches where the stub was torn off. */

@@ -8,6 +8,7 @@ import io.github.luanfrombrazil.secondbrain.graph.view.data.About;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.CardData;
 import io.github.luanfrombrazil.secondbrain.graph.view.data.Look;
 import io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedForms;
+import io.github.luanfrombrazil.secondbrain.graph.view.shape.ExpandedActivityAccess;
 import io.github.luanfrombrazil.secondbrain.ui.Fonts;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -52,6 +53,19 @@ class ExpandedFormsTest {
         assertEquals(660, ExpandedForms.size(activity(false))[0], 0.01);
         assertEquals(600, ExpandedForms.size(activity(true))[0], 0.01);
         assertEquals(460, ExpandedForms.size(note())[0], 0.01);
+        assertEquals(600, ExpandedForms.size(overdue())[0], 0.01, "past its deadline, the stub comes loose as in A3");
+    }
+
+    @Test
+    void anActivityPastItsDeadlineIsOverdue() {
+        assertEquals("venceu há 2 dias", ExpandedActivityAccess.lateFor(LocalDate.of(2026, 12, 2),
+                LocalDate.of(2026, 12, 4)));
+        assertEquals("venceu ontem", ExpandedActivityAccess.lateFor(LocalDate.of(2026, 12, 3),
+                LocalDate.of(2026, 12, 4)));
+        assertTrue(ExpandedActivityAccess.overdue((Look.Task) overdue().look()));
+        assertFalse(ExpandedActivityAccess.overdue((Look.Task) activity(false).look()), "the deadline has not passed");
+        assertFalse(ExpandedActivityAccess.overdue(new Look.Task(LocalDate.now().minusDays(2), true)),
+                "done in time or late, it was delivered");
     }
 
     @Test
@@ -88,7 +102,7 @@ class ExpandedFormsTest {
             try {
                 Fonts.load();
                 for (var entry : Map.of("video", video(), "activity", activity(false), "activity-done",
-                        activity(true), "note", note()).entrySet()) {
+                        activity(true), "activity-overdue", overdue(), "note", note()).entrySet()) {
                     ImageIO.write(toBuffered(render(entry.getValue())), "png",
                             folder.resolve("expanded-" + entry.getKey() + ".png").toFile());
                 }
@@ -181,6 +195,13 @@ class ExpandedFormsTest {
                 false, true, false, false, new Look.Task(LocalDate.now().plusDays(3), done), null,
                 new About("Lista", done ? "Concluído" : "Em andamento", "Cálculo II", "ter · 23:59",
                         List.of("1 dia antes", "1 h antes"), List.of("Lista 3 — Derivadas"), List.of()));
+    }
+
+    static CardData overdue() {
+        CardData open = activity(false);
+        return new CardData(open.id(), "Lista 2", BLUE, 0.33, 0.6, open.tasks(), open.details(), false, true, false,
+                false, new Look.Task(LocalDate.now().minusDays(2), false), null,
+                new About("Lista", "Em andamento", "Cálculo II", "23:59", List.of(), List.of(), List.of()));
     }
 
     static CardData note() {
