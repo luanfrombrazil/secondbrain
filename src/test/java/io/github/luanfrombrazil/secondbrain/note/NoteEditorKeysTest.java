@@ -377,14 +377,14 @@ class NoteEditorKeysTest {
                 pause.play();
                 Platform.enterNestedEventLoop(key);
                 check(failed[0] == null, "the change from outside failed in the animation: " + failed[0]);
-                javafx.scene.control.Alert asked = pane.conflict();
+                io.github.luanfrombrazil.secondbrain.ui.AppDialog asked = pane.conflict();
                 check(asked != null, "the change from outside was not asked about");
                 waitForLater();
                 check(asked.isShowing(), "the question did not show");
                 pane.externalChange();
                 check(pane.conflict() == asked, "a second question opened for the same note");
-                asked.setResult(asked.getButtonTypes().getLast());
-                asked.close();
+                check(asked.stage().getStyle() == javafx.stage.StageStyle.TRANSPARENT, "the question has the frame of the system");
+                asked.answer("keep");
                 check(pane.conflict() == null, "the question stayed after the answer");
                 check(Files.readString(tex).contains("texto") && !Files.readString(tex).contains("mudado"),
                         "keeping my version did not write it");

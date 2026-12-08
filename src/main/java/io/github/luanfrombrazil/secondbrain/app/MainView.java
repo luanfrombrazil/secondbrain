@@ -20,9 +20,7 @@ import io.github.luanfrombrazil.secondbrain.track.Track;
 import io.github.luanfrombrazil.secondbrain.vault.Vault;
 import io.github.luanfrombrazil.secondbrain.vault.VaultWatcher;
 import javafx.geometry.Insets;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ToggleButton;
@@ -87,7 +85,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String FILE_DROP = "fileDrop";
 
     /** What to do with a file dropped on a card (D-60). */
-    private enum FileDrop {
+    enum FileDrop {
         ASK("Perguntar"), MOVE("Mover para a Biblioteca"), PATH_ONLY("Copiar caminho");
 
         private final String label;
@@ -3099,24 +3097,25 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
      * track's name is typed.
      */
     private boolean confirmByName(Track track) {
-        ButtonType ok = new ButtonType("Apagar", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        javafx.scene.control.Dialog<ButtonType> dialog = new javafx.scene.control.Dialog<>();
-        dialog.setTitle("Apagar trilha");
-        dialog.setHeaderText("Apagar a trilha “" + track.name() + "”?");
-        dialog.getDialogPane().getButtonTypes().setAll(ok, ButtonType.CANCEL);
+        return trackNameDialog(track).showAndWait().isPresent();
+    }
+
+    /** The question of Apagar trilha: Apagar frees itself only when the track's name is typed. */
+    io.github.luanfrombrazil.secondbrain.ui.AppDialog trackNameDialog(Track track) {
+        var dialog = new io.github.luanfrombrazil.secondbrain.ui.AppDialog(window(), "Apagar a trilha “" + track.name() + "”?");
         TextField typed = new TextField();
-        typed.setPromptText(track.name());
-        dialog.getDialogPane().setContent(typed);
-        javafx.scene.Node button = dialog.getDialogPane().lookupButton(ok);
-        button.getStyleClass().add("danger-button");
-        button.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+        typed.setPromptText("Digite “" + track.name() + "”");
+        dialog.content(typed);
+        dialog.cancel();
+        Button delete = dialog.button("delete", "Apagar", io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.DANGER);
+        delete.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
                 () -> !typed.getText().strip().equals(track.name().strip()), typed.textProperty()));
-        if (getScene() != null) {
-            dialog.initOwner(getScene().getWindow());
-            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        }
-        javafx.application.Platform.runLater(typed::requestFocus);
-        return dialog.showAndWait().orElse(ButtonType.CANCEL) == ok;
+        return dialog;
+    }
+
+    /** The window the dialogs stand over, or null before the view is shown. */
+    private javafx.stage.Window window() {
+        return getScene() == null ? null : getScene().getWindow();
     }
 
     /** Clique direito › Apagar: the track's folder goes to the system trash, and its records go. */
@@ -3167,14 +3166,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** A simple yes or no before deleting something that cannot come back with Ctrl Z. */
     private boolean confirm(String question, String yes) {
-        ButtonType ok = new ButtonType(yes, javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", ok, ButtonType.CANCEL);
-        alert.setHeaderText(question);
-        if (getScene() != null) {
-            alert.initOwner(getScene().getWindow());
-            alert.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        }
-        return alert.showAndWait().orElse(ButtonType.CANCEL) == ok;
+        var dialog = new io.github.luanfrombrazil.secondbrain.ui.AppDialog(window(), question);
+        dialog.cancel();
+        dialog.button("yes", yes, io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.DANGER);
+        return dialog.showAndWait().isPresent();
     }
 
     /** What the + of a type offers: what the type does not have yet, and named dates and texts. */
@@ -4843,22 +4838,47 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     /** Asks once; with "do not ask again", the answer becomes the setting. */
     private FileDrop askFileDrop() {
-        ButtonType move = new ButtonType("Mover para a Biblioteca");
-        ButtonType path = new ButtonType("Guardar só o caminho");
         CheckBox remember = new CheckBox("Não perguntar mais");
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", move, path, ButtonType.CANCEL);
-        alert.setHeaderText("Adicionar arquivo ao card");
-        alert.getDialogPane().setContent(new VBox(10,
-                new Label("Mover o arquivo para a Biblioteca, ou deixar onde está e guardar só o caminho?"),
-                remember));
-        alert.initOwner(getScene().getWindow());
-        ButtonType answer = alert.showAndWait().orElse(ButtonType.CANCEL);
-        FileDrop choice = answer == move ? FileDrop.MOVE : answer == path ? FileDrop.PATH_ONLY : null;
+        FileDrop[] picked = {FileDrop.MOVE};
+        var dialog = fileDropDialog(picked, remember);
+        FileDrop choice = dialog.showAndWait().isPresent() ? picked[0] : null;
         if (choice != null && remember.isSelected()) {
             fileDrop = choice;
             saveSettings();
         }
         return choice;
+    }
+
+    /** Adicionar arquivo (Figma, Diálogo — Adicionar arquivo): two choices as rows, and Adicionar. */
+    io.github.luanfrombrazil.secondbrain.ui.AppDialog fileDropDialog(FileDrop[] picked, CheckBox remember) {
+        var dialog = new io.github.luanfrombrazil.secondbrain.ui.AppDialog(window(), "Adicionar arquivo ao card");
+        javafx.scene.control.ToggleGroup group = new javafx.scene.control.ToggleGroup();
+        VBox options = new VBox(8);
+        for (FileDrop mode : List.of(FileDrop.MOVE, FileDrop.PATH_ONLY)) {
+            javafx.scene.layout.Region radio = new javafx.scene.layout.Region();
+            radio.getStyleClass().add("radio");
+            javafx.scene.control.ToggleButton option = new javafx.scene.control.ToggleButton(
+                    mode == FileDrop.MOVE ? "Mover para a Biblioteca" : "Deixar onde está e guardar só o caminho",
+                    new HBox(8, radio, io.github.luanfrombrazil.secondbrain.ui.Icons.icon(
+                            mode == FileDrop.MOVE ? "folder" : "external", 16)));
+            ((HBox) option.getGraphic()).setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            option.getStyleClass().setAll("app-dialog-option");
+            option.setGraphicTextGap(8);
+            option.setMaxWidth(Double.MAX_VALUE);
+            option.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            option.setToggleGroup(group);
+            option.setSelected(mode == picked[0]);
+            option.setOnAction(e -> {
+                option.setSelected(true);
+                picked[0] = mode;
+            });
+            options.getChildren().add(option);
+        }
+        dialog.content(options);
+        dialog.content(remember);
+        dialog.cancel();
+        dialog.button("add", "Adicionar", io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.PRIMARY);
+        return dialog;
     }
 
     @Override

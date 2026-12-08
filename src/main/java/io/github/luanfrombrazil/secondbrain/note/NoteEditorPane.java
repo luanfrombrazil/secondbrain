@@ -12,10 +12,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import io.github.luanfrombrazil.secondbrain.ui.Icons;
 import io.github.luanfrombrazil.secondbrain.ui.Menus;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBar;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
@@ -1150,20 +1147,15 @@ public final class NoteEditorPane extends BorderPane {
             return;
         }
         typingPause.stop();
-        ButtonType reload = new ButtonType("Recarregar", ButtonBar.ButtonData.YES);
-        ButtonType keep = new ButtonType("Manter a minha versão", ButtonBar.ButtonData.NO);
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-                "A nota foi alterada fora do app. Recarregar a versão do disco ou manter a que está aqui?",
-                reload, keep);
-        alert.setHeaderText("Nota alterada por fora");
-        if (getScene() != null) {
-            alert.initOwner(getScene().getWindow());
-        }
+        var alert = new io.github.luanfrombrazil.secondbrain.ui.AppDialog(
+                getScene() == null ? null : getScene().getWindow(), "Nota alterada por fora");
+        alert.text("A nota foi alterada fora do app. Recarregar a versão do disco ou manter a que está aqui?");
+        alert.button("keep", "Manter a minha versão", io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.SECONDARY);
+        alert.button("reload", "Recarregar", io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.PRIMARY);
         conflict = alert;
-        // Not waited for: the change is seen from an animation, where a dialog cannot block.
-        alert.setOnHidden(e -> {
+        java.util.function.Consumer<String> answered = result -> {
             conflict = null;
-            if (alert.getResult() == reload) {
+            if ("reload".equals(result)) {
                 String latest = raw;
                 try {
                     latest = Files.readString(texFile.get(), StandardCharsets.UTF_8);
@@ -1179,10 +1171,11 @@ public final class NoteEditorPane extends BorderPane {
                 saveNow();
                 status.setText("Mantida a sua versão");
             }
-        });
+        };
+        // Not waited for: the change is seen from an animation, where a dialog cannot block.
         javafx.application.Platform.runLater(() -> {
             if (conflict == alert && !alert.isShowing()) {
-                alert.show();
+                alert.show(answered);
             }
         });
     }
@@ -1190,10 +1183,10 @@ public final class NoteEditorPane extends BorderPane {
     /** The file as the app last read or wrote it: a change seen with this text is the app's own. */
     private String known;
     /** The question about a change from outside, while it is open: one at a time for the note. */
-    private Alert conflict;
+    private io.github.luanfrombrazil.secondbrain.ui.AppDialog conflict;
 
     /** For tests: the question about a change from outside, or null. */
-    Alert conflict() {
+    io.github.luanfrombrazil.secondbrain.ui.AppDialog conflict() {
         return conflict;
     }
 

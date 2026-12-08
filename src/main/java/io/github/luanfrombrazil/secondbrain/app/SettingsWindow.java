@@ -51,27 +51,81 @@ final class SettingsWindow {
         this.pages = new LinkedHashMap<>(pages);
         categories.getItems().setAll(CATEGORIES.stream().filter(pages::containsKey).toList());
         categories.getStyleClass().add("settings-categories");
-        categories.setPrefWidth(200);
+        categories.setPrefWidth(220);
         categories.setCellFactory(list -> new ListCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
                 setText(empty ? null : item);
+                setGraphic(empty ? null : io.github.luanfrombrazil.secondbrain.ui.Icons.icon(ICONS.getOrDefault(item, "square"), 14));
             }
         });
         categories.getSelectionModel().selectedItemProperty().addListener((o, was, now) -> showPage(now));
         content.setFitToWidth(true);
         content.getStyleClass().add("settings-content");
-        BorderPane root = new BorderPane(content);
-        root.setLeft(categories);
+        // Figma, Telas, Configurações: a panel with no frame of the system, the name on top of the
+        // categories, and the title of the page with an x on the right.
+        Label name = new Label("Configurações");
+        name.getStyleClass().add("settings-name");
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(name);
+        name.setMaxWidth(Double.MAX_VALUE);
+        VBox side = new VBox(4, name, categories);
+        VBox.setVgrow(categories, javafx.scene.layout.Priority.ALWAYS);
+        side.getStyleClass().add("settings-side");
+        pageTitle.getStyleClass().add("settings-title");
+        javafx.scene.control.Button close = new javafx.scene.control.Button(null,
+                io.github.luanfrombrazil.secondbrain.ui.Icons.icon("close", 14));
+        close.getStyleClass().addAll("icon-button", "settings-close");
+        close.setFocusTraversable(false);
+        close.setOnAction(e -> stage.hide());
+        javafx.scene.layout.Pane space = new javafx.scene.layout.Pane();
+        javafx.scene.layout.HBox.setHgrow(space, javafx.scene.layout.Priority.ALWAYS);
+        javafx.scene.layout.HBox head = new javafx.scene.layout.HBox(8, pageTitle, space, close);
+        head.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        head.getStyleClass().add("settings-head");
+        io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeDraggable(head);
+        BorderPane main = new BorderPane(content);
+        main.setTop(head);
+        main.getStyleClass().add("settings-main");
+        BorderPane root = new BorderPane(main);
+        root.setLeft(side);
         root.getStyleClass().add("settings-window");
-        Scene scene = new Scene(root, 820, 560);
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        clip.setArcWidth(20);
+        clip.setArcHeight(20);
+        clip.widthProperty().bind(root.widthProperty());
+        clip.heightProperty().bind(root.heightProperty());
+        root.setClip(clip);
+        Scene scene = new Scene(root, 1040, 716, javafx.scene.paint.Color.TRANSPARENT);
         scene.getStylesheets().addAll(stylesheets);
+        scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) {
+                e.consume();
+                stage.hide();
+            }
+        });
         io.github.luanfrombrazil.secondbrain.ui.PopupGuard.install(scene);
+        stage.initStyle(javafx.stage.StageStyle.TRANSPARENT);
         stage.initOwner(owner);
         stage.setTitle("Configurações");
         stage.setScene(scene);
+        if (owner != null) {
+            stage.setOnShown(e -> {
+                stage.setX(owner.getX() + (owner.getWidth() - stage.getWidth()) / 2);
+                stage.setY(owner.getY() + (owner.getHeight() - stage.getHeight()) / 2);
+            });
+        }
     }
+
+    /** The title of the page shown, next to the x. */
+    private final Label pageTitle = new Label();
+
+    /** The icon of each category (Figma, Telas, Configurações). */
+    private static final Map<String, String> ICONS = Map.ofEntries(Map.entry(GENERAL, "sliders"),
+            Map.entry(TYPES, "card"), Map.entry(STATES, "tag"), Map.entry(LATEX, "latex"), Map.entry(EDITOR, "pencil"),
+            Map.entry(DEFAULT_VIEW, "eye"), Map.entry(GRAPH, "graph"), Map.entry(CALENDAR, "calendar"),
+            Map.entry(MODULES, "layers"), Map.entry(LIBRARY, "book"), Map.entry(APPEARANCE, "theater"),
+            Map.entry(SHORTCUTS, "command"));
 
     /** Shows the window at that category, or brings it to the front there when it is open. */
     void show(String category) {
@@ -109,10 +163,9 @@ final class SettingsWindow {
         if (category == null) {
             return;
         }
-        Label title = new Label(category);
-        title.getStyleClass().add("settings-title");
-        VBox page = new VBox(12, title, pages.get(category).get());
-        page.setPadding(new Insets(18, 22, 22, 22));
+        pageTitle.setText(category);
+        VBox page = new VBox(12, pages.get(category).get());
+        page.setPadding(new Insets(4, 30, 24, 30));
         content.setContent(page);
         content.setVvalue(0);
     }

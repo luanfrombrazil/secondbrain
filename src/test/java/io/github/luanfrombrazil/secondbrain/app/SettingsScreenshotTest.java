@@ -37,7 +37,14 @@ class SettingsScreenshotTest {
             setup.setTypeProperties(course.id(), java.util.List.of(TypeTemplate.TASKS, TypeTemplate.DATE + "Prova"));
             setup.createType("Atividade");
             CompletableFuture<Void> done = new CompletableFuture<>();
-            Platform.startup(() -> {
+            try {
+                Platform.startup(() -> {
+                });
+            } catch (IllegalStateException alreadyStarted) {
+                // started by another test
+            }
+            Platform.setImplicitExit(false);
+            Platform.runLater(() -> {
                 try {
                     MainView view = new MainView(vault);
                     Scene scene = new Scene(view, 1200, 800);

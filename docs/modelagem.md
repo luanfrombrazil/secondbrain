@@ -1234,6 +1234,8 @@ Regras que valem para todas as linhas:
 
 ### 5.10 Configurações
 
+As Configurações abrem num painel sem a moldura do Windows (Figma, Telas, Configurações, 07/12/2026): à esquerda, "Configurações" no topo e as categorias, cada uma com o seu ícone; à direita, o título da página com o **x** de fechar. Esc fecha, e o painel se arrasta pelo título. **Diálogos:** o app tem um diálogo só, no mesmo visual (Figma, Diálogo — Adicionar arquivo): painel escuro sem moldura do sistema nem ícones do JavaFX, título e **x** em cima, o texto ou o campo no meio e os botões embaixo à direita, o principal em destaque (azul, ou vermelho quando apaga) e os outros neutros. Enter dá a resposta principal e Esc fecha sem resposta. Ele serve para excluir, desfazer link, apagar trilha (com o nome digitado), nota alterada por fora, adicionar arquivo (as duas escolhas em linhas, como no Figma) e o nome ou a nota de um marcador no leitor. Seletores de data e de cor, sliders e listas seguem o mesmo tema.
+
 | Aba | O que tem | Regra |
 |---|---|---|
 | **Geral** | Pasta do acervo, formato (só `.tex` por enquanto) e autor padrão das notas novas, o que fazer ao adicionar arquivos, cards internos no explorador e a lista de propriedades órfãs para religar. | Uma órfã é um card cuja nota sumiu do disco. Religar é escolher o `.tex` certo dentro do acervo; as órfãs nunca são apagadas sozinhas. O autor entra no `\author` de toda nota; um `\author` escrito na nota vence. |

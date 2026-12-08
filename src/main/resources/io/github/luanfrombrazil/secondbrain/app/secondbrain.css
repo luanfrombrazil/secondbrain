@@ -1917,21 +1917,50 @@
 
 /* Configurações: the categories on the left, the chosen one on the right. */
 .settings-window {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+}
+
+.settings-side {
     -fx-background-color: -sb-app;
+    -fx-background-radius: 10 0 0 10;
+    -fx-padding: 0 0 0 0;
+}
+
+.settings-name {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 15px;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 18 20 8 20;
+}
+
+.settings-main {
+    -fx-background-color: -sb-panel;
+}
+
+.settings-head {
+    -fx-padding: 18 22 10 30;
+}
+
+.settings-close .icon {
+    -fx-opacity: 0.8;
 }
 
 .settings-categories {
-    -fx-background-color: -sb-panel;
+    -fx-background-color: transparent;
     -fx-background-insets: 0;
-    -fx-padding: 8 6 8 6;
-    -fx-border-color: transparent -sb-border transparent transparent;
+    -fx-padding: 4 10 8 10;
+    -fx-border-color: transparent;
 }
 
 .settings-categories .list-cell {
     -fx-background-color: transparent;
     -fx-text-fill: -sb-text-2;
-    -fx-padding: 7 12 7 12;
+    -fx-padding: 7 10 7 10;
     -fx-background-radius: 6;
+    -fx-graphic-text-gap: 10;
 }
 
 .settings-categories .list-cell:filled:hover {
@@ -1946,7 +1975,7 @@
 
 .settings-content,
 .settings-content > .viewport {
-    -fx-background-color: -sb-app;
+    -fx-background-color: -sb-panel;
     -fx-background-insets: 0;
 }
 
@@ -3030,4 +3059,258 @@
 /* Onde as imagens arrastadas vão entrar no texto. */
 .drop-indicator {
     -fx-background-color: -sb-accent;
+}
+
+/* O diálogo do app (Figma, Diálogo — Adicionar arquivo): sem moldura do sistema. */
+.app-dialog-root {
+    -fx-background-color: transparent;
+    -fx-padding: 24;
+}
+.app-dialog {
+    -fx-background-color: -sb-panel;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 18 20 20 20;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 24, 0.2, 0, 6);
+}
+.app-dialog-title {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 15px;
+}
+.app-dialog-text {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 13px;
+    -fx-line-spacing: 2;
+}
+.app-dialog-close {
+    -fx-min-width: 24;
+    -fx-min-height: 24;
+    -fx-padding: 4;
+}
+.app-dialog-primary,
+.app-dialog-secondary,
+.app-dialog-danger {
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 7 14 7 14;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+.app-dialog-primary {
+    -fx-background-color: -sb-accent;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: white;
+}
+.app-dialog-primary:hover {
+    -fx-background-color: #4a85f5;
+}
+.app-dialog-danger {
+    -fx-background-color: -sb-blocked;
+    -fx-border-color: -sb-blocked;
+    -fx-text-fill: white;
+}
+.app-dialog-danger:hover {
+    -fx-background-color: #ee5d61;
+}
+.app-dialog-primary:disabled,
+.app-dialog-danger:disabled {
+    -fx-opacity: 0.45;
+}
+.app-dialog-secondary {
+    -fx-background-color: -sb-raised;
+    -fx-border-color: -sb-border;
+    -fx-text-fill: -sb-text;
+}
+.app-dialog-secondary:hover {
+    -fx-background-color: -sb-hover;
+}
+.app-dialog-primary:focused,
+.app-dialog-secondary:focused,
+.app-dialog-danger:focused {
+    -fx-border-color: white;
+}
+.app-dialog .text-field {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 7 10 7 10;
+}
+.app-dialog .text-field:focused {
+    -fx-border-color: -sb-accent;
+}
+.app-dialog-option {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 13px;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 10 12 10 12;
+    -fx-cursor: hand;
+}
+.app-dialog-option:hover {
+    -fx-background-color: -sb-hover;
+}
+.app-dialog-option:selected {
+    -fx-background-color: -sb-selected;
+    -fx-border-color: -sb-accent;
+}
+.app-dialog-option .radio {
+    -fx-background-color: -sb-deep;
+    -fx-border-color: -sb-text-3;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-min-width: 14;
+    -fx-min-height: 14;
+    -fx-max-width: 14;
+    -fx-max-height: 14;
+}
+.app-dialog-option:selected .radio {
+    -fx-background-color: -sb-accent;
+    -fx-border-color: -sb-accent;
+}
+.app-dialog-option .label {
+    -fx-text-fill: -sb-text;
+    -fx-font-size: 13px;
+}
+
+/* Sem o visual padrão do Modena: setas, slider, choice box, calendário e paleta de cores. */
+.combo-box .arrow-button,
+.date-picker .arrow-button,
+.choice-box .open-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 0 0 6;
+}
+.combo-box .arrow,
+.choice-box .arrow,
+.date-picker .arrow-button .arrow {
+    -fx-background-color: -sb-text-2;
+    -fx-shape: "M0 0 L1.4 0 L4 2.6 L6.6 0 L8 0 L4 4 Z";
+    -fx-scale-shape: true;
+    -fx-padding: 2.5 4 2.5 4;
+}
+.date-picker .arrow-button .arrow {
+    -fx-background-color: -sb-text-2;
+}
+.date-picker .text-field {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 0;
+}
+.choice-box {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-padding: 4 8 4 10;
+}
+.choice-box > .label {
+    -fx-text-fill: -sb-text;
+}
+.choice-box .context-menu .menu-item:focused {
+    -fx-background-color: -sb-selected;
+}
+
+.slider .track {
+    -fx-background-color: -sb-border;
+    -fx-background-radius: 2;
+    -fx-padding: 2;
+}
+.slider .thumb {
+    -fx-background-color: white;
+    -fx-background-radius: 8;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 4, 0, 0, 1);
+}
+.slider .axis {
+    -fx-tick-label-fill: -sb-text-3;
+}
+.slider .axis .axis-tick-mark,
+.slider .axis .axis-minor-tick-mark {
+    -fx-stroke: -sb-border;
+}
+
+.date-picker-popup {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0.1, 0, 4);
+}
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 4 4 8 4;
+}
+.date-picker-popup > * > .spinner {
+    -fx-background-color: transparent;
+}
+.date-picker-popup > * > .spinner > .button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.date-picker-popup > * > .spinner > .button > .left-arrow,
+.date-picker-popup > * > .spinner > .button > .right-arrow {
+    -fx-background-color: -sb-text-2;
+}
+.date-picker-popup > * > .spinner > .label {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+}
+.date-picker-popup > * > .calendar-grid {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+.date-picker-popup > * > .calendar-grid > .day-name-cell,
+.date-picker-popup > * > .calendar-grid > .week-number-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 11px;
+}
+.date-picker-popup > * > .calendar-grid > .day-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 6 8 6 8;
+}
+.date-picker-popup > * > .calendar-grid > .day-cell:hover {
+    -fx-background-color: -sb-hover;
+}
+.date-picker-popup > * > .calendar-grid > .previous-month,
+.date-picker-popup > * > .calendar-grid > .next-month {
+    -fx-text-fill: -sb-text-3;
+}
+.date-picker-popup > * > .calendar-grid > .today {
+    -fx-border-color: -sb-accent;
+    -fx-border-radius: 6;
+}
+.date-picker-popup > * > .calendar-grid > .selected {
+    -fx-background-color: -sb-accent;
+    -fx-text-fill: white;
+}
+
+.color-palette {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+    -fx-padding: 8;
+}
+.color-palette .hyperlink {
+    -fx-text-fill: -sb-text-2;
+    -fx-border-color: transparent;
+}
+.color-palette .hyperlink:hover {
+    -fx-text-fill: -sb-text;
+}
+.custom-color-dialog {
+    -fx-background-color: -sb-panel;
+}
+.custom-color-dialog .label {
+    -fx-text-fill: -sb-text;
 }

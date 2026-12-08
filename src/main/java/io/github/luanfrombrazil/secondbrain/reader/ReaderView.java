@@ -441,15 +441,17 @@ public final class ReaderView extends StackPane {
     }
 
     private java.util.Optional<String> askNote(String now) {
-        javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(now);
-        dialog.setTitle("Nota");
-        dialog.setHeaderText(null);
-        dialog.setContentText("Nota:");
-        if (getScene() != null) {
-            dialog.initOwner(getScene().getWindow());
-            dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-        }
-        return dialog.showAndWait().map(String::strip);
+        return askText("Nota", now);
+    }
+
+    /** A name or a note typed in the app's dialog; empty when given up. */
+    private java.util.Optional<String> askText(String title, String now) {
+        var dialog = new io.github.luanfrombrazil.secondbrain.ui.AppDialog(getScene() == null ? null : getScene().getWindow(), title);
+        javafx.scene.control.TextField field = new javafx.scene.control.TextField(now == null ? "" : now);
+        dialog.content(field);
+        dialog.cancel();
+        dialog.button("ok", "Salvar", io.github.luanfrombrazil.secondbrain.ui.AppDialog.Kind.PRIMARY);
+        return dialog.showAndWait().map(answer -> field.getText().strip());
     }
 
     private void addMarks(SelectionLayer.Selected selection, String color, String note) {
@@ -739,15 +741,7 @@ public final class ReaderView extends StackPane {
 
             @Override
             public String askName(String now) {
-                javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog(now);
-                dialog.setTitle("Marcador");
-                dialog.setHeaderText(null);
-                dialog.setContentText("Nome:");
-                if (getScene() != null) {
-                    dialog.initOwner(getScene().getWindow());
-                    dialog.getDialogPane().getStylesheets().addAll(getScene().getStylesheets());
-                }
-                return dialog.showAndWait().map(String::strip).orElse(null);
+                return askText("Nome do marcador", now).orElse(null);
             }
 
             @Override
