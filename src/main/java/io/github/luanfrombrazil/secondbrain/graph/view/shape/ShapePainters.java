@@ -15,6 +15,7 @@ public final class ShapePainters {
         register(Look.Task.class, new TaskPainter());
         register(Look.Note.class, new NotePainter());
         register(Look.Video.class, new VideoPainter());
+        register(Look.Project.class, new ProjectPainter());
         register(Look.Deck.class, new DeckPainter());
         register(Look.Flashcard.class, new FlashcardPainter());
         register(Look.File.class, new FilePainter());

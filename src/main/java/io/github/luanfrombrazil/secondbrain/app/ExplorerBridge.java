@@ -143,6 +143,7 @@ final class ExplorerBridge {
             case TASK -> "Atividade";
             case NOTE -> "Nota";
             case VIDEO -> "Vídeo";
+            case PROJECT -> "Projeto";
             default -> "Assunto";
         };
     }

@@ -39,10 +39,10 @@ class NewKindsTest {
             List<String> made = new ArrayList<>();
             List<MenuItem> items = ContextMenus.newKinds(track, true, made::add);
             List<String> names = items.stream().map(i -> i instanceof SeparatorMenuItem ? "—" : i.getText()).toList();
-            assertEquals(List.of("Card", "Atividade", "Módulo", "Nota", "Vídeo", "—", "Aula"), names);
+            assertEquals(List.of("Card", "Atividade", "Módulo", "Nota", "Vídeo", "Projeto", "—", "Aula"), names);
             items.stream().filter(i -> !(i instanceof SeparatorMenuItem)).forEach(i -> assertNotNull(i.getGraphic(), i.getText()));
             items.forEach(MenuItem::fire);
-            assertEquals(java.util.Arrays.asList(null, "shape:task", "shape:container", "shape:note", "shape:video", "aula"), made);
+            assertEquals(java.util.Arrays.asList(null, "shape:task", "shape:container", "shape:note", "shape:video", "shape:project", "aula"), made);
             // Next to a card: no plain Card, the shapes after a line.
             List<MenuItem> beside = ContextMenus.newKinds(track, false, made::add);
             assertTrue(beside.getFirst() instanceof SeparatorMenuItem);

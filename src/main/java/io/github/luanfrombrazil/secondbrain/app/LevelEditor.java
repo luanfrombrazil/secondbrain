@@ -941,6 +941,34 @@ public final class LevelEditor {
         }, false);
     }
 
+    /** The repository of a Projeto (D-109): its link; the data comes later. */
+    public void setRepository(Card card, String url) throws IOException {
+        editCard(card, c -> {
+            c.properties().removeIf(p -> p instanceof io.github.luanfrombrazil.secondbrain.property.RepositoryProperty);
+            c.properties().add(new io.github.luanfrombrazil.secondbrain.property.RepositoryProperty(
+                    new io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.Repository(
+                            io.github.luanfrombrazil.secondbrain.project.GitHub.canonical(url.strip()))));
+        }, false);
+    }
+
+    /**
+     * The data fetched for the repository. Not an edit of the user's, so it is not undone; a
+     * repository taken away or changed in the meantime is left as it is.
+     *
+     * @return whether the card changed
+     */
+    public boolean learnRepository(Card card, io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.Repository learned)
+            throws IOException {
+        var property = card.property(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.class).orElse(null);
+        if (property == null || !property.repository().url().equals(learned.url())
+                || property.repository().equals(learned)) {
+            return false;
+        }
+        property.setRepository(learned);
+        vault.saveCards(track, List.of(card));
+        return true;
+    }
+
     /** Takes a video away; with the last one the card loses Vídeos. */
     public void removeVideo(Card card, int index) throws IOException {
         editCard(card, c -> c.property(io.github.luanfrombrazil.secondbrain.property.VideosProperty.class)

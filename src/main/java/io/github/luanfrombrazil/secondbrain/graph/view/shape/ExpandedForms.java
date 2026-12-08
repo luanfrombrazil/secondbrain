@@ -27,6 +27,7 @@ public final class ExpandedForms {
             }
         });
         register(Look.Video.class, new ExpandedVideo());
+        register(Look.Project.class, new ExpandedProject());
         register(Look.Task.class, new ExpandedActivity());
         register(Look.Note.class, new ExpandedNote());
     }

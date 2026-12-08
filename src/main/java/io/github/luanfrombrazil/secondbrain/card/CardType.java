@@ -38,6 +38,7 @@ public record CardType(String id, String name, String icon, List<String> initial
             case TASK -> "check-square";
             case NOTE -> "note";
             case VIDEO -> "video";
+            case PROJECT -> "git-branch";
             default -> "card";
         };
     }

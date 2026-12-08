@@ -2994,8 +2994,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     static final List<io.github.luanfrombrazil.secondbrain.card.CardShape> TYPE_SHAPES = List.of(
             io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, io.github.luanfrombrazil.secondbrain.card.CardShape.TOPIC,
             io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE,
-            io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO);
-    static final List<String> TYPE_SHAPE_NAMES = List.of("Módulo", "Assunto", "Atividade", "Nota", "Vídeo");
+            io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO, io.github.luanfrombrazil.secondbrain.card.CardShape.PROJECT);
+    static final List<String> TYPE_SHAPE_NAMES = List.of("Módulo", "Assunto", "Atividade", "Nota", "Vídeo", "Projeto");
 
     /**
      * The types of a track: for each, the shape and the initial properties its new cards start
@@ -3439,10 +3439,13 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     void showNewCard(Card card, NewCardPlace place) {
         graphView.focusCard(card.id());
         javafx.application.Platform.runLater(() -> graphView.focusCard(card.id()));
-        // A new Vídeo is born asking for its link, in the field where a name would be typed (D-111).
-        boolean link = editor != null && TrackGraphBridge.shape(editor.track(), card)
-                == io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO && !ShapeRules.hasVideo(card);
+        // A new Vídeo or Projeto is born asking for its link, in the field where a name would be typed (D-111).
+        var bornShape = editor == null ? null : TrackGraphBridge.shape(editor.track(), card);
+        boolean link = bornShape == io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO && !ShapeRules.hasVideo(card)
+                || bornShape == io.github.luanfrombrazil.secondbrain.card.CardShape.PROJECT && !ShapeRules.hasRepository(card);
         awaitingLink = link ? card.id() : null;
+        linkPrompt = bornShape == io.github.luanfrombrazil.secondbrain.card.CardShape.PROJECT ? PROJECT_LINK_PROMPT
+                : VIDEO_LINK_PROMPT;
         java.util.function.Consumer<String> typed = text -> attempt(() -> {
             editor.setTitle(card, text);
             afterEdit();
@@ -3462,14 +3465,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                             rebuildExplorer();
                         });
                 if (link) {
-                    explorerRename.setPromptText(VIDEO_LINK_PROMPT);
+                    explorerRename.setPromptText(linkPrompt);
                 }
                 rebuildExplorer();
             }
             case KANBAN -> {
                 if (link) {
                     String[] given = {""};
-                    kanbanView.startRename(card.id(), "", VIDEO_LINK_PROMPT, text -> given[0] = text,
+                    kanbanView.startRename(card.id(), "", linkPrompt, text -> given[0] = text,
                             () -> videoLinkTyped(card, given[0]));
                 } else {
                     kanbanView.startRename(card.id(), typed);
@@ -3480,6 +3483,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     }
 
     private static final String VIDEO_LINK_PROMPT = "Cole o link do vídeo";
+    private static final String PROJECT_LINK_PROMPT = "Cole o link do repositório";
+    /** What the field of the link of the new card asks for. */
+    private String linkPrompt = VIDEO_LINK_PROMPT;
     /** The new Vídeo waiting for its link; null when none. */
     private String awaitingLink;
     /** The Vídeos whose title comes from the video once its data arrives. */
@@ -3496,12 +3502,21 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         awaitingLink = null;
         String link = text == null ? "" : text.strip();
+        boolean project = TrackGraphBridge.shape(editor.track(), card)
+                == io.github.luanfrombrazil.secondbrain.card.CardShape.PROJECT;
         attempt(() -> {
-            if (io.github.luanfrombrazil.secondbrain.video.YouTube.isVideo(link)) {
+            if (!project && io.github.luanfrombrazil.secondbrain.video.YouTube.isVideo(link)) {
                 editor.addVideo(card, link);
                 titleFromVideo.add(card.id());
                 afterEdit();
                 fetchVideos(card);
+            } else if (project && io.github.luanfrombrazil.secondbrain.project.GitHub.isRepository(link)) {
+                // The Projeto takes the name of its repository at once, from the link (D-109).
+                editor.setRepository(card, link);
+                io.github.luanfrombrazil.secondbrain.project.GitHub.repository(link)
+                        .ifPresent(named -> attempt(() -> editor.setTitle(card, named[1])));
+                afterEdit();
+                fetchRepository(card);
             } else {
                 // The card was the last edit: undoing it takes it away, with its note.
                 editor.undo();
@@ -3541,7 +3556,8 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.TASK, "Atividade"),
             newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER, "Módulo"),
             newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.NOTE, "Nota"),
-            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO, "Vídeo"));
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.VIDEO, "Vídeo"),
+            newShape(io.github.luanfrombrazil.secondbrain.card.CardShape.PROJECT, "Projeto"));
 
     private static io.github.luanfrombrazil.secondbrain.ui.NewMenu.Item newShape(
             io.github.luanfrombrazil.secondbrain.card.CardShape shape, String name) {
@@ -3903,7 +3919,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         TextField title = new TextField(link ? "" : card.title());
         title.getStyleClass().add("rename-field");
         if (link) {
-            title.setPromptText(VIDEO_LINK_PROMPT);
+            title.setPromptText(linkPrompt);
         }
         title.setPrefWidth(Math.max(140, width));
         title.relocate(x - 6, y - 16);
@@ -4682,6 +4698,49 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         videoSource = source;
     }
 
+    // Projetos: the repository's data is fetched away from the window and kept in the card, once a day.
+    private static io.github.luanfrombrazil.secondbrain.project.RepositorySource repositorySource =
+            new io.github.luanfrombrazil.secondbrain.project.GitHubSource();
+    private final io.github.luanfrombrazil.secondbrain.project.RepositoryFetcher repositoryFetcher =
+            new io.github.luanfrombrazil.secondbrain.project.RepositoryFetcher(repositorySource);
+
+    /** For tests: where the data of the repositories comes from, instead of the network. */
+    static void useRepositorySource(io.github.luanfrombrazil.secondbrain.project.RepositorySource source) {
+        repositorySource = source;
+    }
+
+    private void fetchAllRepositories(List<Card> cards) {
+        for (Card card : cards) {
+            fetchRepository(card);
+            fetchAllRepositories(card.innerCards());
+        }
+    }
+
+    /** Fetches the data of the card's repository when it has none, or none from today. */
+    void fetchRepository(Card card) {
+        var repository = card.property(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.class)
+                .map(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty::repository).orElse(null);
+        if (repository == null || java.time.LocalDate.now().toString().equals(repository.fetched())) {
+            return;
+        }
+        repositoryFetcher.complete(repository.url()).thenAccept(found -> found.ifPresent(learned ->
+                javafx.application.Platform.runLater(() -> learnRepository(card, learned))));
+    }
+
+    private void learnRepository(Card card, io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.Repository learned) {
+        java.util.Optional<Located> found = locate(card.id());
+        if (found.isEmpty()) {
+            return;
+        }
+        attempt(() -> {
+            LevelEditor owner = editor != null && editor.track() == found.get().track() ? editor
+                    : new LevelEditor(vault, found.get().track());
+            if (owner.learnRepository(found.get().card(), learned) && editor != null) {
+                afterEdit();
+            }
+        });
+    }
+
     /** The automatic Relacionados of every card, counted in the background. */
     private final RelatedIndex related = new RelatedIndex();
 
@@ -4711,6 +4770,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private void fetchAllVideos() {
         for (Track track : vault.tracks()) {
             fetchVideosIn(track.cards());
+            fetchAllRepositories(track.cards());
         }
     }
 

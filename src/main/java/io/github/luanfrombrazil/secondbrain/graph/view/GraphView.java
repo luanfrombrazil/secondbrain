@@ -1217,6 +1217,10 @@ public final class GraphView extends Region {
                 if (editor != null && cards.get(id) != null
                         && cards.get(id).look() instanceof io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Video video) {
                     editor.openLink(video.link());
+                } else if (editor != null && cards.get(id) != null
+                        && cards.get(id).look() instanceof io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Project project
+                        && project.url() != null) {
+                    editor.openLink(project.url());
                 }
             }
             case DONE -> {

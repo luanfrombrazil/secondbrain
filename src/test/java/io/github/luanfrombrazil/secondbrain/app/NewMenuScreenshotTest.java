@@ -59,7 +59,7 @@ class NewMenuScreenshotTest {
                         throw new AssertionError("Icons: " + types);
                     }
                     NewMenu menu = new NewMenu(MainView.NEW_HEADS, types, chosen::complete);
-                    if (!menu.shownNames().equals(List.of("Card", "Atividade", "Módulo", "Nota", "Vídeo", "asdasd", "Aula", "Disciplina", "Laboratório"))) {
+                    if (!menu.shownNames().equals(List.of("Card", "Atividade", "Módulo", "Nota", "Vídeo", "Projeto", "asdasd", "Aula", "Disciplina", "Laboratório"))) {
                         throw new AssertionError("Order: " + menu.shownNames());
                     }
                     Scene scene = new Scene(new Group(menu.node()));

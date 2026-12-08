@@ -54,6 +54,8 @@ class ExpandedFormsTest {
         assertEquals(600, ExpandedForms.size(activity(true))[0], 0.01);
         assertEquals(460, ExpandedForms.size(note())[0], 0.01);
         assertEquals(600, ExpandedForms.size(overdue())[0], 0.01, "past its deadline, the stub comes loose as in A3");
+        assertTrue(ExpandedForms.applies(project()));
+        assertEquals(380, ExpandedForms.size(project())[0], 0.01);
     }
 
     @Test
@@ -102,10 +104,11 @@ class ExpandedFormsTest {
             try {
                 Fonts.load();
                 for (var entry : Map.of("video", video(), "activity", activity(false), "activity-done",
-                        activity(true), "activity-overdue", overdue(), "note", note()).entrySet()) {
+                        activity(true), "activity-overdue", overdue(), "project", project(), "note", note()).entrySet()) {
                     ImageIO.write(toBuffered(render(entry.getValue())), "png",
                             folder.resolve("expanded-" + entry.getKey() + ".png").toFile());
                 }
+                ImageIO.write(toBuffered(renderClosed(project())), "png", folder.resolve("closed-project.png").toFile());
             } catch (Throwable e) {
                 failure[0] = e;
             } finally {
@@ -154,6 +157,63 @@ class ExpandedFormsTest {
         view.camera().jumpToTarget();
         view.drawNow();
         return view.canvas().snapshot(null, null);
+    }
+
+    /** The card closed, at the near level, between the same neighbours. */
+    private static WritableImage renderClosed(CardData card) {
+        GraphView view = new GraphView(new ViewParameters(), new DependencyLayout());
+        view.stopAnimation();
+        new Scene(view, 900, 500);
+        view.resize(900, 500);
+        view.layout();
+        Map<String, CardData> cards = new LinkedHashMap<>();
+        cards.put("before", plain("before", "Limites"));
+        cards.put(card.id(), card);
+        cards.put("after", plain("after", "Prova 1"));
+        Graph graph = new Graph(cards.keySet().stream().map(id -> new Node(id, null, null)).toList(),
+                List.of(new Edge("before", card.id()), new Edge(card.id(), "after")), List.of());
+        view.show(graph, cards, List.of());
+        view.settle();
+        view.frameImmediately();
+        view.camera().zoomAtCursor(450, 250, 1.4 / view.camera().scale());
+        GraphView.Visual at = view.visuals.get(card.id());
+        view.camera().centerOn(at.x, at.y, 900, 500);
+        view.camera().jumpToTarget();
+        view.drawNow();
+        return view.canvas().snapshot(null, null);
+    }
+
+    static CardData project() {
+        List<CardData.Task> tasks = new ArrayList<>();
+        String[] names = {"Grafo com física", "Estante e leitor", "Colunas de encaixe", "Formas dos cards",
+                "Menus de contexto", "Modo Vim"};
+        for (int i = 0; i < names.length; i++) {
+            tasks.add(new CardData.Task(names[i], i < 4));
+        }
+        String readme = """
+                # SecondBrain
+
+                [![build](https://img.shields.io/badge/build-ok-green)](https://example.com)
+
+                Aplicativo de estudo em que notas, livros e tarefas viram **cards** num grafo de dependências.
+
+                ## Recursos
+
+                - Grafo com layout automático e zoom semântico
+                - Notas em LaTeX com compilador embutido
+                - Estante e leitor de EPUB e PDF
+                - Calendário e kanban
+                """;
+        return new CardData("open", "secondbrain", BLUE, 0.66, 0.6, tasks,
+                List.of(new CardData.Detail("Arquitetura", "link entre as notas", "Relacionados", "link", null, "card:a")),
+                false, true, false, false,
+                new Look.Project("luanfrombrazil", "secondbrain", "ajusta física do grafo", "a3f9c12", "visual", "há 2 h",
+                        3, 4, 1, List.of(new Look.Language("Java", 0.91, Color.web("#b07219")),
+                        new Look.Language("CSS", 0.07, Color.web("#663399")),
+                        new Look.Language("Shell", 0.02, Color.web("#89e051"))),
+                        "Notas em grafo, estante e leitor, LaTeX embutido.", List.of("javafx", "latex", "notas"), readme,
+                        "https://github.com/luanfrombrazil/secondbrain"),
+                null, new About("Projeto", "Em andamento", "Cálculo II", null, List.of(), List.of(), List.of()));
     }
 
     private static About about(String type, String state) {

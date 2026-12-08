@@ -12,6 +12,7 @@ import java.util.Collection;
  * <ul>
  *     <li>A card with an inner graph is a Módulo, and nothing else.</li>
  *     <li>Vídeo shows the thumbnail and the play of a video: only a card with a video.</li>
+ *     <li>Projeto shows a repository of GitHub: only a card with one (D-109).</li>
  *     <li>Módulo, Assunto, Atividade and Nota show what any card has (the title, the note, the
  *     state, the tasks and dates it may still get), so they are always offered.</li>
  * </ul>
@@ -25,7 +26,11 @@ final class ShapeRules {
         if (!card.innerCards().isEmpty()) {
             return shape == CardShape.CONTAINER;
         }
-        return shape != CardShape.VIDEO || hasVideo(card);
+        return switch (shape) {
+            case VIDEO -> hasVideo(card);
+            case PROJECT -> hasRepository(card);
+            default -> true;
+        };
     }
 
     /** For several cards: only what is allowed for every one of them. */
@@ -35,5 +40,9 @@ final class ShapeRules {
 
     static boolean hasVideo(Card card) {
         return card.property(VideosProperty.class).map(p -> !p.videos().isEmpty()).orElse(false);
+    }
+
+    static boolean hasRepository(Card card) {
+        return card.property(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.class).isPresent();
     }
 }

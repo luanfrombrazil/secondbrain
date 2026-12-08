@@ -15,6 +15,7 @@ public final class Properties {
             SelectionProperty.KIND, SelectionProperty::fromData,
             DateProperty.KIND, DateProperty::fromData,
             VideosProperty.KIND, VideosProperty::fromData,
+            RepositoryProperty.KIND, RepositoryProperty::fromData,
             BibliographyProperty.KIND, BibliographyProperty::fromData);
 
     private Properties() {

@@ -120,6 +120,34 @@ public sealed interface Look {
         }
     }
 
+
+    /**
+     * A repository on GitHub, drawn as a terminal (D-109).
+     *
+     * @param owner     who owns it, or null before its data
+     * @param name      the repository's name, or the card's title before its data
+     * @param message   the first line of the last commit, or null
+     * @param sha       the last commit's short id, or null
+     * @param branch    the default branch, or null
+     * @param when      how long ago the last commit was, such as "há 2 h", or null
+     * @param languages the languages with their share of the code, the largest first
+     * @param readme    the start of the README in Markdown, or null
+     * @param url       the repository's page, which the link button opens
+     */
+    record Project(String owner, String name, String message, String sha, String branch, String when, int stars,
+                   int issues, int pulls, List<Language> languages, String description, List<String> topics,
+                   String readme, String url) implements Look {
+
+        public Project {
+            languages = languages == null ? List.of() : List.copyOf(languages);
+            topics = topics == null ? List.of() : List.copyOf(topics);
+        }
+    }
+
+    /** One language of a repository: its share from 0 to 1 and its color on GitHub. */
+    record Language(String name, double share, Color color) {
+    }
+
     /** A deck of flashcards: its cover, a ring with today's cards and the counts. */
     record Deck(int newCards, int learning, int review, int cards) implements Look {
 
