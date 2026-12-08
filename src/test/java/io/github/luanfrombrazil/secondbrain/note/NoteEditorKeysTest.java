@@ -153,6 +153,71 @@ class NoteEditorKeysTest {
     }
 
     @Test
+    void theDropBarStandsAtTheCharacterUnderTheMouse() throws Exception {
+        StringBuilder text = new StringBuilder(LONG + "\n");
+        for (int i = 1; i <= 80; i++) {
+            text.append("linha ").append(i).append('\n');
+        }
+        run(text.toString(), pane -> {
+            CodeArea code = pane.area();
+            javafx.scene.layout.Region bar = pane.dropBar();
+            check(!bar.isVisible(), "the bar shows before any drag");
+            // On the second piece of the long line, seen broken by the wrap.
+            int index = code.getAbsolutePosition(1, LONG.length() - 10);
+            javafx.geometry.Bounds character = code.getCharacterBoundsOnScreen(index, index + 1).orElseThrow();
+            javafx.geometry.Point2D mouse = code.screenToLocal(character.getMinX() + 1, character.getCenterY());
+            pane.dragOverAt(mouse.getX(), mouse.getY());
+            check(bar.isVisible(), "the bar does not show");
+            checkBar(pane, character, "on the wrapped line");
+            check(bar.getWidth() == 2, "the bar is not 2 px wide: " + bar.getWidth());
+            try {
+                javafx.scene.image.WritableImage image = pane.getScene().snapshot(null);
+                java.awt.image.BufferedImage output = new java.awt.image.BufferedImage((int) image.getWidth(),
+                        (int) image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < output.getHeight(); y++) {
+                    for (int x = 0; x < output.getWidth(); x++) {
+                        output.setRGB(x, y, image.getPixelReader().getArgb(x, y));
+                    }
+                }
+                javax.imageio.ImageIO.write(output, "png", Files.createDirectories(Path.of("target", "captures"))
+                        .resolve("drop-indicador.png").toFile());
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            // Scrolled down, the bar follows the line seen under the mouse.
+            code.scrollYBy(400);
+            code.layout();
+            javafx.geometry.Point2D middle = new javafx.geometry.Point2D(60, code.getHeight() / 2);
+            int under = code.hit(middle.getX(), middle.getY()).getInsertionIndex();
+            pane.dragOverAt(middle.getX(), middle.getY());
+            javafx.geometry.Bounds scrolled = code.getCharacterBoundsOnScreen(Math.max(0, under - 1), under).orElseThrow();
+            javafx.geometry.Bounds barOnScreen = bar.localToScreen(bar.getBoundsInLocal());
+            check(Math.abs(barOnScreen.getCenterY() - scrolled.getCenterY()) < scrolled.getHeight(),
+                    "the bar is not on the line under the mouse after scrolling");
+            // Near the bottom edge, the text scrolls by itself.
+            double before = code.getEstimatedScrollY();
+            pane.dragOverAt(60, code.getHeight() - 5);
+            check(code.getEstimatedScrollY() > before, "the bottom edge did not scroll");
+            double down = code.getEstimatedScrollY();
+            pane.dragOverAt(60, 5);
+            check(code.getEstimatedScrollY() < down, "the top edge did not scroll");
+            // Leaving the text, the bar goes.
+            javafx.event.Event.fireEvent(code, new javafx.scene.input.DragEvent(javafx.scene.input.DragEvent.DRAG_EXITED,
+                    null, 0, 0, 0, 0, null, null, null, null));
+            check(!bar.isVisible(), "the bar stayed after the drag left");
+        });
+    }
+
+    private static void checkBar(NoteEditorPane pane, javafx.geometry.Bounds character, String where) {
+        javafx.scene.layout.Region bar = pane.dropBar();
+        javafx.geometry.Bounds onScreen = bar.localToScreen(bar.getBoundsInLocal());
+        check(Math.abs(onScreen.getMinX() - character.getMinX()) <= 1.5,
+                "the bar is not at the character " + where + ": " + onScreen.getMinX() + " vs " + character.getMinX());
+        check(Math.abs(onScreen.getCenterY() - character.getCenterY()) <= character.getHeight() / 2,
+                "the bar is not on the line " + where);
+    }
+
+    @Test
     void droppedPicturesBecomeFigures() throws Exception {
         Path outside = Files.createDirectories(root.resolve("fora"));
         Path picture = outside.resolve("Gráfico 1.png");

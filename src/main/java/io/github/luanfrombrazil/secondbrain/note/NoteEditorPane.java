@@ -302,6 +302,9 @@ public final class NoteEditorPane extends BorderPane {
     private final Label status = new Label();
     private final SplitPane split = new SplitPane();
     private final VirtualizedScrollPane<CodeArea> codeScroll;
+    /** The bar that shows where dragged pictures will go, and the layer above the text that holds it. */
+    private final javafx.scene.layout.Region dropBar = new javafx.scene.layout.Region();
+    private final Pane dropLayer = new Pane(dropBar);
     private final PauseTransition typingPause = new PauseTransition(Duration.seconds(TYPING_PAUSE_SECONDS));
     private final AtomicLong latestCompile = new AtomicLong();
     private boolean compiling;
@@ -371,10 +374,13 @@ public final class NoteEditorPane extends BorderPane {
             if (dropped.isEmpty()) {
                 return;
             }
+            hideDropBar();
             dropPictures(dropped, code.hit(e.getX(), e.getY()).getInsertionIndex());
             e.setDropCompleted(true);
             e.consume();
         });
+        code.addEventFilter(javafx.scene.input.DragEvent.DRAG_EXITED, e -> hideDropBar());
+        code.addEventFilter(javafx.scene.input.DragEvent.DRAG_DONE, e -> hideDropBar());
         // A long line goes on below, broken at the width of the editor; only real lines are numbered.
         code.setWrapText(true);
         code.addEventFilter(KeyEvent.KEY_PRESSED, this::homeAndEnd);
@@ -479,8 +485,15 @@ public final class NoteEditorPane extends BorderPane {
 
         vimStatus.getStyleClass().add("vim-status");
         vimStatus.setMaxWidth(Double.MAX_VALUE);
-        editorColumn = new VBox(tabs, tools, codeScroll, vimStatus);
-        VBox.setVgrow(codeScroll, Priority.ALWAYS);
+        // The drop indicator lives on a layer of its own above the text, out of the way of the mouse.
+        dropBar.getStyleClass().add("drop-indicator");
+        dropBar.setManaged(false);
+        dropBar.setVisible(false);
+        dropLayer.setMouseTransparent(true);
+        dropLayer.setPickOnBounds(false);
+        javafx.scene.layout.StackPane codeLayer = new javafx.scene.layout.StackPane(codeScroll, dropLayer);
+        editorColumn = new VBox(tabs, tools, codeLayer, vimStatus);
+        VBox.setVgrow(codeLayer, Priority.ALWAYS);
         installVim();
         editorColumn.getStyleClass().add("note-editor");
 
@@ -968,15 +981,63 @@ public final class NoteEditorPane extends BorderPane {
                 .filter(p -> Files.isRegularFile(p) && TexEdits.picture(p.getFileName().toString())).toList();
     }
 
-    /** While pictures are dragged over the text, the cursor shows where they go; the text waits for the drop. */
+    /** Near the top or the bottom edge, the text scrolls by this much at each move of the drag. */
+    private static final double DRAG_EDGE = 28;
+    private static final double DRAG_STEP = 18;
+
+    /**
+     * While pictures are dragged over the text, a bar in the accent color stands at the character
+     * under the mouse, where they will go; near the top or the bottom edge, the text scrolls.
+     */
     private void dragOver(javafx.scene.input.DragEvent e) {
         if (pictures(e.getDragboard()).isEmpty()) {
             return;
         }
         e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
-        code.moveTo(code.hit(e.getX(), e.getY()).getInsertionIndex());
-        code.requestFocus();
+        dragOverAt(e.getX(), e.getY());
         e.consume();
+    }
+
+    /** The mouse of a drag of pictures at that point of the text. */
+    void dragOverAt(double x, double y) {
+        if (y < DRAG_EDGE) {
+            code.scrollYBy(-DRAG_STEP);
+        } else if (y > code.getHeight() - DRAG_EDGE) {
+            code.scrollYBy(DRAG_STEP);
+        }
+        code.layout();
+        showDropBar(code.hit(x, y).getInsertionIndex());
+    }
+
+    /** The bar at that place of the text: on the line seen there, with visual wrap and scrolling. */
+    void showDropBar(int at) {
+        code.moveTo(at);
+        Optional<javafx.geometry.Bounds> caret = code.getCaretBounds();
+        if (caret.isEmpty()) {
+            hideDropBar();
+            return;
+        }
+        javafx.geometry.Bounds local = dropLayer.screenToLocal(caret.get());
+        if (local == null) {
+            hideDropBar();
+            return;
+        }
+        dropBar.resizeRelocate(Math.round(local.getMinX()), local.getMinY(), 2, Math.max(12, local.getHeight()));
+        dropBar.setVisible(true);
+    }
+
+    void hideDropBar() {
+        dropBar.setVisible(false);
+    }
+
+    /** For tests: the drop indicator, in the coordinates of the layer above the text. */
+    javafx.scene.layout.Region dropBar() {
+        return dropBar;
+    }
+
+    /** For tests: the layer that holds the drop indicator. */
+    Pane dropLayer() {
+        return dropLayer;
     }
 
     /** The pictures dropped go into the card's folder, and a figure for each goes in where they fell. */

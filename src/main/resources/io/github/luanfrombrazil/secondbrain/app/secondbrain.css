@@ -3027,3 +3027,7 @@
     -fx-border-color: -sb-accent;
     -fx-text-fill: -sb-text;
 }
+/* Onde as imagens arrastadas vão entrar no texto. */
+.drop-indicator {
+    -fx-background-color: -sb-accent;
+}
