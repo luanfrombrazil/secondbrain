@@ -108,6 +108,7 @@ public final class Shortcuts {
         define(MODULE + "list", "Lista", MODULES, ctrlShift(KeyCode.I));
         define(MODULE + "calendar", "Calendário", MODULES, ctrlShift(KeyCode.C));
         define(MODULE + "shelf", "Estante", MODULES, ctrlShift(KeyCode.L));
+        define(MODULE + "deck", "Baralho", MODULES, ctrlShift(KeyCode.B));
         define(COMPILE, "Compilar a nota", NOTE, ctrl(KeyCode.S));
         define(REFORMAT, "Indentar a nota inteira", NOTE, ctrlShift(KeyCode.F));
         define(BOLD, "Negrito", NOTE, ctrl(KeyCode.B));

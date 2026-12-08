@@ -3372,3 +3372,62 @@
     -fx-background-radius: 3;
     -fx-border-radius: 3;
 }
+
+/* Baralho (5.11): today's counts, Estudar, and each card as a pile of flashcards. */
+.deck {
+    -fx-background-color: -sb-app;
+}
+
+.deck-today {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 14px;
+}
+
+.deck-count {
+    -fx-background-color: -sb-raised;
+    -fx-background-radius: 4;
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 12px;
+    -fx-padding: 3 9;
+}
+
+.deck-study {
+    -fx-background-color: -sb-accent;
+    -fx-border-color: -sb-accent;
+    -fx-text-fill: white;
+    -fx-font-family: "Roboto Medium";
+    -fx-padding: 7 16;
+}
+
+.deck-study:hover {
+    -fx-background-color: #4a85f5;
+}
+
+.deck-tab {
+    -fx-background-radius: 4 4 0 0;
+    -fx-min-height: 6;
+}
+
+.deck-card {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.deck-card:hover {
+    -fx-border-color: #5a5d63;
+}
+
+.deck-card.selected {
+    -fx-border-color: -sb-accent;
+}
+
+.deck-card-behind {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+}

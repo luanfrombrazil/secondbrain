@@ -116,6 +116,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     // The board: another view of the same level, with its grouping and order saved per track.
     private static final String KANBAN = "kanban";
     private final KanbanView kanbanView = new KanbanView();
+    private final io.github.luanfrombrazil.secondbrain.deck.DeckView deckView = new io.github.luanfrombrazil.secondbrain.deck.DeckView();
     private final Map<String, Map<String, Object>> kanbanChoices = new HashMap<>();
     private final ComboBox<KanbanBridge.Grouping> grouping = new ComboBox<>();
     private final ComboBox<KanbanBridge.Sort> sorting = new ComboBox<>();
@@ -288,6 +289,27 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         }
         graphView.setEditor(this);
         kanbanView.setEditor(this);
+        deckView.setActions(new io.github.luanfrombrazil.secondbrain.deck.DeckView.Actions() {
+            @Override
+            public void study() {
+                startStudy(filtered(DECK));
+            }
+
+            @Override
+            public void studyCard(String cardId) {
+                levelCard(cardId).ifPresent(card -> startStudy(List.of(card)));
+            }
+
+            @Override
+            public void openCard(String cardId) {
+                editCard(cardId);
+            }
+
+            @Override
+            public void selectCard(String cardId) {
+                cardSelected(cardId);
+            }
+        });
         listView.setEditor(new io.github.luanfrombrazil.secondbrain.list.ListEditor() {
             @Override
             public void cardSelected(String cardId) {
@@ -730,9 +752,10 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private static final String VAULT = "vault";
     private static final String FOCUS = "focus";
     private static final String SHELF = "shelf";
-    private static final List<String> VIEWS = List.of(EXPLORER, "graph", "kanban", LIST, "calendar", SHELF);
+    private static final String DECK = "deck";
+    private static final List<String> VIEWS = List.of(EXPLORER, "graph", "kanban", LIST, "calendar", SHELF, DECK);
     /** The views of a track, where the card editor and the filter belong. */
-    private static final List<String> TRACK_VIEWS = List.of("graph", "kanban", LIST);
+    private static final List<String> TRACK_VIEWS = List.of("graph", "kanban", LIST, DECK);
     private static final String CALENDAR = "calendar";
 
     private static List<io.github.luanfrombrazil.secondbrain.shell.BarModule> modules() {
@@ -746,6 +769,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(LIST, "Lista", "list", shift(KeyCode.I), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SHELF, "Estante", "shelf", shift(KeyCode.L), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(DECK, "Baralho", "deck", shift(KeyCode.B), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(FOCUS, "Foco", "tomato", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SETTINGS, "Configurações", "sliders", null, action, true));
@@ -889,6 +913,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             case "kanban" -> kanbanView;
             case LIST -> listView;
             case SHELF -> shelfView;
+            case DECK -> deckView;
             case EXPLORER -> explorerView;
             default -> graphArea;
         };
@@ -916,7 +941,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         // Theater mode (D-86): around the book, the interface goes almost black.
         pseudoClassStateChanged(THEATER, node instanceof io.github.luanfrombrazil.secondbrain.reader.ReaderView);
         // The card editor belongs to the views of the track; the start page and the calendar stand alone.
-        if (node == graphArea || node == kanbanView || node == listView) {
+        if (node == graphArea || node == kanbanView || node == listView || node == deckView) {
             if (workspace.getRight() == null) {
                 workspace.setRight(cardEditor);
             }
@@ -2508,6 +2533,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         String first = switch (module) {
             case KANBAN -> "Kanban";
             case LIST -> "Lista";
+            case DECK -> "Baralho";
             case CALENDAR -> "Calendário";
             default -> "Grafo";
         };
@@ -2551,6 +2577,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             case KANBAN -> showBoard();
             case LIST -> showList();
             case CALENDAR -> refreshCalendar();
+            case DECK -> showDeck();
             default -> fadeFiltered();
         }
         refreshViewTools();
@@ -2576,6 +2603,18 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         java.util.Set<String> kept = filtered("graph").stream().map(Card::id).collect(java.util.stream.Collectors.toSet());
         graphView.setFaded(editor.level().stream().map(Card::id).filter(id -> !kept.contains(id))
                 .collect(java.util.stream.Collectors.toSet()));
+    }
+
+    private void showDeck() {
+        if (editor == null) {
+            return;
+        }
+        deckView.show(DeckBridge.build(editor.track(), filtered(DECK), java.time.Instant.now(),
+                java.time.ZoneId.systemDefault(), 20, 200));
+    }
+
+    /** A study session over the flashcards of these cards. */
+    private void startStudy(List<Card> cards) {
     }
 
     @SuppressWarnings("unchecked")
@@ -3815,6 +3854,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         fillKanbanTools();
         showBoard();
         showList();
+        showDeck();
         if (viewTools.isVisible()) {
             refreshViewTools();
         }
