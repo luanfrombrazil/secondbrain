@@ -32,12 +32,23 @@ public final class GitHubSource implements RepositorySource {
         this.token = token;
     }
 
-    /** The token from GITHUB_TOKEN or GH_TOKEN, when one is set. */
+    /** The token of the user's configuration, or else GITHUB_TOKEN or GH_TOKEN, when one is set. */
     public GitHubSource() {
-        this(() -> {
-            String found = System.getenv("GITHUB_TOKEN");
-            return found != null && !found.isBlank() ? found : System.getenv("GH_TOKEN");
-        });
+        this(io.github.luanfrombrazil.secondbrain.config.UserConfig::githubTokenOrEnvironment);
+    }
+
+    /**
+     * Whether GitHub takes the token, and whose it is.
+     *
+     * @return the login of its owner
+     * @throws IOException when offline or when the token is refused
+     */
+    public String check(String candidate) throws IOException {
+        String answer = new GitHubSource(() -> candidate).get(API + "/user", "application/vnd.github+json");
+        if (GitHub.json(answer) instanceof java.util.Map<?, ?> user && user.get("login") != null) {
+            return user.get("login").toString();
+        }
+        throw new IOException("Unexpected answer");
     }
 
     @Override

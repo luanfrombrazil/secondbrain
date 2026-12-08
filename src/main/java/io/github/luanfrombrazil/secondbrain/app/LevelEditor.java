@@ -951,6 +951,16 @@ public final class LevelEditor {
         }, false);
     }
 
+    /** Takes the repository away; a Projeto without it goes back to the plain card (D-109, as D-111). */
+    public void removeRepository(Card card) throws IOException {
+        editCard(card, c -> {
+            c.properties().removeIf(p -> p instanceof io.github.luanfrombrazil.secondbrain.property.RepositoryProperty);
+            if (TrackGraphBridge.shape(track, c) == CardShape.PROJECT) {
+                c.setShape(CardShape.TOPIC);
+            }
+        }, false);
+    }
+
     /**
      * The data fetched for the repository. Not an edit of the user's, so it is not undone; a
      * repository taken away or changed in the meantime is left as it is.

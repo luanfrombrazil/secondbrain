@@ -2059,7 +2059,14 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         return new VBox(0, SettingsPages.row("Pasta do acervo", root),
                 SettingsPages.row("Formato padrão da nota", format), SettingsPages.row("Autor padrão", author),
                 SettingsPages.row("Ao adicionar arquivos", drop),
-                SettingsPages.row("Cards internos no explorador", inner), orphansRow,
+                SettingsPages.row("Cards internos no explorador", inner),
+                SettingsPages.githubToken(token -> {
+                    try {
+                        return new io.github.luanfrombrazil.secondbrain.project.GitHubSource().check(token);
+                    } catch (java.io.IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                }), orphansRow,
                 SettingsPages.orphansList(orphans, this::relink));
     }
 
@@ -4545,6 +4552,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 @Override
                 public void fetchVideos(Card card) {
                     MainView.this.fetchVideos(card);
+                }
+
+                @Override
+                public void fetchRepository(Card card) {
+                    MainView.this.fetchRepository(card);
                 }
 
                 @Override

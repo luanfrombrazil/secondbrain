@@ -14,12 +14,12 @@ import java.nio.file.StandardCopyOption;
 import java.util.Map;
 
 /** Reads and writes the small YAML files of the vault. A crash while writing never corrupts a file. */
-final class YamlFiles {
+public final class YamlFiles {
 
     private YamlFiles() {
     }
 
-    static void write(Path file, Map<String, Object> data) throws IOException {
+    public static void write(Path file, Map<String, Object> data) throws IOException {
         Files.createDirectories(file.getParent());
         DumpSettings settings = DumpSettings.builder().setDefaultFlowStyle(FlowStyle.BLOCK).build();
         String yaml = new Dump(settings).dumpToString(data);
@@ -29,7 +29,7 @@ final class YamlFiles {
     }
 
     @SuppressWarnings("unchecked")
-    static Map<String, Object> read(Path file) throws IOException {
+    public static Map<String, Object> read(Path file) throws IOException {
         Load load = new Load(LoadSettings.builder().build());
         return (Map<String, Object>) load.loadFromString(Files.readString(file, StandardCharsets.UTF_8));
     }

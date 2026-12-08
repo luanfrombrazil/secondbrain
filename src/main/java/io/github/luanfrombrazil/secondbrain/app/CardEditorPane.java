@@ -100,6 +100,10 @@ final class CardEditorPane extends BorderPane {
         default void fetchVideos(Card card) {
         }
 
+        /** A repository was pasted: its data is fetched (D-109). */
+        default void fetchRepository(Card card) {
+        }
+
         /** The works of the Biblioteca that a card may cite. */
         default List<io.github.luanfrombrazil.secondbrain.property.BibliographyProperty.Work> libraryWorks() {
             return List.of();
@@ -212,6 +216,7 @@ final class CardEditorPane extends BorderPane {
         box.getChildren().add(collapsible(datesSection(), "dates"));
         box.getChildren().add(collapsible(bibliographySection(), "bibliography"));
         box.getChildren().add(collapsible(videosSection(), "videos"));
+        box.getChildren().add(collapsible(repositorySection(), "repository"));
         box.getChildren().add(collapsible(propertiesSection(track), "text"));
     }
 
@@ -837,6 +842,46 @@ final class CardEditorPane extends BorderPane {
                 host.fetchVideos(card);
             }
         })));
+        return section;
+    }
+
+    /**
+     * The repository of the card on GitHub (D-109): its owner and name, a click opening it in the
+     * browser; a link of GitHub pasted in the field becomes it, and the card may then be a Projeto.
+     */
+    private Node repositorySection() {
+        var repository = card.property(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty.class)
+                .map(io.github.luanfrombrazil.secondbrain.property.RepositoryProperty::repository).orElse(null);
+        VBox section = section("Repositório", "");
+        if (repository != null) {
+            String[] named = io.github.luanfrombrazil.secondbrain.project.GitHub.repository(repository.url())
+                    .orElse(new String[]{repository.owner(), repository.name()});
+            Label title = new Label(repository.name() != null ? repository.name() : named[1]);
+            title.getStyleClass().add("video-title");
+            Label detail = new Label(repository.owner() != null ? repository.owner() : named[0] == null ? "" : named[0]);
+            detail.getStyleClass().add("row-detail");
+            VBox text = new VBox(2, title, detail);
+            text.setMinWidth(0);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            HBox row = new HBox(10, io.github.luanfrombrazil.secondbrain.ui.Icons.icon("git-branch", 16), text,
+                    removeButton(() -> apply(() -> editor.removeRepository(card))));
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.getStyleClass().add("editor-row");
+            row.setOnMouseClicked(e -> {
+                if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                    host.openLink(repository.url());
+                }
+            });
+            Tooltip.install(row, new Tooltip(repository.url()));
+            section.getChildren().add(row);
+        } else {
+            section.getChildren().add(withId("repository-field", addField("Colar link do GitHub", text -> {
+                if (io.github.luanfrombrazil.secondbrain.project.GitHub.isRepository(text)) {
+                    apply(() -> editor.setRepository(card, text));
+                    host.fetchRepository(card);
+                }
+            })));
+        }
         return section;
     }
 

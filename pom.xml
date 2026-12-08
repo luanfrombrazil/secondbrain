@@ -59,6 +59,10 @@
                 <version>3.5.4</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
+                    <!-- Os testes nunca leem nem gravam a configuração do usuário de verdade -->
+                    <systemPropertyVariables>
+                        <secondbrain.userConfig>${project.build.directory}/user-config</secondbrain.userConfig>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

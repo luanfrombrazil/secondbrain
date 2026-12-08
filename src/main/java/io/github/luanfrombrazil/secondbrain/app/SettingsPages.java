@@ -61,6 +61,76 @@ final class SettingsPages {
         return row;
     }
 
+    /**
+     * The token of GitHub, for the private repositories of the Projetos (D-109): masked, kept only
+     * in the user's configuration, outside the vault. Testar asks GitHub whose it is; Remover takes
+     * it away.
+     *
+     * @param check gives the login of the token's owner, or fails; called away from the window
+     */
+    static HBox githubToken(java.util.function.Function<String, String> check) {
+        javafx.scene.control.PasswordField field = new javafx.scene.control.PasswordField();
+        String kept = io.github.luanfrombrazil.secondbrain.config.UserConfig.githubToken();
+        field.setText(kept == null ? "" : kept);
+        field.setPromptText("ghp_…");
+        field.setPrefColumnCount(18);
+        field.getStyleClass().add("github-token");
+        Label result = new Label();
+        result.getStyleClass().add("settings-path");
+        Button test = new Button("Testar");
+        Button remove = new Button("Remover");
+        remove.setDisable(kept == null);
+        Runnable keep = () -> {
+            String typed = field.getText() == null ? "" : field.getText().strip();
+            String now = io.github.luanfrombrazil.secondbrain.config.UserConfig.githubToken();
+            if (!typed.equals(now == null ? "" : now)) {
+                try {
+                    io.github.luanfrombrazil.secondbrain.config.UserConfig.setGithubToken(typed);
+                    result.setText("");
+                } catch (java.io.IOException e) {
+                    result.setText("Não foi possível guardar");
+                }
+            }
+            remove.setDisable(typed.isEmpty());
+        };
+        field.setOnAction(e -> keep.run());
+        field.focusedProperty().addListener((o, was, focused) -> {
+            if (!focused) {
+                keep.run();
+            }
+        });
+        test.setOnAction(e -> {
+            keep.run();
+            String token = field.getText() == null ? "" : field.getText().strip();
+            if (token.isEmpty()) {
+                return;
+            }
+            test.setDisable(true);
+            result.setText("…");
+            Thread.ofVirtual().start(() -> {
+                String answer;
+                try {
+                    answer = "✓ " + check.apply(token);
+                } catch (RuntimeException failed) {
+                    answer = String.valueOf(failed.getMessage()).contains("HTTP 4") ? "Recusado" : "Sem conexão";
+                }
+                String shown = answer;
+                javafx.application.Platform.runLater(() -> {
+                    result.setText(shown);
+                    test.setDisable(false);
+                });
+            });
+        });
+        remove.setOnAction(e -> {
+            field.clear();
+            keep.run();
+            result.setText("");
+        });
+        HBox controls = new HBox(8, result, field, test, remove);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+        return row("Token do GitHub", controls);
+    }
+
     /** A row of buttons of which one is on, as ".md | .tex" in the screens. */
     static <T> HBox segmented(List<T> values, List<String> names, T chosen, List<T> disabled, Consumer<T> onChoose) {
         HBox box = new HBox(2);
