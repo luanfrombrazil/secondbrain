@@ -194,16 +194,14 @@ public final class CalendarView extends BorderPane {
         HBox title = new HBox(8, undated, count);
         title.setAlignment(Pos.CENTER_LEFT);
         side.getChildren().add(title);
-        if (cards.isEmpty()) {
-            Label none = new Label("Todos os cards deste nível têm data.");
-            none.setWrapText(true);
-            none.getStyleClass().add("label-text");
-            side.getChildren().add(none);
-        }
         for (CalendarSource.Undated card : cards) {
+            // The state as a tab, as on the kanban (Figma, Visualizações).
             Region stripe = new Region();
-            stripe.setMinHeight(3);
-            stripe.setStyle("-fx-background-color: " + web(card.color(), 1) + "; -fx-background-radius: 6 6 0 0;");
+            stripe.getStyleClass().add("kanban-tab");
+            stripe.setMinHeight(6);
+            stripe.setPrefHeight(6);
+            stripe.setMaxWidth(66);
+            stripe.setStyle("-fx-background-color: " + web(card.color(), 1) + ";");
             Label name = new Label(card.title());
             name.getStyleClass().add("kanban-card-title");
             name.setWrapText(true);
@@ -215,8 +213,9 @@ public final class CalendarView extends BorderPane {
                 body.getChildren().add(type);
             }
             body.setPadding(new Insets(9, 12, 10, 12));
+            body.getStyleClass().add("kanban-card");
             VBox label = new VBox(stripe, body);
-            label.getStyleClass().add("kanban-card");
+            VBox.setMargin(stripe, new Insets(0, 0, 0, 8));
             label.setMaxWidth(Double.MAX_VALUE);
             label.setOnDragDetected(e -> {
                 Dragboard board = label.startDragAndDrop(TransferMode.MOVE);
@@ -324,8 +323,8 @@ public final class CalendarView extends BorderPane {
         Label label = new Label((entry.done() ? "✓ " : "") + time + entry.label());
         label.getStyleClass().add("calendar-entry");
         label.setMaxWidth(Double.MAX_VALUE);
-        label.setStyle("-fx-background-color: " + web(entry.color(), 0.28) + "; -fx-border-color: "
-                + web(entry.color(), 1) + ";");
+        // A dark chip with the state's color on its left edge, as in the Figma.
+        label.setStyle("-fx-border-color: " + web(entry.color(), 1) + ";");
         label.setOnDragDetected(e -> {
             Dragboard board = label.startDragAndDrop(TransferMode.MOVE);
             ClipboardContent content = new ClipboardContent();
