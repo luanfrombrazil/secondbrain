@@ -34,6 +34,28 @@ class DeckViewTest {
     Path root;
 
     @Test
+    void inTheGraphAPlainCardWithAFlashcardIsDrawnAsOne() throws Exception {
+        try (Vault vault = Vault.open(root)) {
+            Track track = vault.createTrack("Cálculo");
+            LevelEditor editor = new LevelEditor(vault, track);
+            Card card = editor.createCard("Derivadas", null);
+            assertEquals(io.github.luanfrombrazil.secondbrain.graph.view.data.Look.TOPIC, TrackGraphBridge.look(track, card));
+            editor.editFlashcard(card, f -> {
+                f.setMode(Mode.CLOZE);
+                f.setCloze("d/dx sen x = {{c1::cos x}}");
+            });
+            var look = (io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Flashcard) TrackGraphBridge.look(track, card);
+            assertEquals("Derivadas", look.deck());
+            assertEquals("d/dx sen x = [...]", look.question());
+            assertEquals("cos x", look.answer());
+            assertEquals(0, look.dueInDays());
+            editor.setShape(card, io.github.luanfrombrazil.secondbrain.card.CardShape.TASK);
+            assertTrue(TrackGraphBridge.look(track, card)
+                    instanceof io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Task, "a shape chosen stays");
+        }
+    }
+
+    @Test
     void theDeckHasOnlyTheCardsWithAFlashcardInTheColumnOfTheirPhase() throws Exception {
         try (Vault vault = Vault.open(root)) {
             Track track = vault.createTrack("Cálculo");
