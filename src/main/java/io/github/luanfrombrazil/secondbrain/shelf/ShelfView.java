@@ -505,16 +505,57 @@ public final class ShelfView extends BorderPane {
             group.getValue().forEach(book -> row.getChildren().add(item(book)));
             ScrollPane line = new ScrollPane(row);
             line.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-            line.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+            // No scroll bar: round arrows over the ends of the row, as in the Figma.
+            line.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
             // Not fitted to the height: the row keeps its own height, so the room under it cannot
             // feed back into it and grow at every layout.
             line.setFitToHeight(false);
             line.getStyleClass().add("shelf-row");
             line.setPadding(new Insets(4, 0, 8, 4));
-            // Room for the scroll bar under the covers, so it never hides the progress.
-            line.minHeightProperty().bind(row.heightProperty().add(26));
-            content.getChildren().add(new VBox(10, heading, line));
+            line.minHeightProperty().bind(row.heightProperty().add(12));
+            content.getChildren().add(new VBox(10, heading, withArrows(line, row)));
         }
+    }
+
+    /** The row with a round arrow at each end that has more to show; a click turns a screen of it. */
+    private static Node withArrows(ScrollPane line, Region row) {
+        Button back = arrow("chevron-left");
+        Button next = arrow("chevron-right");
+        StackPane.setAlignment(back, Pos.CENTER_LEFT);
+        StackPane.setAlignment(next, Pos.CENTER_RIGHT);
+        StackPane.setMargin(back, new Insets(0, 0, 40, 8));
+        StackPane.setMargin(next, new Insets(0, 8, 40, 0));
+        Runnable show = () -> {
+            double more = row.getWidth() - line.getViewportBounds().getWidth();
+            back.setVisible(more > 1 && line.getHvalue() > 0.001);
+            next.setVisible(more > 1 && line.getHvalue() < 0.999);
+        };
+        line.hvalueProperty().addListener(o -> show.run());
+        line.viewportBoundsProperty().addListener(o -> show.run());
+        row.widthProperty().addListener(o -> show.run());
+        back.setOnAction(e -> turn(line, row, -1));
+        next.setOnAction(e -> turn(line, row, 1));
+        show.run();
+        return new StackPane(line, back, next);
+    }
+
+    private static Button arrow(String icon) {
+        Button arrow = new Button(null, io.github.luanfrombrazil.secondbrain.ui.Icons.icon(icon, 16));
+        arrow.getStyleClass().add("shelf-arrow");
+        arrow.setFocusTraversable(false);
+        arrow.setVisible(false);
+        return arrow;
+    }
+
+    private static void turn(ScrollPane line, Region row, int way) {
+        double more = row.getWidth() - line.getViewportBounds().getWidth();
+        if (more <= 0) {
+            return;
+        }
+        double target = Math.clamp(line.getHvalue() + way * line.getViewportBounds().getWidth() * 0.8 / more, 0, 1);
+        new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(220),
+                new javafx.animation.KeyValue(line.hvalueProperty(), target, javafx.animation.Interpolator.EASE_BOTH)))
+                .play();
     }
 
     private Node grid(List<Book> shown) {

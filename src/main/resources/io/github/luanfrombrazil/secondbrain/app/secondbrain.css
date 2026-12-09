@@ -3592,3 +3592,21 @@
     -fx-font-size: 10px;
     -fx-text-fill: -sb-text-3;
 }
+
+/* The round arrows over the ends of a shelf row */
+.shelf-arrow {
+    -fx-background-color: rgba(30, 31, 34, 0.88);
+    -fx-background-radius: 16;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 16;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.shelf-arrow:hover {
+    -fx-background-color: -sb-raised;
+}
