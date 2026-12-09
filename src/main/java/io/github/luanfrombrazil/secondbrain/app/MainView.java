@@ -797,7 +797,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(LIST, "Lista", "list", shift(KeyCode.I), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule("calendar", "Calendário", "calendar", shift(KeyCode.C), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SHELF, "Estante", "shelf", shift(KeyCode.L), view, false),
-                new io.github.luanfrombrazil.secondbrain.shell.BarModule(DECK, "Baralho", "deck", shift(KeyCode.B), view, false),
+                new io.github.luanfrombrazil.secondbrain.shell.BarModule(DECK, "Flashcards", "deck", shift(KeyCode.B), view, false),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(FOCUS, "Foco", "tomato", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(VAULT, "Acervo", "vault", null, action, true),
                 new io.github.luanfrombrazil.secondbrain.shell.BarModule(SETTINGS, "Configurações", "sliders", null, action, true));
@@ -2562,7 +2562,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         String first = switch (module) {
             case KANBAN -> "Kanban";
             case LIST -> "Lista";
-            case DECK -> "Baralho";
+            case DECK -> "Flashcards";
             case CALENDAR -> "Calendário";
             default -> "Grafo";
         };
