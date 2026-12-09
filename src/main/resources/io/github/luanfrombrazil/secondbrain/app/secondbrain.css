@@ -324,8 +324,11 @@
     -fx-background-color: -sb-selected;
 }
 
+/* A chevron, as in the Figma, in place of JavaFX's filled triangle. */
 .tree-cell > .tree-disclosure-node > .arrow {
     -fx-background-color: -sb-text-3;
+    -fx-shape: "M0,0 L1.6,0 L5.6,4.5 L1.6,9 L0,9 L4,4.5 Z";
+    -fx-padding: 4.5 2.8 4.5 2.8;
 }
 
 .explorer-track {
