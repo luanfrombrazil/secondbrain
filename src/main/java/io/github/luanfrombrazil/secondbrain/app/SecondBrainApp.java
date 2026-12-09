@@ -55,6 +55,7 @@ public class SecondBrainApp extends Application {
         // The app draws its own title bar (as VS Code and Obsidian do); WindowFrame moves,
         // resizes and snaps the window in its place.
         window.initStyle(javafx.stage.StageStyle.UNDECORATED);
+        window.getIcons().add(new javafx.scene.image.Image(getClass().getResource("secondbrain.png").toExternalForm()));
         Scene scene = new Scene(startScreen(), 1500, 900);
         scene.getStylesheets().add(getClass().getResource("secondbrain.css").toExternalForm());
         io.github.luanfrombrazil.secondbrain.ui.WindowFrame.makeResizable(window, scene);

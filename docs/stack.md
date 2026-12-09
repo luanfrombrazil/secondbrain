@@ -22,6 +22,18 @@ mvn javafx:run
 - O projeto é um módulo Java (`module-info.java`): `io.github.luanfrombrazil.secondbrain`, que requer `javafx.controls` e exporta o pacote `app` para o `javafx.graphics`.
 - O visual vem de CSS, em `src/main/resources/.../app/secondbrain.css`.
 
+## Instalador para Windows
+
+```
+powershell -ExecutionPolicy Bypass -File packaging\empacotar.ps1
+```
+
+- Roda `mvn clean package` (o `maven-dependency-plugin` copia as bibliotecas para `target/libs`) e o `jpackage` do JDK 25.
+- Sai sempre `target/dist/SecondBrain/` (com o `SecondBrain.exe`, o Java embutido em `runtime/` e as bibliotecas em `app/`) e `target/dist/SecondBrain-<versão>.zip`. Com o WiX Toolset instalado, sai também `SecondBrain-<versão>.exe`: instala por usuário, deixa escolher a pasta e cria atalho no menu Iniciar e na área de trabalho.
+- O Tectonic vai junto, em `tools/tectonic/tectonic.exe` da pasta do programa, onde o app já o procura. O script o pega de `tools/tectonic` do projeto, ou de `-Tectonic <caminho>`. Na primeira compilação o Tectonic ainda baixa o pacote do TeX (precisa de internet uma vez).
+- `-SkipTests` pula os testes.
+- O programa instalado roda pelo class path, começando em `app.Launcher` (o JavaFX não aceita começar do class path por uma classe que é `Application`). O ícone fica em `packaging/secondbrain.ico`, e a janela usa o `secondbrain.png` dos recursos.
+
 ## Pacotes
 
 Os pacotes seguem as partes do produto, com o modelo e a tela juntos, e não camadas técnicas.
