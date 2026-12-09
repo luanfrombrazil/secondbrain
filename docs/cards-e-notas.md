@@ -34,14 +34,15 @@ A **forma é de cada card** (D-105). O tipo só dá a forma inicial: o card cria
 | --- | --- |
 | **Módulo** | Fichário: aba na cor do estado, pilha de cards atrás, prévia do grafo interno em bolinhas e barra de progresso. Expandido, cresce no lugar e mostra lado a lado as propriedades (tarefas, bibliografia, vídeos, relacionados) numa coluna à esquerda e o grafo interno com as mesmas formas à direita; as setas continuam presas na borda dele. |
 | **Assunto** | O card comum, com a faixa de estado. |
-| **Atividade** | Ingresso: canhoto com o dia do prazo, picote, subtarefas e contagem regressiva. Concluída, o canhoto mostra ✓ e o título fica riscado. |
-| **Nota** | Papel de vidro na cor escolhida pelo usuário, com o grafo aparecendo por trás, preso com fita translúcida. |
-| **Vídeo** | Miniatura do primeiro vídeo do card ocupando o card, com o play e a duração, um check para marcar como concluído e, embaixo, uma faixa escura com o título e o canal. O play abre o navegador. |
+| **Atividade** | Ingresso: canhoto com o dia do prazo, picote, subtarefas e contagem regressiva. Concluída, o canhoto mostra ✓ e o título fica riscado. Expandida, vira um ingresso aberto (veja abaixo). |
+| **Nota** | Papel de vidro na cor escolhida pelo usuário, com o grafo aparecendo por trás, preso com fita translúcida. Expandida, a própria folha cresce (veja abaixo). |
+| **Vídeo** | Miniatura do primeiro vídeo do card ocupando o card, com o play e a duração, um check para marcar como concluído e, embaixo, uma faixa escura com o título e o canal. O play abre o navegador. Expandido, fica estreito, com a miniatura maior e as propriedades embaixo (veja abaixo). |
 | **Baralho** | Capa própria, anel com as cartas do dia e as contagens de novas, aprendendo e revisão; a borda das cartas aparece embaixo. |
 | **Flashcard** | Lombada à esquerda na cor do baralho; pergunta em cima e resposta borrada embaixo até revelar. As notas da revisão (De novo, Difícil, Bom, Fácil) ficam na tela de revisão, fora do card. Só aparece dentro do baralho. |
+| **Projeto** | Aponta para um repositório do GitHub. Fechado: fundo escuro de terminal (só no visual, nada se digita), faixa de estado em cima, dono e nome do repositório, o último commit em fonte mono (mensagem, hash, branch e quando), estrelas, issues e PRs abertos e, embaixo, a barra de linguagens nas cores do GitHub. Expandido: veja abaixo. |
 | **Arquivo** | Cabeçalho com nome e extensão e, embaixo, a miniatura: página atual do PDF, capa do EPUB ou a própria imagem. |
 
-Baralho, Flashcard e Arquivo são formas do próprio app. As outras cinco o usuário escolhe para os seus cards e tipos.
+Baralho, Flashcard e Arquivo são formas do próprio app. As outras seis o usuário escolhe para os seus cards e tipos.
 
 **Módulo é o nome da forma, não do tipo.** O tipo continua com o nome que a trilha quiser: Disciplina numa grade de faculdade, Etapa num roteiro, Módulo num curso, Projeto num trabalho. Qualquer tipo pode usar a forma Módulo. Não confundir com os módulos da barra lateral (D-84), que são visualizações do app.
 
@@ -67,6 +68,14 @@ Inspirada nas caixas de um diagrama de classes, com compartimentos separados por
 - **Relacionados:** o que está ligado ao card mas não faz parte dele, como livros avulsos e repositórios git.
 
 **Card de forma Módulo expandido:** as mesmas propriedades ficam numa coluna à esquerda (tarefas, bibliografia, vídeos, relacionados), e à direita aparece o grafo interno, com as mesmas formas dos cards de fora. O card cresce no lugar, os vizinhos abrem espaço e as setas continuam presas na borda dele. No cabeçalho fica recolher (˄); o grafo interno abre com duplo clique na prévia ou pelo menu do card.
+
+**Vídeo, Atividade e Nota expandidos (D-106):** cada um abre no lugar do seu jeito, com recolher (˄) no canto (sem maximizar, que é só do Módulo, por causa do grafo interno), os vizinhos abrindo espaço e as setas presas na borda.
+
+- **Vídeo:** estreito, só um pouco mais largo que o card fechado (360 contra 260). A miniatura aparece inteira em 16:9, com o play e a duração; como no card fechado, o play abre o vídeo no navegador. Embaixo ficam o título, o canal e a data, que vêm do link, e depois as propriedades do card numa coluna: data, tarefas (com a lista), bibliografia e relacionados. Tipo e estado não aparecem, porque a faixa do topo já mostra o estado. Não há anotações nem capítulos, porque o app só tira do link o título, o canal, a data, a duração e a miniatura.
+- **Atividade:** ingresso aberto. O canhoto cresce com o dia e o mês do prazo, a hora, a contagem regressiva e o círculo grande de concluir. Depois do picote ficam o título e as subtarefas com a barra de progresso e, numa segunda coluna, entrega (arquivo), lembretes, bibliografia e do que a atividade depende. Concluída, o canhoto se solta um pouco do corpo, fica verde e ganha um carimbo **ENTREGUE** com a data e a hora da conclusão; as subtarefas ficam riscadas. Vencida (prazo passou sem concluir, D-110), o canhoto fica vermelho, amassado (facetas pequenas em tons de vermelho bem próximos e contorno irregular) e ganha o carimbo **VENCIDA** com o prazo; o círculo de concluir fica vermelho e vazio, aparece "venceu há N dias" sob o título e a barra de progresso fica vermelha.
+- **Nota:** a folha de vidro só cresce, continua presa pela mesma fita e mostra o texto compilado inteiro. Embaixo, depois de uma linha fina na cor da nota, ficam as ligações da nota (cards e pontos de vídeo) e as cores para trocar a da nota.
+
+**Projeto expandido (D-109):** estreito (380), com a faixa de estado em cima e, no canto, ↗ (abre o repositório no navegador) e recolher. Mostra o dono e o nome, a descrição, os tópicos, estrelas, issues e PRs abertos, a barra de linguagens com a legenda e o começo do README. Embaixo, as propriedades do card: tarefas com a lista, relacionados e as demais que o card tiver; sem tipo e estado. Tudo vem da API pública do GitHub: repositório privado pede um token nas configurações, e sem token a API limita as consultas (60 por hora), então o app guarda os dados no card e atualiza de tempos em tempos. Sem internet, mostra o que guardou.
 
 **Visual:** cards opacos, uma sombra branca bem leve para contrastar com o fundo quadriculado, e a borda quando o card está selecionado.
 
