@@ -49,6 +49,11 @@ class DeckViewTest {
             assertEquals("d/dx sen x = [...]", look.question());
             assertEquals("cos x", look.answer());
             assertEquals(0, look.dueInDays());
+            Card typed = editor.createCard("Integrais", null);
+            TypeTemplate.apply(track, typed, TypeTemplate.FLASHCARD);
+            assertEquals(Mode.BASIC, typed.property(io.github.luanfrombrazil.secondbrain.property.FlashcardProperty.class)
+                    .orElseThrow().mode(), "a type can give its cards a flashcard");
+            assertEquals("Flashcard", TypeTemplate.label(track, TypeTemplate.FLASHCARD));
             editor.setShape(card, io.github.luanfrombrazil.secondbrain.card.CardShape.TASK);
             assertTrue(TrackGraphBridge.look(track, card)
                     instanceof io.github.luanfrombrazil.secondbrain.graph.view.data.Look.Task, "a shape chosen stays");

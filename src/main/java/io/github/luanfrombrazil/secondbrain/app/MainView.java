@@ -3389,6 +3389,12 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             }
             items.add(selection);
         }
+        if (!entries.contains(TypeTemplate.FLASHCARD)) {
+            javafx.scene.control.MenuItem flashcard = new javafx.scene.control.MenuItem(
+                    TypeTemplate.label(track, TypeTemplate.FLASHCARD));
+            flashcard.setOnAction(e -> choose.accept(TypeTemplate.FLASHCARD));
+            items.add(flashcard);
+        }
         return items;
     }
 
