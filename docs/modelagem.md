@@ -632,11 +632,8 @@ Um card pode ter um **baralho** de flashcards associado a ele, como no Anki, sem
 ```mermaid
 classDiagram
     class Card
-    class Baralho {
-        <<do card>>
-    }
     class Flashcard {
-        <<carta do baralho>>
+        <<propriedade do card>>
         modo: frenteEVerso | frenteEVersoNosDoisSentidos | cloze | digitarResposta | oclusaoDeImagem
         frente (texto; vazio = título do card)
         verso (texto; vazio = o PDF da nota)
@@ -661,8 +658,7 @@ classDiagram
     }
     class SM2
     class FSRS
-    Card "1" *-- "0..1" Baralho : baralho associado
-    Baralho "1" *-- "*" Flashcard : as cartas
+    Card "1" *-- "0..1" Flashcard : propriedade Flashcard (D-114)
     Flashcard "1" *-- "1..*" ItemDeRevisao : um por pergunta gerada
     Agendador <|.. SM2
     Agendador <|.. FSRS
@@ -680,6 +676,8 @@ classDiagram
 - **Sepultar:** esconde o item até o dia seguinte, sem mexer no agendamento.
 - **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **FSRS** é o padrão desde o início (D-92), com a retenção desejada nas configurações (por exemplo 90%); o **SM-2** fica como opção pela mesma interface. Para o FSRS o item guarda também `estabilidade` e `dificuldade`; a `facilidade` só é usada pelo SM-2.
 - **O estado do card não muda pelo estudo:** estudar não conclui o card. A fase de cada item é própria do flashcard.
+- **Um flashcard por card (D-114, implementado em 07/12/2026):** em vez de um baralho de várias cartas, o card tem no máximo uma propriedade **Flashcard**, com um modo; as várias perguntas vêm do próprio modo (os dois sentidos, cada número do cloze, cada área da oclusão). O **baralho** é o conjunto dos cards do nível que têm a propriedade (5.11). No editor do card, a seção **Flashcard** escolhe o modo em chips (o x tira a propriedade), mostra os campos do modo e, embaixo, cada pergunta com a cor e a fase, quando vence, e o botão **Estudar este card**.
+- **Configurações › Flashcards:** agendador **FSRS** (padrão) ou **SM-2**, **retenção desejada** (70% a 99%, padrão 90%, só no FSRS), **novos por dia** (20) e **revisões por dia** (200). Ficam no `settings.yaml` do acervo.
 
 #### 2.3.4 Foco, caixa de entrada, nota diária e lembretes (decidido em 29/11/2026)
 
@@ -1254,17 +1252,18 @@ As Configurações abrem num painel sem a moldura do Windows (Figma, Telas, Conf
 
 ### 5.11 Baralho (decidido em 19/11/2026)
 
-Uma visualização como o kanban, com os baralhos dos cards do nível aberto (2.3.3): um cartão por card que tem baralho.
+Uma visualização como o kanban, com os cards do nível aberto que têm flashcard (2.3.3, D-114): um cartão em pilha por card. Fica na barra de módulos (**Shift+B**; **Ctrl+Shift+B** de qualquer lugar) e respeita o filtro da vista. Figma, Telas, 142:14079 (Baralho) e 142:14222 (sessão).
 
 | Interação | O que acontece | Regra |
 |---|---|---|
-| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo, quantas cartas o baralho tem e quando vence a próxima. | Um baralho com várias cartas aparece na coluna da carta que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
-| **Para hoje** | No topo: quantos novos, quantos aprendendo e quantas revisões vencem hoje. | Limite diário de novos (20) e de revisões (200), nas configurações (proposta). |
-| **Estudar** | Abre a sessão: a pergunta, **Mostrar resposta** (Espaço), e os quatro botões com o próximo intervalo de cada um (1, 2, 3, 4). | A ordem: aprendendo vencidos, depois revisões vencidas, depois novos. |
+| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo (ou **Cloze · N itens**, **Oclusão · N áreas**) e quando vence a próxima pergunta (Nova, agora, em 10 min, hoje, amanhã, em N dias). | Um flashcard com várias perguntas aparece na coluna da pergunta que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
+| **Para hoje** | No topo: quantos novos, quantos aprendendo e quantas revisões vencem hoje. | Limite diário de novos (20) e de revisões (200), em Configurações › Flashcards. O botão mostra o total: **Estudar · N**. |
+| **Estudar** | A sessão toma o lugar do quadro: em cima o card, o modo e o item (**Cloze · item 2 de 3**) e **N de M hoje**; a pergunta; **Mostrar resposta** (Espaço ou Enter) põe a resposta embaixo, com o trecho perguntado em azul, e os quatro botões com o próximo intervalo de cada um (1, 2, 3, 4; Espaço também vale Bom). Embaixo, **Sepultar até amanhã** (-), **Editar card** e **Encerrar sessão** (Esc). | A ordem: aprendendo vencidos, depois revisões vencidas, depois novos. Cada resposta é gravada no card na hora, sem desfazer; uma pergunta que continua aprendendo hoje volta na mesma sessão. Ao fim, volta o quadro. |
 | **Digitar a resposta** | Um campo abaixo da pergunta; Enter mostra a comparação, letra por letra. | Depois da comparação, os quatro botões aparecem como sempre. |
 | **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
-| **Clique duplo num cartão** | Abre o editor do card, na seção Baralho, onde se criam e editam as cartas. | |
-| **Estudar um card** | O menu do cartão estuda só o baralho dele. | |
+| **Clique duplo num cartão** | Abre o editor do card, onde fica a seção **Flashcard**. | |
+| **Estudar um card** | O menu do cartão (**Estudar este card**) ou o botão do editor estuda só as perguntas dele. | Se nada dele vence hoje, todas as perguntas dele são feitas assim mesmo. |
+| **Oclusão de imagem** | As áreas ficam cobertas; a perguntada em vermelho. Mostrar resposta descobre só ela, com contorno. | |
 
 ### 5.12 Estante (decidido em 28/11/2026)
 
