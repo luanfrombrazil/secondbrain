@@ -81,6 +81,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
     private final BorderPane noteArea = new BorderPane();
     private final Label status = new Label();
     private static final String SHOW_INNER_CARDS = "explorerShowsInnerCards";
+    private static final String FLASHCARD_SETTINGS = "flashcards";
     private static final int MAX_GHOSTS = 4;
     private static final String FILE_DROP = "fileDrop";
 
@@ -104,6 +105,9 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
 
     private final java.util.Set<Card> openPath = new java.util.HashSet<>();
     private boolean showInnerCards;
+    private io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings flashcardSettings =
+            io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.DEFAULT;
+    private io.github.luanfrombrazil.secondbrain.flashcard.StudySession study;
     private Card explorerLevel;
     private LevelEditor editor;
     private final VaultWatcher watcher;
@@ -215,6 +219,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         Map<String, Object> saved = vault.readSettings();
         GraphSettingsWindow.apply(saved, layouts, parameters);
         showInnerCards = Boolean.TRUE.equals(saved.get(SHOW_INNER_CARDS));
+        flashcardSettings = io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.fromData(saved.get(FLASHCARD_SETTINGS));
         if (saved.get(FILE_DROP) instanceof String mode) {
             fileDrop = FileDrop.valueOf(mode);
         }
@@ -308,6 +313,29 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             @Override
             public void selectCard(String cardId) {
                 cardSelected(cardId);
+            }
+        });
+        deckView.session().setActions(new io.github.luanfrombrazil.secondbrain.deck.StudyView.Actions() {
+            @Override
+            public void answer(io.github.luanfrombrazil.secondbrain.flashcard.Answer answer) {
+                studyAnswered(answer);
+            }
+
+            @Override
+            public void bury() {
+                studyBuried();
+            }
+
+            @Override
+            public void editCard() {
+                if (study != null && !study.finished()) {
+                    MainView.this.editCard(study.current().cardId());
+                }
+            }
+
+            @Override
+            public void end() {
+                endStudy();
             }
         });
         listView.setEditor(new io.github.luanfrombrazil.secondbrain.list.ListEditor() {
@@ -1978,6 +2006,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             pages.put(SettingsWindow.GRAPH, () -> GraphSettingsWindow.pane(layouts, parameters,
                     this::onLayoutSetting, this::onViewSetting));
             pages.put(SettingsWindow.CALENDAR, this::calendarPage);
+            pages.put(SettingsWindow.FLASHCARDS, this::flashcardsPage);
             pages.put(SettingsWindow.MODULES, this::modulesPage);
             pages.put(SettingsWindow.LIBRARY, this::libraryOption);
             pages.put(SettingsWindow.APPEARANCE, this::appearancePage);
@@ -2610,11 +2639,126 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
             return;
         }
         deckView.show(DeckBridge.build(editor.track(), filtered(DECK), java.time.Instant.now(),
-                java.time.ZoneId.systemDefault(), 20, 200));
+                java.time.ZoneId.systemDefault(), flashcardSettings.newPerDay(), flashcardSettings.reviewsPerDay()));
     }
 
-    /** A study session over the flashcards of these cards. */
-    private void startStudy(List<Card> cards) {
+    /**
+     * A study session over the flashcards of these cards (5.11), in the Baralho. One card alone
+     * with nothing due today is studied all the same, each of its questions once.
+     */
+    void startStudy(List<Card> cards) {
+        if (editor == null) {
+            return;
+        }
+        java.time.Instant now = java.time.Instant.now();
+        java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+        List<io.github.luanfrombrazil.secondbrain.flashcard.Study.Entry> line =
+                io.github.luanfrombrazil.secondbrain.flashcard.Study.queue(DeckBridge.sources(cards), now,
+                        now.atZone(zone).toLocalDate(), flashcardSettings.newPerDay(), flashcardSettings.reviewsPerDay());
+        if (line.isEmpty() && cards.size() == 1) {
+            line = DeckBridge.sources(cards).stream().flatMap(source -> source.flashcard().reviewItems().stream()
+                    .map(item -> new io.github.luanfrombrazil.secondbrain.flashcard.Study.Entry(source.cardId(), item)))
+                    .toList();
+        }
+        if (line.isEmpty()) {
+            return;
+        }
+        study = new io.github.luanfrombrazil.secondbrain.flashcard.StudySession(line,
+                flashcardSettings.schedulerInUse(), zone);
+        if (!DECK.equals(openView) || activeDoc != null) {
+            showView(DECK);
+        }
+        deckView.openSession();
+        showQuestion();
+    }
+
+    /** For tests: the session going on, or null. */
+    io.github.luanfrombrazil.secondbrain.flashcard.StudySession study() {
+        return study;
+    }
+
+    private void showQuestion() {
+        java.time.Instant now = java.time.Instant.now();
+        while (study != null && !study.finished()) {
+            Card card = levelCard(study.current().cardId()).orElse(null);
+            var flashcard = card == null ? null
+                    : card.property(io.github.luanfrombrazil.secondbrain.property.FlashcardProperty.class).orElse(null);
+            if (flashcard != null && flashcard.keys().contains(study.current().item().key())) {
+                deckView.session().show(StudyBridge.prompt(card, flashcard, study, readNote(card), editor.vaultRoot(), now));
+                return;
+            }
+            // The card left the level, or lost that question, while the session went on.
+            study.bury(now);
+        }
+        endStudy();
+    }
+
+    private void studyAnswered(io.github.luanfrombrazil.secondbrain.flashcard.Answer answer) {
+        if (study == null || study.finished()) {
+            return;
+        }
+        String cardId = study.current().cardId();
+        var next = study.answer(answer, java.time.Instant.now());
+        levelCard(cardId).ifPresent(card -> attempt(() -> editor.studied(card, next.item())));
+        showQuestion();
+    }
+
+    private void studyBuried() {
+        if (study == null || study.finished()) {
+            return;
+        }
+        String cardId = study.current().cardId();
+        var next = study.bury(java.time.Instant.now());
+        levelCard(cardId).ifPresent(card -> attempt(() -> editor.studied(card, next.item())));
+        showQuestion();
+    }
+
+    private void endStudy() {
+        study = null;
+        deckView.closeSession();
+        showDeck();
+    }
+
+    private javafx.scene.Node flashcardsPage() {
+        var settings = flashcardSettings;
+        javafx.scene.control.Spinner<Integer> retention = new javafx.scene.control.Spinner<>(70, 99,
+                (int) Math.round(settings.retention() * 100));
+        retention.setEditable(true);
+        retention.setPrefWidth(90);
+        retention.setDisable(io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.SM2.equals(settings.scheduler()));
+        retention.valueProperty().addListener((o, was, value) -> {
+            flashcardSettings = flashcardSettings.withRetention(value / 100.0);
+            saveSettings();
+        });
+        HBox scheduler = SettingsPages.segmented(
+                List.of(io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.FSRS,
+                        io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.SM2),
+                List.of("FSRS", "SM-2"), settings.scheduler(), List.of(), chosen -> {
+                    flashcardSettings = flashcardSettings.withScheduler(chosen);
+                    retention.setDisable(io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.SM2.equals(chosen));
+                    saveSettings();
+                });
+        javafx.scene.control.Spinner<Integer> fresh = new javafx.scene.control.Spinner<>(0, 9999, settings.newPerDay(), 5);
+        fresh.setEditable(true);
+        fresh.setPrefWidth(100);
+        fresh.valueProperty().addListener((o, was, value) -> {
+            flashcardSettings = flashcardSettings.withNewPerDay(value);
+            saveSettings();
+            showDeck();
+        });
+        javafx.scene.control.Spinner<Integer> reviews = new javafx.scene.control.Spinner<>(0, 9999, settings.reviewsPerDay(), 10);
+        reviews.setEditable(true);
+        reviews.setPrefWidth(100);
+        reviews.valueProperty().addListener((o, was, value) -> {
+            flashcardSettings = flashcardSettings.withReviewsPerDay(value);
+            saveSettings();
+            showDeck();
+        });
+        Label percent = new Label("%");
+        HBox retentionRow = new HBox(6, retention, percent);
+        retentionRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        return new VBox(10, labeled("Agendador", scheduler), labeled("Retenção desejada", retentionRow),
+                labeled("Novos por dia", fresh), labeled("Revisões por dia", reviews));
     }
 
     @SuppressWarnings("unchecked")
@@ -4570,6 +4714,11 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                 }
 
                 @Override
+                public void studyCard(Card card) {
+                    startStudy(List.of(card));
+                }
+
+                @Override
                 public void openInnerGraph(Card card) {
                     MainView.this.openInnerGraph(card.id());
                 }
@@ -5396,6 +5545,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
         attempt(() -> {
             Map<String, Object> settings = GraphSettingsWindow.collect(layouts, parameters);
             settings.put(SHOW_INNER_CARDS, showInnerCards);
+            settings.put(FLASHCARD_SETTINGS, flashcardSettings.toData());
             settings.put(FILE_DROP, fileDrop.name());
             settings.put(KANBAN, new HashMap<>(kanbanChoices));
             settings.put(CALENDAR_HIDDEN, new ArrayList<>(hiddenCalendars));

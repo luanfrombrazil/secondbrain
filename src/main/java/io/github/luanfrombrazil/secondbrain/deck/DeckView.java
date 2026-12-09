@@ -64,6 +64,9 @@ public final class DeckView extends BorderPane {
     private final HBox columnsBox = new HBox(16);
     private Actions actions;
     private String selected;
+    private final StudyView session = new StudyView();
+    private Node boardTop;
+    private Node boardCenter;
 
     public DeckView() {
         getStyleClass().add("deck");
@@ -88,6 +91,28 @@ public final class DeckView extends BorderPane {
         ScrollPane scroll = new ScrollPane(columnsBox);
         scroll.getStyleClass().add("kanban");
         setCenter(scroll);
+        boardTop = top;
+        boardCenter = scroll;
+    }
+
+    /** The study session, which takes the place of the board while it lasts. */
+    public StudyView session() {
+        return session;
+    }
+
+    public boolean studying() {
+        return getCenter() == session;
+    }
+
+    public void openSession() {
+        setTop(null);
+        setCenter(session);
+        session.requestFocus();
+    }
+
+    public void closeSession() {
+        setTop(boardTop);
+        setCenter(boardCenter);
     }
 
     public void setActions(Actions actions) {

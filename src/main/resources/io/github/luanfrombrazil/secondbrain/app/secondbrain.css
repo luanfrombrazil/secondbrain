@@ -3431,3 +3431,137 @@
     -fx-border-color: -sb-border;
     -fx-border-radius: 6;
 }
+
+/* Sessão de estudo (5.11, Figma 142:14222) */
+.study {
+    -fx-background-color: -sb-app;
+}
+
+.study:focused {
+    -fx-background-insets: 0;
+}
+
+.study-title {
+    -fx-text-fill: -sb-text;
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 12px;
+}
+
+.study-detail {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 11px;
+}
+
+.study-box {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 8;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 8;
+}
+
+.study-text {
+    -fx-font-size: 18px;
+    -fx-fill: -sb-text;
+}
+
+.study-marked {
+    -fx-fill: #5b8def;
+}
+
+.study-same {
+    -fx-fill: #4caf7a;
+}
+
+.study-missing {
+    -fx-fill: #e5484d;
+    -fx-underline: true;
+}
+
+.study-extra {
+    -fx-fill: #e5484d;
+    -fx-strikethrough: true;
+}
+
+.study-line {
+    -fx-background-color: -sb-border;
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+}
+
+.study-typed {
+    -fx-font-size: 15px;
+}
+
+.study-show, .study-answer {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+    -fx-text-fill: -sb-text;
+    -fx-padding: 8 12;
+    -fx-cursor: hand;
+}
+
+.study-show {
+    -fx-padding: 14 12;
+    -fx-font-size: 14px;
+}
+
+.study-show:hover, .study-answer:hover {
+    -fx-background-color: -sb-hover;
+}
+
+.study-key, .study-wait {
+    -fx-text-fill: -sb-text-3;
+    -fx-font-size: 10px;
+}
+
+.study-answer-name {
+    -fx-font-family: "Roboto Medium";
+    -fx-font-size: 14px;
+}
+
+.study-again {
+    -fx-text-fill: #e5484d;
+}
+
+.study-hard {
+    -fx-text-fill: #d39a1c;
+}
+
+.study-good {
+    -fx-text-fill: #4caf7a;
+}
+
+.study-easy {
+    -fx-text-fill: #5b8def;
+}
+
+.study-link {
+    -fx-text-fill: -sb-text-2;
+    -fx-font-size: 11px;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.study-link:hover {
+    -fx-text-fill: -sb-text;
+    -fx-underline: false;
+}
+
+.study-area {
+    -fx-background-color: rgba(176, 125, 18, 0.9);
+    -fx-background-radius: 3;
+}
+
+.study-area-asked {
+    -fx-background-color: rgba(229, 72, 77, 0.92);
+    -fx-background-radius: 3;
+}
+
+.study-area-shown {
+    -fx-border-color: #e5484d;
+    -fx-border-width: 2;
+    -fx-border-radius: 3;
+}

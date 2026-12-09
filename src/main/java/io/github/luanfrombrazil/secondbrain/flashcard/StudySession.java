@@ -39,7 +39,7 @@ public final class StudySession {
         return done + 1;
     }
 
-    /** The questions of today: those answered and those still in the line. */
+    /** The questions of today: the answers given and the questions still in the line, a learning one again. */
     public int total() {
         return done + line.size();
     }
@@ -55,7 +55,7 @@ public final class StudySession {
         if (entry != null) {
             for (Answer answer : Answer.values()) {
                 Duration wait = scheduler.wait(entry.item(), answer, now);
-                waits.put(answer, (wait.toSeconds() < 60 ? "< " : "") + Scheduler.describe(wait));
+                waits.put(answer, wait.toSeconds() <= 60 ? "< 1 min" : Scheduler.describe(wait));
             }
         }
         return waits;
@@ -70,9 +70,7 @@ public final class StudySession {
         ReviewItem next = scheduler.next(entry.item(), answer, now);
         LocalDate today = now.atZone(zone).toLocalDate();
         List<Study.Entry> rest = Study.answered(line, entry, next, today, zone);
-        if (rest.size() < line.size()) {
-            done++;
-        }
+        done++;
         line = List.copyOf(rest);
         return new Study.Entry(entry.cardId(), next);
     }
