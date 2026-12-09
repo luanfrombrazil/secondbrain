@@ -238,7 +238,7 @@ public final class CardListView extends StackPane {
         column.setSortNode(new Pane());
         column.setReorderable(false);
         column.setMinWidth(180);
-        column.setPrefWidth(280);
+        column.setPrefWidth(240);
         column.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(data.getValue()));
         column.setComparator(Comparator.comparing(ListRow::title, WORDS));
         column.setCellFactory(c -> new TableCell<>() {
@@ -263,6 +263,9 @@ public final class CardListView extends StackPane {
         TableColumn<ListRow, ListRow.Cell> column = new TableColumn<>(spec.name());
         column.setId(spec.key());
         column.setSortNode(new Pane());
+        // Wide enough for a state such as "Em andamento" and a date such as "Entrega · 29/12" whole.
+        column.setMinWidth(spec.key().equals("state") || spec.key().startsWith("selection:") ? 140
+                : spec.key().equals("next-date") ? 160 : 90);
         column.setPrefWidth(150);
         column.setCellValueFactory(data -> new javafx.beans.property.SimpleObjectProperty<>(
                 data.getValue().cells().get(spec.key())));
