@@ -67,8 +67,13 @@ class SettingsScreenshotTest {
                             if (!category.equals(title.getText())) {
                                 throw new AssertionError(category + " shows " + title.getText());
                             }
-                            // The picture is taken a pulse later, once the page is laid out.
-                            Platform.runLater(() -> {
+                            // The picture is taken once a pulse has drawn the page: a runLater alone may
+                            // come before it, and the picture then shows the page before.
+                            settings.getRoot().applyCss();
+                            settings.getRoot().layout();
+                            javafx.animation.PauseTransition wait = new javafx.animation.PauseTransition(
+                                    javafx.util.Duration.millis(80));
+                            wait.setOnFinished(f -> {
                                 try {
                                     String name = "settings-" + category.toLowerCase(java.util.Locale.ROOT)
                                             .replaceAll("[^a-z]+", "-") + ".png";
@@ -78,6 +83,7 @@ class SettingsScreenshotTest {
                                     done.completeExceptionally(e);
                                 }
                             });
+                            wait.play();
                         } catch (Throwable e) {
                             done.completeExceptionally(e);
                         }

@@ -2738,6 +2738,7 @@ final class MainView extends BorderPane implements GraphEditor, KanbanEditor, Ca
                     retention.setDisable(io.github.luanfrombrazil.secondbrain.flashcard.FlashcardSettings.SM2.equals(chosen));
                     saveSettings();
                 });
+        scheduler.setMaxWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         javafx.scene.control.Spinner<Integer> fresh = new javafx.scene.control.Spinner<>(0, 9999, settings.newPerDay(), 5);
         fresh.setEditable(true);
         fresh.setPrefWidth(100);
