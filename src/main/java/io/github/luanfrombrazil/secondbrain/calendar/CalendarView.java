@@ -517,10 +517,12 @@ public final class CalendarView extends BorderPane {
     private Node weekGrid(LocalDate monday) {
         Map<LocalDate, List<CalendarEntry>> entries = byDay(monday, monday.plusDays(6));
         Label band = new Label("dia todo");
-        band.getStyleClass().add("label-text");
+        band.getStyleClass().add("calendar-band");
         band.setMinWidth(HOUR_LABEL_WIDTH);
         band.setPrefWidth(HOUR_LABEL_WIDTH);
-        band.setPadding(new Insets(0, 0, 10, 4));
+        band.setMaxWidth(HOUR_LABEL_WIDTH);
+        band.setAlignment(Pos.CENTER_RIGHT);
+        band.setPadding(new Insets(0, 4, 12, 0));
         WeekHead head = new WeekHead(band);
 
         VBox labels = new VBox();
@@ -528,7 +530,7 @@ public final class CalendarView extends BorderPane {
         labels.setPrefWidth(HOUR_LABEL_WIDTH);
         for (int hour = 0; hour < 24; hour++) {
             Label text = new Label(String.format("%02d:00", hour));
-            text.getStyleClass().add("label-text");
+            text.getStyleClass().add("calendar-time");
             text.setMinHeight(HOUR_HEIGHT);
             text.setPrefHeight(HOUR_HEIGHT);
             text.setAlignment(Pos.TOP_RIGHT);
@@ -577,8 +579,18 @@ public final class CalendarView extends BorderPane {
         scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.ALWAYS);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("calendar-scroll");
-        // Open at the start of a study day rather than at midnight.
-        scroll.setVvalue(7.0 / 17);
+        // Open at 08:00, the start of a study day, with that hour whole on top.
+        boolean[] placed = {false};
+        javafx.beans.InvalidationListener toMorning = o -> {
+            double view = scroll.getViewportBounds().getHeight();
+            double room = body.getHeight() - view;
+            if (!placed[0] && view > 0 && room > 0) {
+                placed[0] = true;
+                scroll.setVvalue(Math.min(1, 8 * HOUR_HEIGHT / room));
+            }
+        };
+        scroll.viewportBoundsProperty().addListener(toMorning);
+        body.heightProperty().addListener(toMorning);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return new VBox(head, scroll);
     }

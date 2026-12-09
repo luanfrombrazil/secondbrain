@@ -3580,3 +3580,15 @@
     -fx-border-color: -sb-border;
     -fx-border-radius: 6;
 }
+
+/* The hours of the week and "dia todo", small and mono as in the Figma */
+.calendar-time {
+    -fx-font-family: "JetBrains Mono";
+    -fx-font-size: 10px;
+    -fx-text-fill: -sb-text-3;
+}
+
+.calendar-band {
+    -fx-font-size: 10px;
+    -fx-text-fill: -sb-text-3;
+}
