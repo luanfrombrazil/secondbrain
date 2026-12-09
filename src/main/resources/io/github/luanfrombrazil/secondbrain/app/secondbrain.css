@@ -3568,3 +3568,15 @@
     -fx-border-width: 2;
     -fx-border-radius: 3;
 }
+
+/* Kanban: the state as a tab on the top left; a Módulo as a pile (Figma, Visualizações) */
+.kanban-tab {
+    -fx-background-radius: 4 4 0 0;
+}
+
+.kanban-card-behind {
+    -fx-background-color: -sb-panel;
+    -fx-background-radius: 6;
+    -fx-border-color: -sb-border;
+    -fx-border-radius: 6;
+}

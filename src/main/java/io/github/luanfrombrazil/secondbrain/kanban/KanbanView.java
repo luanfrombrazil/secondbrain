@@ -157,10 +157,13 @@ public final class KanbanView extends ScrollPane {
     }
 
     private Node card(KanbanCard card) {
+        // The state as a tab on the top left, as a folder's (Figma, Visualizações).
         Region stripe = new Region();
-        stripe.setMinHeight(3);
-        stripe.setPrefHeight(3);
-        stripe.setStyle("-fx-background-color: " + web(card.stateColor()) + "; -fx-background-radius: 6 6 0 0;");
+        stripe.getStyleClass().add("kanban-tab");
+        stripe.setMinHeight(6);
+        stripe.setPrefHeight(6);
+        stripe.setMaxWidth(66);
+        stripe.setStyle("-fx-background-color: " + web(card.stateColor()) + ";");
 
         Label title = new Label(card.title());
         title.getStyleClass().add("kanban-card-title");
@@ -189,15 +192,30 @@ public final class KanbanView extends ScrollPane {
         }
         body.setPadding(new Insets(9, 12, 10, 12));
 
-        VBox node = new VBox(stripe, body);
-        node.getStyleClass().add("kanban-card");
+        body.getStyleClass().add("kanban-card");
         if (card.inError()) {
-            node.getStyleClass().add("in-error");
+            body.getStyleClass().add("in-error");
         }
         if (card.id().equals(selected)) {
-            node.getStyleClass().add("selected");
+            body.getStyleClass().add("selected");
         }
-        cardNodes.put(card.id(), node);
+        Node face = body;
+        if (card.module()) {
+            // A Módulo is a pile of its cards, as in the graph.
+            Region back1 = new Region();
+            back1.getStyleClass().add("kanban-card-behind");
+            Region back2 = new Region();
+            back2.getStyleClass().add("kanban-card-behind");
+            StackPane pile = new StackPane(back2, back1, body);
+            StackPane.setMargin(back2, new Insets(6, 0, 0, 6));
+            StackPane.setMargin(back1, new Insets(3, 3, 3, 3));
+            StackPane.setMargin(body, new Insets(0, 6, 6, 0));
+            face = pile;
+        }
+        VBox node = new VBox(stripe, face);
+        VBox.setMargin(stripe, new Insets(0, 0, 0, 8));
+        node.getStyleClass().add("kanban-item");
+        cardNodes.put(card.id(), body);
         node.setOnContextMenuRequested(e -> {
             if (editor != null) {
                 select(card.id());
@@ -272,8 +290,8 @@ public final class KanbanView extends ScrollPane {
     public void startRename(String cardId, String text, String prompt, java.util.function.Consumer<String> renamed,
                             Runnable ended) {
         Node node = cardNodes.get(cardId);
-        if (!(node instanceof VBox box) || box.getChildren().size() < 2 || !(box.getChildren().get(1) instanceof VBox body)
-                || body.getChildren().isEmpty() || !(body.getChildren().getFirst() instanceof Label title)) {
+        if (!(node instanceof VBox body) || body.getChildren().isEmpty()
+                || !(body.getChildren().getFirst() instanceof Label title)) {
             ended.run();
             return;
         }

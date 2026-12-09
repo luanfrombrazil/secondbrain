@@ -161,7 +161,8 @@ final class KanbanBridge {
         int done = card.property(TasksProperty.class).map(TasksProperty::doneCount).orElse(0);
         return new KanbanCard(card.id(), card.title(), TrackGraphBridge.color(track, card), typeName(track, card),
                 TrackGraphBridge.progress(track, card, total, done), card.property(ProgressProperty.class).isPresent(),
-                done, total, TrackGraphBridge.inError(track, card, noteText), nextDate(card, java.time.LocalDate.now()));
+                done, total, TrackGraphBridge.inError(track, card, noteText), nextDate(card, java.time.LocalDate.now()),
+                TrackGraphBridge.shape(track, card) == io.github.luanfrombrazil.secondbrain.card.CardShape.CONTAINER);
     }
 
     /** The first date from today on, or the latest one when all have passed: "Prova 1 · 28/11". */

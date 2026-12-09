@@ -9,7 +9,14 @@ import javafx.scene.paint.Color;
  * @param typeName   empty for a card without a type
  * @param inError    the system's error state (D-61)
  * @param dateLabel  the card's next date, as "Prova 1 · 28/11", or empty
+ * @param module     a card that holds others: drawn as a pile, as the Módulo of the graph
  */
 public record KanbanCard(String id, String title, Color stateColor, String typeName, double progress,
-                         boolean showsProgress, int tasksDone, int tasksTotal, boolean inError, String dateLabel) {
+                         boolean showsProgress, int tasksDone, int tasksTotal, boolean inError, String dateLabel,
+                         boolean module) {
+
+    public KanbanCard(String id, String title, Color stateColor, String typeName, double progress,
+                      boolean showsProgress, int tasksDone, int tasksTotal, boolean inError, String dateLabel) {
+        this(id, title, stateColor, typeName, progress, showsProgress, tasksDone, tasksTotal, inError, dateLabel, false);
+    }
 }
