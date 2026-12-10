@@ -678,7 +678,6 @@ classDiagram
   - **Alternativas:** múltipla escolha; a frente pergunta e as alternativas ficam embaixo, com a certa marcada.
   - **Oclusão:** o campo **Pergunta** fica acima da imagem e o campo **Resposta** abaixo dela. Cada região tapada vira uma pergunta. O estilo é escolhido por região, nos ícones empilhados à direita da imagem: **Contorno** (quadrado tracejado), **Borrar** (ponto em degradê), **Hachurar** (////) e **Quadricular** (grade); o nome aparece ao passar o mouse.
 - **Imagens:** a frente e o verso aceitam PNG e JPG, pelo botão de imagem ou colando com **Ctrl V**. A imagem vai para a Biblioteca (D-96) e o flashcard guarda o link.
-- **Sem LaTeX:** os flashcards não aceitam LaTeX, porque as chaves do LaTeX brigam com a marcação `{}` da Lacuna.
 - **Agendamento por pergunta, histórico por flashcard:** cada pergunta gerada (cada sentido, cada lacuna, cada região) tem o seu agendamento FSRS. Mas a **Agenda** e o **Histórico** da página do baralho mostram o flashcard como uma coisa só, sem seletor de pergunta.
 - **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil** (teclas 1 a 4). Cada botão mostra o próximo intervalo antes do clique.
 - **Fases:** **novo** (nunca estudado), **aprendendo** (passos curtos, 1 min e 10 min), **revisão** (intervalos em dias) e **reaprendendo** (depois de um De novo numa revisão). De novo na revisão conta um **lapso**.
