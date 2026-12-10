@@ -76,7 +76,7 @@ A página **Telas** do Figma é a versão atual (a página Ideias guarda só ide
 - **Notas, bibliografia e LaTeX:** compilando, erro, busca de livros e compor documento.
 - **App:** primeira abertura, runner (Ctrl Espaço, rodar comandos e buscar arquivos em tudo), paleta de comandos (Ctrl P) e as configurações, incluindo a aba **Grafo** com os ajustes da física e do zoom.
 - **Explorador recolhido, card expandido, níveis de zoom, disposição radial, prévia do PDF, edição do card, nota Markdown, Google Calendar e card novo fixo.**
-- **Flashcards e baralho:** colunas por fase, sessão de estudo, seção Baralho do editor (as cartas do card) e o Flashcard no editor do card.
+- **Flashcards e baralho:** a versão em colunas por fase (D-114) foi substituída pela da seção **Flashcards e baralhos estilo Anki** da página Ideias (291:19313, D-115): lista e capas dos baralhos, página do baralho, revisão, criar em janela, editar em painel lateral e o baralho no grafo. Regras em [modelagem.md, 2.3.3 e 5.11](modelagem.md).
 - **Barra de módulos e tela inicial:** o Início B e o menu do clique direito na barra.
 - **Estante:** grade com o painel do livro (Estante A), carrossel por trilha (Estante B) e a Estante com slides e artigos, com o leitor de slides.
 - **Leitor (modo teatro):** lendo, controles depois de um clique, sumário, marcações e notas, busca, página dupla com o painel Aa, páginas como papel e rolagem infinita, mais os quatro estilos de página.

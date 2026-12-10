@@ -625,27 +625,32 @@ A parte de calendário segue o **iCalendar** (RFC 5545), o padrão que o Google 
 - **Recorrência:** arrastar uma ocorrência pergunta se muda só aquela ou todas (proposta, como nos apps de calendário). Uma exceção vira `EXDATE` mais uma ocorrência própria (`RECURRENCE-ID`).
 - **Exportar e importar `.ics`** fica possível sem nenhuma conta: o arquivo do card já tem tudo o que um `.ics` pede.
 
-#### 2.3.3 Flashcards e repetição espaçada (decidido em 19/11/2026)
+#### 2.3.3 Flashcards e baralhos (decidido em 19/11/2026, refeito em 10/12/2026, D-115)
 
-Um card pode ter um **baralho** de flashcards associado a ele, como no Anki, sem sair do grafo: as cartas são perguntas sobre o assunto daquele card. **A repetição espaçada é feita inteiramente no app** (D-92): não há exportação para o Anki. **A trilha não é um baralho:** ela contém cards, e cada card pode ter o seu baralho (decidido em 30/11/2026). A visualização **Baralho** (5.11) junta os baralhos dos cards do nível aberto.
+A repetição espaçada é como no Anki e é feita inteiramente no app (D-92): não há exportação para o Anki. **O baralho é um objeto próprio** (D-115), e não uma propriedade do card: os flashcards pertencem a um baralho, e o baralho se liga a **um ou mais cards** da trilha, os assuntos sobre os quais ele pergunta. Um card pode estar ligado a vários baralhos. A trilha não é um baralho: ela contém cards e baralhos.
 
 ```mermaid
 classDiagram
+    class Trilha
     class Card
+    class Baralho {
+        nome
+        cor
+    }
     class Flashcard {
-        <<propriedade do card>>
-        modo: frenteEVerso | frenteEVersoNosDoisSentidos | cloze | digitarResposta | oclusaoDeImagem
-        frente (texto; vazio = título do card)
-        verso (texto; vazio = o PDF da nota)
-        cloze (texto com c1, c2...)
-        imagem e áreas (oclusão)
+        tipo: basico | lacuna | resposta | alternativas | oclusao
+        frente, verso (texto e imagens)
+        inversor (só no Básico)
+        alternativas (só em Alternativas)
+        imagem, regiões e estilo de cada região (só na Oclusão)
     }
     class ItemDeRevisao {
-        chave (sentido, número do cloze ou área)
+        chave (sentido, número da lacuna ou região)
         fase: novo | aprendendo | revisao | reaprendendo
         vencimento
         intervalo
-        facilidade
+        estabilidade, dificuldade (FSRS)
+        facilidade (SM-2)
         passoDeAprendizado
         revisoes
         lapsos
@@ -658,26 +663,32 @@ classDiagram
     }
     class SM2
     class FSRS
-    Card "1" *-- "0..1" Flashcard : propriedade Flashcard (D-114)
+    Trilha "1" *-- "*" Baralho
+    Baralho "*" --> "1..*" Card : ligado a
+    Baralho "1" *-- "*" Flashcard
     Flashcard "1" *-- "1..*" ItemDeRevisao : um por pergunta gerada
     Agendador <|.. SM2
     Agendador <|.. FSRS
 ```
 
-- **Modos (subpropriedades):**
-  - **Frente e verso:** a frente é o texto da frente (ou o título do card) e o verso é o texto do verso (ou o PDF da nota).
-  - **Frente e verso nos dois sentidos:** gera dois itens de revisão, um em cada sentido.
-  - **Cloze:** o texto tem trechos marcados `{{c1::resposta}}` ou `{{c1::resposta::dica}}`; cada número vira um item, e na pergunta o trecho aparece como `[...]` (ou a dica).
-  - **Digitar a resposta:** a frente pergunta, o usuário digita, e o app compara com o verso, letra por letra, marcando o que faltou e o que sobrou.
-  - **Oclusão de imagem:** uma imagem do card com áreas tapadas; cada área vira um item.
-- **O `.tex` continua padrão (D-28):** as cartas do baralho (frente, verso e cloze) ficam no arquivo do card em `.secondbrain/`, e não no texto da nota. LaTeX em linha (`$x^2$`) vale nesses campos.
-- **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil**. Cada botão mostra o próximo intervalo antes do clique.
+- **Tipos de flashcard** (os nomes são os mesmos em todas as telas):
+  - **Básico:** frente e verso. O botão **Inversor**, logo abaixo do Verso, gera também a pergunta no sentido contrário: ligado, a prévia mostra as duas cartas; desligado, uma.
+  - **Lacuna:** o texto tem trechos marcados com `{}`; cada trecho vira uma pergunta, com o trecho escondido. Digitar `{` com um trecho selecionado envolve o trecho.
+  - **Resposta:** a frente pergunta, o usuário digita a resposta, e o app compara com o verso letra por letra, marcando a diferença em vermelho.
+  - **Alternativas:** múltipla escolha; a frente pergunta e as alternativas ficam embaixo, com a certa marcada.
+  - **Oclusão:** o campo **Pergunta** fica acima da imagem e o campo **Resposta** abaixo dela. Cada região tapada vira uma pergunta. O estilo é escolhido por região, nos ícones empilhados à direita da imagem: **Contorno** (quadrado tracejado), **Borrar** (ponto em degradê), **Hachurar** (////) e **Quadricular** (grade); o nome aparece ao passar o mouse.
+- **Imagens:** a frente e o verso aceitam PNG e JPG, pelo botão de imagem ou colando com **Ctrl V**. A imagem vai para a Biblioteca (D-96) e o flashcard guarda o link.
+- **Sem LaTeX:** os flashcards não aceitam LaTeX, porque as chaves do LaTeX brigam com a marcação `{}` da Lacuna.
+- **Agendamento por pergunta, histórico por flashcard:** cada pergunta gerada (cada sentido, cada lacuna, cada região) tem o seu agendamento FSRS. Mas a **Agenda** e o **Histórico** da página do baralho mostram o flashcard como uma coisa só, sem seletor de pergunta.
+- **Respostas:** **De novo**, **Difícil**, **Bom** e **Fácil** (teclas 1 a 4). Cada botão mostra o próximo intervalo antes do clique.
 - **Fases:** **novo** (nunca estudado), **aprendendo** (passos curtos, 1 min e 10 min), **revisão** (intervalos em dias) e **reaprendendo** (depois de um De novo numa revisão). De novo na revisão conta um **lapso**.
-- **Sepultar:** esconde o item até o dia seguinte, sem mexer no agendamento.
-- **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **FSRS** é o padrão desde o início (D-92), com a retenção desejada nas configurações (por exemplo 90%); o **SM-2** fica como opção pela mesma interface. Para o FSRS o item guarda também `estabilidade` e `dificuldade`; a `facilidade` só é usada pelo SM-2.
-- **O estado do card não muda pelo estudo:** estudar não conclui o card. A fase de cada item é própria do flashcard.
-- **Um flashcard por card (D-114, implementado em 07/12/2026):** em vez de um baralho de várias cartas, o card tem no máximo uma propriedade **Flashcard**, com um modo; as várias perguntas vêm do próprio modo (os dois sentidos, cada número do cloze, cada área da oclusão). O **baralho** é o conjunto dos cards do nível que têm a propriedade (5.11). No editor do card, a seção **Flashcard** escolhe o modo em chips (o x tira a propriedade), mostra os campos do modo e, embaixo, cada pergunta com a cor e a fase, quando vence, e o botão **Estudar este card**.
-- **Configurações › Flashcards:** agendador **FSRS** (padrão) ou **SM-2**, **retenção desejada** (70% a 99%, padrão 90%, só no FSRS), **novos por dia** (20) e **revisões por dia** (200). Ficam no `settings.yaml` do acervo.
+- **Sepultar:** esconde a pergunta até o dia seguinte, sem mexer no agendamento.
+- **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **FSRS** é o padrão (D-92), com a retenção desejada nas configurações; o **SM-2** fica como opção pela mesma interface.
+- **O estado do card não muda pelo estudo:** estudar não conclui os cards ligados ao baralho.
+- **No disco:** um arquivo por baralho em `.secondbrain/decks/<id>.yaml` (2.5), com o nome, a cor, a trilha, os cards ligados (`cards`) e os flashcards com os itens de revisão. O `.tex` e o `.md` das notas continuam sem nada de flashcard (D-28).
+- **Substitui a D-114:** a propriedade Flashcard no card (um flashcard por card, com o baralho sendo o conjunto dos cards que a têm) e a visualização do baralho em colunas por fase, como um kanban, saem. Os flashcards que já existem como propriedade viram, ao abrir o acervo, um baralho com o nome do card, ligado a ele.
+- **Qualidade de vida na edição:** **Tab** passa de um campo para o próximo. Trocar o tipo (Básico, Lacuna, Resposta, Alternativas, Oclusão) leva o texto que estava na Frente e no Verso para os campos correspondentes do novo tipo, sem perder nada.
+- **Configurações › Flashcards:** agendador **FSRS** (padrão) ou **SM-2**, **retenção desejada** (70% a 99%, padrão 90%, só no FSRS), **novos por dia** (20) e **revisões por dia** (200). Ficam no `settings.yaml` do acervo e valem para todos os baralhos.
 
 #### 2.3.4 Foco, caixa de entrada, nota diária e lembretes (decidido em 29/11/2026)
 
@@ -831,6 +842,8 @@ Acervo/
     elements/
       <id do elemento>.yaml            ← arquivo só pelo caminho, repositório, livro
     cache/                             ← PDFs compilados (vão para a pasta só ao exportar) e miniaturas dos vídeos (`videos/`)
+    decks/
+      <id do baralho>.yaml             ← um arquivo por baralho: cards ligados, flashcards e agendamento (D-115)
     calendar/                          ← sincronização com o Google Calendar
       accounts.yaml                    ← quais calendários entram e saem (o token fica no cofre do sistema, não aqui)
       events.yaml                      ← eventos importados ainda não viraram card, recusados e o syncToken
@@ -1250,20 +1263,24 @@ As Configurações abrem num painel sem a moldura do Windows (Figma, Telas, Conf
 | **Aparência** | Tema em miniaturas: Escuro; Claro e Sistema aparecem desligados por enquanto. Barra de módulos e painel lateral à direita. | |
 | **Atalhos** | Todos editáveis, em grupos (Geral, Módulos, Nota) com busca; as teclas aparecem como teclas. Clicar grava a combinação nova (Esc cancela, Backspace deixa sem atalho), cada linha mudada tem o seu desfazer, e **Restaurar padrões** volta todos. | Conflitos aparecem em vermelho com "também em …". Os atalhos ficam num registro só (`Shortcuts`), que a barra de módulos, os menus e a paleta leem. |
 
-### 5.11 Baralho (decidido em 19/11/2026)
+### 5.11 Flashcards e baralhos (decidido em 19/11/2026, refeito em 10/12/2026, D-115)
 
-Uma visualização como o kanban, com os cards do nível aberto que têm flashcard (2.3.3, D-114): um cartão em pilha por card. Fica na barra de módulos (**Shift+B**; **Ctrl+Shift+B** de qualquer lugar) e respeita o filtro da vista. Figma, Telas, 142:14079 (Baralho) e 142:14222 (sessão).
+O módulo **Flashcards** fica na barra de módulos (**Shift+B**; **Ctrl+Shift+B** de qualquer lugar) e funciona como o Anki: uma lista de baralhos, a página de cada baralho e a revisão. Não há colunas por fase. Figma, Ideias, 291:19313 (Flashcards e baralhos estilo Anki). Nenhuma dessas telas tem texto explicativo.
 
-| Interação | O que acontece | Regra |
+| Tela | O que mostra | Regra |
 |---|---|---|
-| **Colunas por fase** | **Novo**, **Aprendendo**, **Revisão** e **Reaprendendo**; cada cartão mostra o modo (ou **Cloze · N itens**, **Oclusão · N áreas**) e quando vence a próxima pergunta (Nova, agora, em 10 min, hoje, amanhã, em N dias). | Um flashcard com várias perguntas aparece na coluna da pergunta que vence primeiro. A faixa do cartão mostra o estado do card, como no kanban. |
-| **Para hoje** | No topo: quantos novos, quantos aprendendo e quantas revisões vencem hoje. | Limite diário de novos (20) e de revisões (200), em Configurações › Flashcards. O botão mostra o total: **Estudar · N**. |
-| **Estudar** | A sessão toma o lugar do quadro: em cima o card, o modo e o item (**Cloze · item 2 de 3**) e **N de M hoje**; a pergunta; **Mostrar resposta** (Espaço ou Enter) põe a resposta embaixo, com o trecho perguntado em azul, e os quatro botões com o próximo intervalo de cada um (1, 2, 3, 4; Espaço também vale Bom). Embaixo, **Sepultar até amanhã** (-), **Editar card** e **Encerrar sessão** (Esc). | A ordem: aprendendo vencidos, depois revisões vencidas, depois novos. Cada resposta é gravada no card na hora, sem desfazer; uma pergunta que continua aprendendo hoje volta na mesma sessão. Ao fim, volta o quadro. |
-| **Digitar a resposta** | Um campo abaixo da pergunta; Enter mostra a comparação, letra por letra. | Depois da comparação, os quatro botões aparecem como sempre. |
-| **Sepultar** | Tira o item da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
-| **Clique duplo num cartão** | Abre o editor do card, onde fica a seção **Flashcard**. | |
-| **Estudar um card** | O menu do cartão (**Estudar este card**) ou o botão do editor estuda só as perguntas dele. | Se nada dele vence hoje, todas as perguntas dele são feitas assim mesmo. |
-| **Oclusão de imagem** | As áreas ficam cobertas; a perguntada em vermelho. Mostrar resposta descobre só ela, com contorno. | |
+| **L1 Lista** | Um baralho por linha, com a cor, o nome, os cards ligados e as contagens de **novos**, **aprendendo** e **revisão** para hoje. | O botão **Lista \| Capas** troca para L2. |
+| **L2 Capas** | Os mesmos baralhos em capas, como a Estante. | |
+| **Filtro** | **Todos**, **Com pendentes** e **Em dia**, o seletor de trilha e a busca, iguais aos da Estante. | Com pendentes = algo vence hoje. |
+| **D1 Página do baralho** | Nome, contagens de hoje, **Estudar**, os flashcards do baralho com o tipo e quando vencem, e as abas **Agenda** e **Histórico** de cada flashcard. | Sem a seção "Ligado a" e sem o gráfico dos 7 dias. Agenda e Histórico mostram o flashcard inteiro, sem seletor de pergunta. |
+| **R1 Pergunta** | A frente do flashcard e **Mostrar resposta** (**Espaço**). | A ordem: aprendendo vencidos, revisões vencidas, novos, respeitando os limites diários. |
+| **R2 Resposta** | A resposta embaixo da pergunta e **De novo**, **Difícil**, **Bom** e **Fácil** (teclas **1** a **4**), cada um com o intervalo do FSRS. | Cada resposta é gravada na hora. Uma pergunta que continua aprendendo hoje volta na mesma sessão. |
+| **R3 Fim da sessão** | O resumo da sessão e o caminho de volta para o baralho. | |
+| **E1 Criar** (janela, C1 a C5) | Uma janela com o tipo em chips, os campos do tipo e a prévia; uma variante por tipo: Básico, Lacuna, Resposta, Alternativas, Oclusão. | Sem contador de "adicionados nesta janela". A janela continua aberta para o próximo flashcard. |
+| **E2 Editar** (painel lateral, X1 a X5) | Os mesmos campos de E1, num painel à direita da página do baralho; uma variante por tipo. | |
+| **Tab e troca de tipo** | Tab passa ao próximo campo. Trocar o tipo leva o texto da Frente e do Verso para os campos correspondentes do novo tipo. | Ver 2.3.3. |
+| **G1 Grafo** | O baralho aparece no grafo como um nó próprio, sempre visível, ligado aos seus cards por linhas tracejadas. | A linha tracejada não é conexão de dependência nem link manual. |
+| **Sepultar** | Tira a pergunta da sessão até amanhã (tecla `-`). | Não mexe no agendamento. |
 
 ### 5.12 Estante (decidido em 28/11/2026)
 
