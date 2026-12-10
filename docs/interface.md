@@ -9,6 +9,10 @@ O que já está desenhado no Figma, seção por seção.
 - **Cards opacos,** com uma sombra branca bem leve. Nada translúcido.
 - **Estado só pela cor da faixa,** sem rótulo de texto.
 
+## Teclado nos formulários
+
+- **Tab passa ao próximo campo e Shift+Tab volta,** como num formulário HTML, em todo fluxo de criação e edição do app: editor do card, datas, tarefas, propriedades, flashcards, configurações, diálogos e janelas. A ordem segue a da tela, de cima para baixo e da esquerda para a direita.
+
 ## Componentes
 
 - **Card de trilha:** variantes recolhido e expandido, mais a propriedade Maximizar.
