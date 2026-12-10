@@ -1265,17 +1265,17 @@ As Configurações abrem num painel sem a moldura do Windows (Figma, Telas, Conf
 
 ### 5.11 Flashcards e baralhos (decidido em 19/11/2026, refeito em 10/12/2026, D-115)
 
-O módulo **Flashcards** fica na barra de módulos (**Shift+B**; **Ctrl+Shift+B** de qualquer lugar) e funciona como o Anki: uma lista de baralhos, a página de cada baralho e a revisão. Não há colunas por fase. Figma, Ideias, 291:19313 (Flashcards e baralhos estilo Anki). Nenhuma dessas telas tem texto explicativo.
+O módulo **Flashcards** fica na barra de módulos (**Shift+B**; **Ctrl+Shift+B** de qualquer lugar) e funciona como o Anki: uma lista de baralhos, a página de cada baralho e a revisão. Não há colunas por fase. Figma, Ideias, 291:19313 (Flashcards e baralhos estilo Anki). Nenhuma dessas telas tem texto explicativo. **R1 a R3 aguardam a aprovação do Luan.**
 
 | Tela | O que mostra | Regra |
 |---|---|---|
-| **L1 Lista** | Um baralho por linha, com a cor, o nome, os cards ligados e as contagens de **novos**, **aprendendo** e **revisão** para hoje. | O botão **Lista \| Capas** troca para L2. |
+| **L1 Lista** | No topo, **Flashcards**, quantos baralhos há, a busca (baralho ou card), **Novo baralho** e **Estudar tudo · N**. Colunas **Baralho**, **Novos**, **Aprendendo**, **Revisar** e **Ligado a**. Cada linha tem a lombada na cor do baralho, o ícone, o nome, as três contagens em mono e negrito (Novos em azul, Aprendendo em vermelho, Revisar em verde, zero em cinza) e os chips dos cards ligados (+N quando não cabem). À direita, **Estudar** na linha com o mouse ou selecionada, ou **em dia** em verde quando nada vence. | O botão de ícones **Lista \| Capas** troca para L2. |
 | **L2 Capas** | Os mesmos baralhos em capas, como a Estante. | |
-| **Filtro** | **Todos**, **Com pendentes** e **Em dia**, o seletor de trilha e a busca, iguais aos da Estante. | Com pendentes = algo vence hoje. |
-| **D1 Página do baralho** | Nome, contagens de hoje, **Estudar**, os flashcards do baralho com o tipo e quando vencem, e as abas **Agenda** e **Histórico** de cada flashcard. | Sem a seção "Ligado a" e sem o gráfico dos 7 dias. Agenda e Histórico mostram o flashcard inteiro, sem seletor de pergunta. |
+| **Filtro** | **Todos**, **Com pendentes** e **Em dia**, um divisor e **Todas as trilhas ▾**, iguais aos da Estante. | Com pendentes = algo vence hoje. |
+| **D1 Página do baralho** | Os flashcards do baralho, **Estudar**, e a Agenda e o Histórico de cada flashcard. | Sem a seção "Ligado a" e sem o gráfico dos 7 dias. Agenda e Histórico mostram o flashcard inteiro, sem seletor de pergunta. |
 | **R1 Pergunta** | A frente do flashcard e **Mostrar resposta** (**Espaço**). | A ordem: aprendendo vencidos, revisões vencidas, novos, respeitando os limites diários. |
 | **R2 Resposta** | A resposta embaixo da pergunta e **De novo**, **Difícil**, **Bom** e **Fácil** (teclas **1** a **4**), cada um com o intervalo do FSRS. | Cada resposta é gravada na hora. Uma pergunta que continua aprendendo hoje volta na mesma sessão. |
-| **R3 Fim da sessão** | O resumo da sessão e o caminho de volta para o baralho. | |
+| **R3 Fim da sessão** | Anel verde com um visto, **<Baralho> em dia**, revisadas, tempo e acertos (%), **Próxima revisão amanhã · N cartas**, e os botões **Voltar ao baralho** e **Estudar <próximo baralho com pendentes> · N** (principal). | |
 | **E1 Criar** (janela, C1 a C5) | Uma janela com o tipo em chips, os campos do tipo e a prévia; uma variante por tipo: Básico, Lacuna, Resposta, Alternativas, Oclusão. | Sem contador de "adicionados nesta janela". A janela continua aberta para o próximo flashcard. |
 | **E2 Editar** (painel lateral, X1 a X5) | Os mesmos campos de E1, num painel à direita da página do baralho; uma variante por tipo. | |
 | **Tab e troca de tipo** | Tab passa ao próximo campo. Trocar o tipo leva o texto da Frente e do Verso para os campos correspondentes do novo tipo. | Ver 2.3.3. |
