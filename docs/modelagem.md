@@ -686,7 +686,7 @@ classDiagram
 - **Agendador plugável:** a interface recebe o item e a resposta e devolve o item com a nova fase, intervalo e vencimento. O **FSRS** é o padrão (D-92), com a retenção desejada nas configurações; o **SM-2** fica como opção pela mesma interface.
 - **O estado do card não muda pelo estudo:** estudar não conclui os cards ligados ao baralho.
 - **No disco:** um arquivo por baralho em `.secondbrain/decks/<id>.yaml` (2.5), com o nome, a cor, a trilha, os cards ligados (`cards`) e os flashcards com os itens de revisão. O `.tex` e o `.md` das notas continuam sem nada de flashcard (D-28).
-- **Substitui a D-114:** a propriedade Flashcard no card (um flashcard por card, com o baralho sendo o conjunto dos cards que a têm) e a visualização do baralho em colunas por fase, como um kanban, saem. Os flashcards que já existem como propriedade viram, ao abrir o acervo, um baralho com o nome do card, ligado a ele.
+- **Substitui a D-114:** a propriedade Flashcard no card (um flashcard por card, com o baralho sendo o conjunto dos cards que a têm) e a visualização do baralho em colunas por fase, como um kanban, saem. Não há flashcards antigos para converter.
 - **Qualidade de vida na edição:** **Tab** passa de um campo para o próximo. Trocar o tipo (Básico, Lacuna, Resposta, Alternativas, Oclusão) leva o texto que estava na Frente e no Verso para os campos correspondentes do novo tipo, sem perder nada.
 - **Configurações › Flashcards:** agendador **FSRS** (padrão) ou **SM-2**, **retenção desejada** (70% a 99%, padrão 90%, só no FSRS), **novos por dia** (20) e **revisões por dia** (200). Ficam no `settings.yaml` do acervo e valem para todos os baralhos.
 
